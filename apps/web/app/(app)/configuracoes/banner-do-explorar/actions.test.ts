@@ -124,6 +124,16 @@ describe('saveExplorarBannerAction: the request and its outcomes', () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
+  it.each(['page_unavailable', 'page_invalid', 'page_required', 'link_invalid', 'link_required'])(
+    'lifts the destination word %s (never the raw page key or a path)',
+    async (word) => {
+      mocks.apiFetch.mockImplementation(async () =>
+        reply(400, { error: { code: 'VALIDATION_FAILED', details: { banner: word } } }),
+      );
+      expect(await saveExplorarBannerAction(BODY)).toEqual({ ok: false, code: 'invalid', word });
+    },
+  );
+
   it('a 400 without a banner word, or with a word outside the vocabulary, is `failed`', async () => {
     mocks.apiFetch.mockImplementation(async () =>
       reply(400, { error: { code: 'VALIDATION_FAILED', details: { banner: 'made_up' } } }),
