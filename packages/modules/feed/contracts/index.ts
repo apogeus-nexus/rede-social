@@ -1,6 +1,7 @@
 import { POST_ACCESS } from '@rede-social/contracts/access';
 import { MEDIA_STATUSES } from '@rede-social/contracts/media';
 import { commentRemovalSchema } from '@rede-social/contracts/moderation';
+import { redirectPostInputSchema } from '@rede-social/contracts/redirect-button';
 import {
   LINK_URL_PATTERN,
   LINK_URL_TRAILING_PUNCTUATION,
@@ -265,12 +266,17 @@ export const FEED_COMMUNITY_ISSUE_SET: ReadonlySet<string> = new Set(FEED_COMMUN
  *    The word stays so a deployed web that switches on it keeps compiling; a followers post (the member's
  *    own voice, shown to followers in Explorar) still has no community;
  *  - `member_video_off`      - the tenant has not enabled member video (an edit that re-sends the
- *    post's EXISTING video is not a new upload and passes).
+ *    post's EXISTING video is not a new upload and passes);
+ *  - `member_no_redirect`    - 12.10 (D-965, D-967, REDIR-07, REDIR-08): the redirect button is the organization's
+ *    voice. A create or an update whose caller is not `admin_tenant` (a member OR a support user) and whose body names
+ *    `redirect` at all, a button or an explicit null, is refused before any statement runs. The role is the control; no
+ *    permission was composed for it.
  */
 export const FEED_MEMBER_ISSUES = [
   'member_no_attachments',
   'member_no_community',
   'member_video_off',
+  'member_no_redirect',
 ] as const;
 export type FeedMemberIssue = (typeof FEED_MEMBER_ISSUES)[number];
 
@@ -383,6 +389,14 @@ export const createPostSchema = z
      * links it already accumulated in its old placement. A mis-placed post is deleted and reposted.
      */
     communityId: z.uuid().optional(),
+    /**
+     * 12.10 (D-968, REDIR-04): the redirect button, ONE nested optional key: the kernel's whole-or-absent input
+     * (`{ label, destinationKind, pageKey?, linkUrl? }`) or an explicit null, so "all or none" is a type fact and the
+     * member refusal tests this one key. A half-filled or invalid button fails the parse with a kernel word as the
+     * issue message (`incomplete`, `label_too_long`, ...), which the route's `defaultHook` lifts to `details.redirect`.
+     * Only `admin_tenant` may name it (`member_no_redirect`); the audience is never read from the body.
+     */
+    redirect: redirectPostInputSchema.nullable().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -570,6 +584,12 @@ export const updatePostSchema = z
     videoAssetId: z.uuid().nullable().optional(),
     attachmentAssetIds: z.array(z.uuid()).optional(),
     linkUrl: z.string().max(2048).optional(),
+    /**
+     * 12.10 (D-980, D-981, REDIR-11, REDIR-12): the patch rule of the button. ABSENT leaves the four stored columns
+     * unchanged, `null` removes the button and nothing else, a whole object replaces it. A patch naming only this key
+     * is not an empty update.
+     */
+    redirect: redirectPostInputSchema.nullable().optional(),
   })
   .extend(postLinkPreviewPatchSchema.shape)
   .strict()
@@ -614,6 +634,20 @@ export const updatePostSchema = z
     }
   });
 export type UpdatePost = z.infer<typeof updatePostSchema>;
+
+/**
+ * 12.10 (D-982, REDIR-16): what a READER of a post receives of its button, and nothing more: the label, the resolved
+ * destination and whether it leaves the app. No page key, no kind, no editor, no timestamp, no counter. The key set is
+ * pinned as a literal array in `redirect-contracts.test.ts`, so a key added later is a red test.
+ */
+export const feedPostRedirectSchema = z
+  .object({
+    label: z.string(),
+    href: z.string(),
+    external: z.boolean(),
+  })
+  .strict();
+export type FeedPostRedirect = z.infer<typeof feedPostRedirectSchema>;
 
 /** Authorship as the card renders it (D-52): the PERSON, reached through their membership. */
 export const feedPostAuthorSchema = z
@@ -750,6 +784,13 @@ export const feedPostSchema = z
      * key and never on a role.
      */
     canPin: z.literal(true).optional(),
+    /**
+     * 12.10 (D-982, D-973, REDIR-16, REDIR-31, REDIR-32): the post's redirect button. OMITTED, never `null`, when the
+     * post has no button or its page is off for the tenant, so every response of a button-less post is byte-identical to
+     * today's, and an older strict web or a newer web against an older API keeps working in either release order (the
+     * 08.2 Pitfall 10 rule, as `canReport`). A link button is never dropped by a module flag.
+     */
+    redirect: feedPostRedirectSchema.optional(),
   })
   .strict();
 export type FeedPost = z.infer<typeof feedPostSchema>;

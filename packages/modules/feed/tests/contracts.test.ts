@@ -159,11 +159,12 @@ describe('postLockedAuthorSchema (D-469, 09-05): what a stranger learns about a 
  * composer plan gives it copy; a separate set changes no existing switch.
  */
 describe('FEED_MEMBER_ISSUES (D-473)', () => {
-  it('is exactly the three member refusals, in this order', () => {
+  it('is exactly the four member refusals, in this order', () => {
     expect([...FEED_MEMBER_ISSUES]).toEqual([
       'member_no_attachments',
       'member_no_community',
       'member_video_off',
+      'member_no_redirect',
     ]);
   });
 

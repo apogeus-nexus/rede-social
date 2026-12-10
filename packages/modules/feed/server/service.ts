@@ -1,5 +1,10 @@
 import type { AccessRefusal, PostAccess } from '@rede-social/contracts/access';
 import type { ReportSubjectType } from '@rede-social/contracts/moderation';
+import {
+  type RedirectEnabledModules,
+  reducePostRedirect,
+  resolveRedirectHref,
+} from '@rede-social/contracts/redirect-button';
 import { deniedCommunityIds, LOCKED_COMMUNITY_IDS } from '@rede-social/core/db/community-gate';
 import { SOCIAL_ENABLED, SOCIAL_VISIBLE_AUTHOR_IDS } from '@rede-social/core/db/social-gate';
 import { type Tx, withTenantTx } from '@rede-social/core/db/tenant-tx';
@@ -133,6 +138,15 @@ type FeedRow = {
    * author; `toPost` emits `canPin: true` from it and never `false`. Every other statement leaves it undefined.
    */
   can_pin?: boolean;
+  /**
+   * 12.10 (D-968, D-982): the four columns of the post's redirect button, selected by `postProjection` on every read.
+   * Only `toPost` reads them, through the kernel reducer; the page key and the kind never reach the wire. Optional so a
+   * hand-written row of a test still types.
+   */
+  redirect_label?: string | null;
+  redirect_kind?: string | null;
+  redirect_page_key?: string | null;
+  redirect_url?: string | null;
 };
 
 /**
@@ -190,6 +204,11 @@ const postProjection = (viewerUserId: string, extraColumns: ReturnType<typeof sq
            p.author_user_id,
            p.visibility,
            p.media_kind,
+           -- 12.10 (D-968): the post's redirect button rides the row itself, so no statement and no join is added.
+           p.redirect_label,
+           p.redirect_kind,
+           p.redirect_page_key,
+           p.redirect_url,
            pm.media,
            lp.status as link_preview_status,
            lp.url as link_preview_url,
@@ -355,11 +374,26 @@ const communityActionsOfRow = (
   return actions === null ? {} : { actions };
 };
 
+/** 12.10 (D-982): the post's button as the wire key, or nothing (the key is omitted, never null). */
+const redirectOf = (
+  row: FeedRow,
+  enabled: RedirectEnabledModules,
+): { redirect?: { label: string; href: string; external: boolean } } => {
+  const redirect = reducePostRedirect(row, enabled);
+  return redirect === null ? {} : { redirect };
+};
+
+/**
+ * 12.10 (D-973, D-982): `enabled` is the tenant's module set, read by the CALLER before its transaction (the 30 s flags
+ * cache), and is REQUIRED on purpose: a call site that forgets it is a typecheck error, never a silently unavailable
+ * button. The defaults of the other arguments are written out at every call site for the same reason.
+ */
 const toPost = (
   row: FeedRow,
   viewerUserId: string,
-  canModerate = false,
-  viewerIsMember = false,
+  canModerate: boolean,
+  viewerIsMember: boolean,
+  enabled: RedirectEnabledModules,
 ): FeedPost => ({
   id: row.id,
   createdAt: row.created_at,
@@ -400,6 +434,9 @@ const toPost = (
   // projection that drops the join would otherwise crash the map rather than render no media).
   media: row.media ?? [],
   linkPreview: toLinkPreview(row),
+  // 12.10 (D-982, REDIR-31): OMITTED, never null, when the post has no button or its page is off, so a button-less post
+  // is byte-identical to today's. The reducer builds the three-key answer; the page key and the kind never leave here.
+  ...redirectOf(row, enabled),
   // 09-03 (D-471): emitted ONLY for a member post, so an older web never meets a new key while
   // `social` is off for every tenant. Absent means the organization's voice.
   // 10-05 (D-709): the third value, `'community'`, rides the same optional key.
@@ -597,6 +634,9 @@ async function feedPage(
   const after = decodeCursor(query.cursor);
   const afterAt = after?.n ?? null;
   const afterId = after?.id ?? null;
+  // 12.10 (D-973): the tenant's modules, read BEFORE the transaction (the flags cache), so a page whose module is off
+  // yields no button and nothing is read inside the transaction.
+  const enabled = await moduleFlags.enabledKeys(ctx);
 
   const keyset = sql`and (
            ${afterAt}::timestamptz is null
@@ -654,7 +694,7 @@ async function feedPage(
   // moderator may remove one post inside a member community.
   const canModerate = options.canModerate === true;
   return {
-    items: page.map((row) => toPost(row, ctx.userId, canModerate, ctx.role === 'member')),
+    items: page.map((row) => toPost(row, ctx.userId, canModerate, ctx.role === 'member', enabled)),
     nextCursor,
   };
 }
@@ -1187,6 +1227,8 @@ async function authorGridFirstPage(
   query: FeedQuery,
   predicate: ReturnType<typeof sql>,
 ): Promise<FeedPage> {
+  // 12.10 (D-973): read before the transaction, beside the statement this page pays for.
+  const enabled = await moduleFlags.enabledKeys(ctx);
   const rows = await withTenantTx(ctx, (tx) =>
     tx.execute<FeedRow>(sql`
       (${postProjection(ctx.userId, PIN_COLUMNS)}
@@ -1222,7 +1264,7 @@ async function authorGridFirstPage(
 
   return {
     items: [...pinned, ...restPage].map((row) =>
-      toPost(row, ctx.userId, false, ctx.role === 'member'),
+      toPost(row, ctx.userId, false, ctx.role === 'member', enabled),
     ),
     nextCursor,
   };
@@ -1398,6 +1440,8 @@ export async function getPost(
   // cache is outside the tenant transaction and `tenant_modules` is outside the detail budget). A `member` whose
   // `social` module is off gets the literal false, an admin's own post keeps its datum.
   const communitiesEnabled = await moduleFlags.isEnabled(ctx, 'communities');
+  // 12.10 (D-973): the whole module set for the button's page, read here too (never inside the transaction).
+  const enabledModules = await moduleFlags.enabledKeys(ctx);
   const memberWithSocialOff =
     ctx.role === 'member' && !(await moduleFlags.isEnabled(ctx, 'social'));
   // The datum IS the write's predicate: `setPostPinned` builds its `pinnable` column from the same `pinnableAsAuthor`
@@ -1484,7 +1528,13 @@ export async function getPost(
   });
 
   if (found.row) {
-    const post = toPost(found.row, ctx.userId, opts.canModerate, ctx.role === 'member');
+    const post = toPost(
+      found.row,
+      ctx.userId,
+      opts.canModerate,
+      ctx.role === 'member',
+      enabledModules,
+    );
     // The sample of a locked community: readable, marked, never interactive (D-356).
     return found.row.locked ? { ...post, access: SAMPLE } : post;
   }
@@ -1569,6 +1619,63 @@ function memberRules(
   if (input.images.length > policy.photosPerPost) {
     throw new ApiError(400, 'VALIDATION_FAILED', { media: 'too_many_images' });
   }
+}
+
+/**
+ * 12.10 (D-965, D-967, REDIR-07, REDIR-08): the role refusal of the redirect button, the API gate of the three (the
+ * table's audience CHECK and its member update guards are the backstops). The button is the organization's voice: any
+ * caller who is not `admin_tenant` (a member, and a support user too, which is why the test is `!== 'admin_tenant'` and
+ * not `=== 'member'`) that names `redirect` at all, a button OR an explicit null, is refused with `400
+ * VALIDATION_FAILED` and `details.member = member_no_redirect`, BEFORE any statement or lock, so nothing is written, a
+ * stored button is untouched and nothing is held. The role is the control; no permission was composed for it (settled
+ * in RESEARCH open question 2). The refusal body carries the machine word only, never the label or the address.
+ */
+function assertMayNameRedirect(ctx: RequestContext, redirect: unknown): void {
+  if (redirect !== undefined && ctx.role !== 'admin_tenant') {
+    throw new ApiError(400, 'VALIDATION_FAILED', {
+      member: 'member_no_redirect' satisfies FeedMemberIssue,
+    });
+  }
+}
+
+/**
+ * 12.10 (D-968, REDIR-06): a button that points at an app page whose module is OFF for the tenant is refused
+ * (`details.redirect = page_unavailable`). The caller passes the module set it read before its transaction. A link has
+ * no module and always passes; an unknown key cannot reach here (the input schema refused it).
+ */
+function assertPageAvailable(
+  redirect: { kind: 'page' | 'link'; pageKey: string | null },
+  enabled: RedirectEnabledModules,
+): void {
+  if (redirect.kind === 'page' && resolveRedirectHref(redirect.pageKey, enabled) === null) {
+    throw new ApiError(400, 'VALIDATION_FAILED', { redirect: 'page_unavailable' });
+  }
+}
+
+/** 12.10: the table's audience CHECK refused a button on a row that is not the organization's (23514). */
+function isRedirectAudienceViolation(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (current && typeof current === 'object' && !seen.has(current)) {
+    seen.add(current);
+    const e = current as {
+      code?: unknown;
+      constraint_name?: unknown;
+      constraint?: unknown;
+      cause?: unknown;
+    };
+    if (e.code === '23514') {
+      const name =
+        typeof e.constraint_name === 'string'
+          ? e.constraint_name
+          : typeof e.constraint === 'string'
+            ? e.constraint
+            : '';
+      return name === 'feed_posts_redirect_audience_chk';
+    }
+    current = e.cause;
+  }
+  return false;
 }
 
 /**
@@ -1888,6 +1995,12 @@ async function resolveCommunityTarget(
  *   is the role's, as since 09-03.
  */
 export async function createPost(ctx: RequestContext, input: CreatePost): Promise<FeedPost> {
+  // 12.10 (D-965): the role refusal runs FIRST, before any statement, so a refused caller learns nothing else.
+  assertMayNameRedirect(ctx, input.redirect);
+  // 12.10 (D-973): the tenant's modules, read BEFORE the transaction, for the write-time page check and `toPost`.
+  const enabled = await moduleFlags.enabledKeys(ctx);
+  const redirect = input.redirect ?? null;
+  if (redirect !== null) assertPageAvailable(redirect, enabled);
   const images = input.imageAssetIds ?? [];
   const attachments = input.attachmentAssetIds ?? [];
   const video = input.videoAssetId ?? null;
@@ -1941,6 +2054,12 @@ export async function createPost(ctx: RequestContext, input: CreatePost): Promis
         caption: input.caption,
         mediaKind,
         linkPreviewId: previewId,
+        // 12.10 (D-968): the four columns of the parsed button (label already normalised, ONLY the chosen kind's value
+        // kept by the kernel schema), or four nulls. The audience below is untouched and never read from the body.
+        redirectLabel: redirect?.label ?? null,
+        redirectKind: redirect?.kind ?? null,
+        redirectPageKey: redirect?.pageKey ?? null,
+        redirectUrl: redirect?.linkUrl ?? null,
         // 09-03 (D-473, T-09-08): the audience is DERIVED, never read from `input` (the body schema is
         // `.strict()` and has no such key). 10-05 (D-709): with a community it comes from the BRANCH
         // that permitted the write (`'community'` for a member community, `'tenant'` for the
@@ -1970,6 +2089,10 @@ export async function createPost(ctx: RequestContext, input: CreatePost): Promis
     // integrity error must still surface as a 500 rather than a 400 the client would act on.
     if (isMediaShapeViolation(error)) {
       throw new ApiError(400, 'VALIDATION_FAILED', { media: 'gallery_and_video' });
+    }
+    // 12.10: a button on a row that is not the organization's (a post in a member community) is refused by the table.
+    if (isRedirectAudienceViolation(error)) {
+      throw new ApiError(400, 'VALIDATION_FAILED', { member: 'member_no_redirect' });
     }
     // EP-08 (D-482, SOCIAL-02): `social` was switched off while this instance's flags cache still
     // held the old answer, so the permission guard let a member through and the insert policy
@@ -2010,7 +2133,7 @@ export async function createPost(ctx: RequestContext, input: CreatePost): Promis
     'post created',
   );
 
-  return toPost(created, ctx.userId, false, ctx.role === 'member');
+  return toPost(created, ctx.userId, false, ctx.role === 'member', enabled);
 }
 
 /**
@@ -2129,6 +2252,8 @@ export async function updatePost(
   // uploads, and nothing already published is hidden by a later change.
   const isMember = ctx.role === 'member';
   const memberPolicy = isMember && mediaReplaced ? await memberMediaPolicyFor(ctx) : null;
+  // 12.10 (D-973): the tenant's modules, read BEFORE the transaction, for `toPost`.
+  const enabled = await moduleFlags.enabledKeys(ctx);
 
   const updated = await withTenantTx(ctx, async (tx) => {
     // The author + live-row pair, read first so the resulting state can be judged before anything
@@ -2257,7 +2382,7 @@ export async function updatePost(
     'post edited',
   );
 
-  return toPost(updated, ctx.userId, false, ctx.role === 'member');
+  return toPost(updated, ctx.userId, false, ctx.role === 'member', enabled);
 }
 
 /**
