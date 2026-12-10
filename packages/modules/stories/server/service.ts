@@ -888,6 +888,13 @@ export async function publishStory(
   if (mediaAssetId === null) {
     throw new ApiError(400, 'VALIDATION_FAILED', { story: 'media_required' });
   }
+  // 12.10 (D-966, D-967, REDIR-23): the redirect button is the organization's. A caller who is not `admin_tenant` and
+  // whose input names `redirect` AT ALL (a button or an explicit null) is refused here, before any statement, so no
+  // row is written. A role check and not a permission (no permission is composed for the button); the audience
+  // below is still stamped from the role, never from the body, and the table's CHECK is the backstop.
+  if (ctx.role !== 'admin_tenant' && input.redirect !== undefined) {
+    throw new ApiError(400, 'VALIDATION_FAILED', { story: 'member_no_redirect' });
+  }
 
   const highlightId = input.highlightId;
   const newHighlight = input.newHighlight;

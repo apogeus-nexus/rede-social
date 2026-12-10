@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { REDIRECT_ISSUE_SET } from '@rede-social/contracts/redirect-button';
 import type { AppEnv } from '@rede-social/core/server/auth/context';
 import { requireAuth } from '@rede-social/core/server/auth/require-auth';
 import { ApiError } from '@rede-social/core/server/http/api-error';
@@ -106,6 +107,11 @@ const stories = new OpenAPIHono<AppEnv>({
         .map((issue) => issue.message)
         .find((message) => STORY_ISSUE_SET.has(message));
       if (story) throw new ApiError(400, 'VALIDATION_FAILED', { story });
+      // 12.10 (D-974, REDIR-22): the kernel's button vocabulary rides the issue message of the nested `redirect`.
+      const redirect = result.error.issues
+        .map((issue) => issue.message)
+        .find((message) => REDIRECT_ISSUE_SET.has(message));
+      if (redirect) throw new ApiError(400, 'VALIDATION_FAILED', { redirect });
       throw new ApiError(400, 'VALIDATION_FAILED', {
         issues: result.error.issues.map((issue) => ({
           path: issue.path.map(String).join('.'),
@@ -593,7 +599,7 @@ const publishStoryRoute = createRoute({
     },
     400: {
       description:
-        '`VALIDATION_FAILED` with `details.story` carrying exactly one machine code: `media_required` (a story with no media has nothing to show) or `media_invalid` (an asset of this tenant whose purpose is not `story`, or whose kind does not match). With a highlight destination, `details.highlight` carries `archived` (the destination community is archived), `title_invalid` (`newHighlight.title` is empty after trimming or longer than 50) or `full` (the highlight or the place is at its cap). Naming both destinations, or any unknown key (05.1’s retired `communityId` included), is a plain `VALIDATION_FAILED`. In every case NO story, highlight or item is written.',
+        '`VALIDATION_FAILED` with `details.story` carrying exactly one machine code: `media_required` (a story with no media has nothing to show), `media_invalid` (an asset of this tenant whose purpose is not `story`, or whose kind does not match) or `member_no_redirect` (12.10: the body names `redirect`, a button or an explicit null, and the caller is not `admin_tenant`; refused before any statement). A button that is half filled, whose label is over 24 code points or whose address is not a plain https link answers `details.redirect` with one word of the kernel vocabulary (`incomplete`, `label_required`, `label_too_long`, `link_required`, `link_invalid`), and nothing is stored. With a highlight destination, `details.highlight` carries `archived` (the destination community is archived), `title_invalid` (`newHighlight.title` is empty after trimming or longer than 50) or `full` (the highlight or the place is at its cap). Naming both destinations, or any unknown key (05.1’s retired `communityId` included), is a plain `VALIDATION_FAILED`. In every case NO story, highlight or item is written.',
     },
     403: {
       description:

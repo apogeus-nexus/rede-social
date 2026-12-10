@@ -413,6 +413,7 @@ export function StoryComposer({
     > = {
       media_required: t('publish.errors.noMedia'),
       media_invalid: t('publish.errors.failed'),
+      member_no_redirect: t('publish.errors.failed'),
       archived: t('publish.errors.failed'),
       title_invalid: t('publish.errors.titleInvalid', { limit: STORY_HIGHLIGHT_MAX_TITLE }),
       full: t('highlights.errors.full', { limit: STORY_HIGHLIGHT_MAX_ITEMS }),
