@@ -1,5 +1,6 @@
 'use client';
 
+import { mediaAcceptFor, PURPOSE_WIDTHS } from '@rede-social/contracts/media';
 import { isCheckoutLink } from '@rede-social/contracts/payments';
 import {
   EXPLORAR_BANNER_LABEL_MAX,
@@ -22,6 +23,10 @@ import { ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
+import { CoverField } from '@/app/(app)/cursos/CoverField';
+import { CoverSizeHint } from '@/components/media/CoverSizeHint';
+import { useCoverPreview } from '@/components/media/useCoverPreview';
+import { useSignedUpload } from '@/components/media/useSignedUpload';
 import type { SaveExplorarBannerResult, saveExplorarBannerAction } from './actions';
 
 export interface BannerFormProps {
@@ -31,6 +36,10 @@ export interface BannerFormProps {
   pageLabels: Record<string, string>;
   action: typeof saveExplorarBannerAction;
 }
+
+const IMAGE_ACCEPT = mediaAcceptFor('image', 'cover');
+/** The upload's progress is announced at these quarters, as every cover field does. */
+const QUARTILES = [25, 50, 75, 100];
 
 const TEXT_FIELD_ID = 'explorar-banner-text';
 const LABEL_FIELD_ID = 'explorar-banner-label';
@@ -51,6 +60,9 @@ const DESTINATION_WORDS: ReadonlySet<SocialBannerIssue> = new Set([
   'link_required',
   'link_invalid',
 ]);
+
+/** The one refusal word of the API that lands on the image field. */
+const IMAGE_WORDS: ReadonlySet<SocialBannerIssue> = new Set(['image_invalid']);
 
 /** The error line a destination can show, as a key of `destination.errors`. */
 type DestinationIssue =
@@ -88,11 +100,15 @@ const PAGE_ISSUES: ReadonlySet<DestinationIssue> = new Set(['pageRequired', 'pag
 export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
   const t = useTranslations('admin.explorarBanner');
   const ta = useTranslations('admin.errors');
+  const tm = useTranslations('media');
   const toast = useToast();
   const router = useRouter();
   const [savedView, setSavedView] = useState<ExplorarBannerAdminAnswer>(view);
   const saved = savedView.content;
   const enabled = savedView.enabled;
+  // The draft's image id: only ever the saved one or one that reached `completed` (the hook calls `onCompleted` last).
+  const [imageAssetId, setImageAssetId] = useState<string | null>(saved.imageAssetId);
+  const [imageWidths, setImageWidths] = useState<readonly number[]>(PURPOSE_WIDTHS.cover);
   const [text, setText] = useState(saved.text ?? '');
   const [label, setLabel] = useState(saved.label ?? '');
   // A saved view without a kind opens on the first segment with an empty destination, never a stale kind.
@@ -105,6 +121,33 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
   const [refusal, setRefusal] = useState<SocialBannerIssue | null>(null);
   const [pending, startTransition] = useTransition();
 
+  // The image: the Phase 3 machine (`useSignedUpload`, purpose `cover`) straight to Storage, never through the API
+  // process (D-959). The picked file shows at once through the local object URL (`imagePreviewUrl`, read by the Prévia).
+  const imagePreview = useCoverPreview(imageAssetId);
+  const imagePreviewUrl = imagePreview.previewUrl;
+  const imageUpload = useSignedUpload({
+    kind: 'image',
+    purpose: 'cover',
+    // No toast: the picture replacing the frame IS the confirmation; nothing is saved yet.
+    successKey: null,
+    onPicked: imagePreview.onPicked,
+    onCompleted: (asset) => {
+      imagePreview.onUploaded(asset.id);
+      setImageAssetId(asset.id);
+      const widths = asset.variants.map((variant) => variant.width);
+      setImageWidths(widths.length > 0 ? widths : PURPOSE_WIDTHS.cover);
+      setRefusal(null);
+    },
+  });
+  // The asset id is not final until `completed`: an upload in flight (or being processed) holds Save.
+  const imageUploading =
+    imageUpload.state === 'preparing' ||
+    imageUpload.state === 'progress' ||
+    imageUpload.state === 'processing';
+  const imageAnnounced = QUARTILES.includes(imageUpload.progress)
+    ? tm('progress', { percent: imageUpload.progress })
+    : '';
+
   // The SAME normaliser the API applies (one paragraph, NFC), then code points: the form and the API count alike.
   const normalisedText = normalizeBannerText(text);
   const normalisedLabel = normalizeBannerText(label);
@@ -112,7 +155,7 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
   const labelLength = [...normalisedLabel].length;
   const chosenValue = segment === 'page' ? pageKey || null : linkUrl.trim() || null;
   const body: Content = {
-    ...saved,
+    imageAssetId,
     text: normalisedText || null,
     label: normalisedLabel || null,
     destinationKind: chosenValue === null ? null : segment,
@@ -120,6 +163,7 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
     linkUrl: segment === 'link' ? chosenValue : null,
   };
   const dirty =
+    body.imageAssetId !== saved.imageAssetId ||
     body.text !== saved.text ||
     body.label !== saved.label ||
     body.destinationKind !== saved.destinationKind ||
@@ -156,6 +200,7 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
     body.destinationKind === null;
   const canSave =
     !pending &&
+    !imageUploading &&
     dirty &&
     !allEmpty &&
     textIssue === null &&
@@ -193,6 +238,7 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
       if (result.ok) {
         const content = result.view.content;
         setSavedView(result.view);
+        setImageAssetId(content.imageAssetId);
         setText(content.text ?? '');
         setLabel(content.label ?? '');
         if (content.destinationKind === 'page') {
@@ -208,7 +254,8 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
         result.code === 'invalid' &&
         (TEXT_WORDS.has(result.word) ||
           LABEL_WORDS.has(result.word) ||
-          DESTINATION_WORDS.has(result.word))
+          DESTINATION_WORDS.has(result.word) ||
+          IMAGE_WORDS.has(result.word))
       ) {
         setRefusal(result.word);
       } else if (result.code === 'forbidden') {
@@ -240,6 +287,7 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
           : null;
   const textError = shownText ? t(`text.errors.${shownText}`) : undefined;
   const labelError = shownLabel ? t(`label.errors.${shownLabel}`) : undefined;
+  const imageError = refusal !== null && IMAGE_WORDS.has(refusal) ? t('image.invalid') : null;
   const textHelperId = `${TEXT_FIELD_ID}-helper`;
   const labelCounterId = `${LABEL_FIELD_ID}-counter`;
 
@@ -275,6 +323,32 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
     >
       <Card className="flex flex-col gap-4 p-4 md:p-6">
         <SectionTitle variant="group">{t('content.title')}</SectionTitle>
+        {/* The 16:9 frame (never the 4:1 banner one). No remove control: replacing is always possible, removing is
+            not offered because a banner without an image cannot be on (UI-D-947, A-UI-2). */}
+        <CoverField
+          hook="explorarBanner"
+          ratio="video"
+          accept={IMAGE_ACCEPT}
+          assetId={imageAssetId}
+          widths={imageWidths}
+          previewUrl={imagePreviewUrl}
+          sizes="360px"
+          upload={imageUpload}
+          error={imageError}
+          announced={imageAnnounced}
+          sizeHint={<CoverSizeHint kind="explorarBanner" />}
+          labels={{
+            field: t('image.field'),
+            add: t('image.add'),
+            change: t('image.change'),
+            preview: t('image.preview'),
+            progress: (percent) => tm('progress', { percent }),
+            processing: tm('photo.preparing'),
+            cancel: tm('cancel'),
+          }}
+          onPick={(file) => void imageUpload.pick(file)}
+          onCancel={imageUpload.cancel}
+        />
         <div className="flex flex-col gap-2">
           <Textarea
             id={TEXT_FIELD_ID}

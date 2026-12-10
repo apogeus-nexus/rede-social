@@ -22,8 +22,8 @@ export interface CoverFieldLabels {
   add: string;
   /** "Trocar capa": the frame's name (and the file input's) with one. */
   change: string;
-  /** "Remover capa": the control on the label line. */
-  remove: string;
+  /** "Remover capa": the control on the label line (a host that passes no `onRemove` needs no word). */
+  remove?: string;
   /** The preview image's alt ("Prévia da capa"). */
   preview: string;
   progress: (percent: number) => string;
@@ -84,7 +84,7 @@ export interface CoverTopBlock {
 
 export interface CoverFieldProps {
   /** The form's hook family: `data-{hook}-cover-preview`, `-local`, `-fallback`, `-error`. */
-  hook: 'course' | 'track' | 'live' | 'category' | 'module';
+  hook: 'course' | 'track' | 'live' | 'category' | 'module' | 'explorarBanner';
   /**
    * The REAL proportion of the cover where it is used: the 3:4 poster, the 16:10 card, or (2026-10-27)
    * the 4:3 track card of Início and Trilhas, or the 16:9 course card of Cursos and Início.
@@ -152,7 +152,11 @@ export interface CoverFieldProps {
   sizeHint?: ReactNode;
   labels: CoverFieldLabels;
   onPick: (file: File) => void;
-  onRemove: () => void;
+  /**
+   * The remove control on the label line. Absent (2026-12-10, the Explorar banner: an image can be replaced but
+   * never removed) → the control is not drawn; every host that passes it is unchanged.
+   */
+  onRemove?: () => void;
   onCancel?: () => void;
 }
 
@@ -734,7 +738,7 @@ export function CoverField({
         <span id={labelId} className="text-sm font-normal text-text-secondary">
           {labels.field}
         </span>
-        {assetId && !readOnly ? (
+        {assetId && !readOnly && onRemove ? (
           <Button
             type="button"
             variant="ghost"

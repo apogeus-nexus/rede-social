@@ -762,7 +762,8 @@ describe('BannerForm: the layout at 320 px and what the screen never offers (Tas
     }
     expect(picker().className).toContain('py-3');
     const html = (document.body.innerHTML ?? '').replace(/\s+/g, ' ');
-    expect(html).not.toMatch(/\b(min-)?w-\[\d+(px|rem)\]/);
+    // A fixed width is refused; the image frame's `max-w-[360px]` cap (under `w-full`) is not one.
+    expect(html).not.toMatch(/(?<!max-)\b(min-)?w-\[\d+(px|rem)\]/);
     expect(html).not.toMatch(/style="[^"]*width/);
   });
 
@@ -788,7 +789,10 @@ const frame = () => document.querySelector('[data-explorarbanner-cover-preview]'
 const fileInput = () => document.querySelector('input[type="file"]') as HTMLInputElement;
 
 /** The hook's completion path: the picked file, then the completed asset (the real hook calls them in this order). */
-function completeUpload(id = NEW_IMAGE, file = new File(['x'], 'banner.png', { type: 'image/png' })) {
+function completeUpload(
+  id = NEW_IMAGE,
+  file = new File(['x'], 'banner.png', { type: 'image/png' }),
+) {
   act(() => {
     uploads.current?.options.onPicked?.(file);
   });
@@ -806,7 +810,7 @@ describe('BannerForm: the image field (12.9-07 Task 1)', () => {
     expect(frame().className).not.toContain('aspect-[4/1]');
     expect(frame().getAttribute('aria-label')).toBe('Adicionar imagem');
     // The image sits ABOVE the text inside the same card.
-    const card = frame().closest('[class*="p-4"]') as HTMLElement;
+    const card = frame().closest('form > div') as HTMLElement;
     expect(card.textContent).toContain('Imagem e texto');
     expect(frame().compareDocumentPosition(text()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -851,7 +855,9 @@ describe('BannerForm: the image field (12.9-07 Task 1)', () => {
   it('a completed upload becomes the draft asset id and a save sends it with the other five values unchanged', async () => {
     const action = setup(
       CONTENT,
-      vi.fn().mockResolvedValue({ ok: true, view: viewOf({ ...CONTENT, imageAssetId: NEW_IMAGE }) }),
+      vi
+        .fn()
+        .mockResolvedValue({ ok: true, view: viewOf({ ...CONTENT, imageAssetId: NEW_IMAGE }) }),
     );
     expect(save().disabled).toBe(true);
     completeUpload();
@@ -928,7 +934,9 @@ describe('BannerForm: the image field (12.9-07 Task 1)', () => {
   it('after a save the draft id is the saved one and the field reads the new image', async () => {
     setup(
       CONTENT,
-      vi.fn().mockResolvedValue({ ok: true, view: viewOf({ ...CONTENT, imageAssetId: NEW_IMAGE }) }),
+      vi
+        .fn()
+        .mockResolvedValue({ ok: true, view: viewOf({ ...CONTENT, imageAssetId: NEW_IMAGE }) }),
     );
     completeUpload();
     fireEvent.click(save());

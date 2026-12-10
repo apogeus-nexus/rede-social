@@ -26,7 +26,8 @@ export type CoverKind =
   | 'eventHero'
   | 'eventPoster'
   | 'product'
-  | 'highlight';
+  | 'highlight'
+  | 'explorarBanner';
 
 export interface CoverSize {
   width: number;
@@ -68,4 +69,6 @@ export const COVER_SIZES: Readonly<Record<CoverKind, CoverSize>> = {
   product: { width: 1080, height: 1350, ratio: '4:5', alsoOtherShapes: false },
   // The highlight's circle.
   highlight: { width: 1080, height: 1080, ratio: '1:1', alsoOtherShapes: true },
+  // 2026-12-10 (phase 12.9): the Explorar banner's 16:9 image; the member card shows the whole frame.
+  explorarBanner: { width: 1600, height: 900, ratio: '16:9', alsoOtherShapes: false },
 };
