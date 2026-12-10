@@ -2,6 +2,8 @@
 
 import { isCheckoutLink } from '@rede-social/contracts/payments';
 import {
+  EXPLORAR_BANNER_LABEL_MAX,
+  EXPLORAR_BANNER_TEXT_MAX,
   type ExplorarBannerAdminAnswer,
   normalizeBannerText,
   type SocialBannerIssue,
@@ -98,14 +100,21 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
   const [pageKey, setPageKey] = useState(saved.pageKey ?? '');
   const [linkUrl, setLinkUrl] = useState(saved.linkUrl ?? '');
   const [destinationTouched, setDestinationTouched] = useState(false);
+  const [textTouched, setTextTouched] = useState(false);
+  const [labelTouched, setLabelTouched] = useState(false);
   const [refusal, setRefusal] = useState<SocialBannerIssue | null>(null);
   const [pending, startTransition] = useTransition();
 
+  // The SAME normaliser the API applies (one paragraph, NFC), then code points: the form and the API count alike.
+  const normalisedText = normalizeBannerText(text);
+  const normalisedLabel = normalizeBannerText(label);
+  const textLength = [...normalisedText].length;
+  const labelLength = [...normalisedLabel].length;
   const chosenValue = segment === 'page' ? pageKey || null : linkUrl.trim() || null;
   const body: Content = {
     ...saved,
-    text: normalizeBannerText(text) || null,
-    label: normalizeBannerText(label) || null,
+    text: normalisedText || null,
+    label: normalisedLabel || null,
     destinationKind: chosenValue === null ? null : segment,
     pageKey: segment === 'page' ? chosenValue : null,
     linkUrl: segment === 'link' ? chosenValue : null,
@@ -125,7 +134,33 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
   } else if (segment === 'link' && !isCheckoutLink(chosenValue)) {
     destinationIssue = chosenValue.startsWith('https://') ? 'linkInvalid' : 'linkNotHttps';
   }
-  const canSave = !pending && dirty && destinationIssue === null;
+  // Text and label: over the cap is always an error; empty is an error only while the saved banner is ON (a partly
+  // filled draft may be saved while it is off, A-UI-11).
+  const textIssue =
+    textLength > EXPLORAR_BANNER_TEXT_MAX
+      ? 'tooLong'
+      : textLength === 0 && enabled
+        ? 'required'
+        : null;
+  const labelIssue =
+    labelLength > EXPLORAR_BANNER_LABEL_MAX
+      ? 'tooLong'
+      : labelLength === 0 && enabled
+        ? 'required'
+        : null;
+  // A body with nothing in it is never sent (a never-configured tenant, or the last thing cleared).
+  const allEmpty =
+    body.imageAssetId === null &&
+    body.text === null &&
+    body.label === null &&
+    body.destinationKind === null;
+  const canSave =
+    !pending &&
+    dirty &&
+    !allEmpty &&
+    textIssue === null &&
+    labelIssue === null &&
+    destinationIssue === null;
 
   const refusedLine = refusal === null ? null : (REFUSAL_LINE[refusal] ?? null);
   const shownIssue: DestinationIssue | null =
@@ -143,6 +178,8 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
     if (pending) return;
     if (!canSave) {
       // A save attempt shows what is wrong; nothing leaves the form.
+      setTextTouched(true);
+      setLabelTouched(true);
       setDestinationTouched(true);
       return;
     }
@@ -183,18 +220,28 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
     });
   };
 
-  const textError =
+  // A refusal word of the API shows in the same line a local check would; a local error waits for the field to be
+  // left (or a save attempt), never while the first characters are typed.
+  const shownText =
     refusal === 'text_required'
-      ? t('text.errors.required')
+      ? 'required'
       : refusal === 'text_too_long'
-        ? t('text.errors.tooLong')
-        : undefined;
-  const labelError =
+        ? 'tooLong'
+        : textTouched
+          ? textIssue
+          : null;
+  const shownLabel =
     refusal === 'label_required'
-      ? t('label.errors.required')
+      ? 'required'
       : refusal === 'label_too_long'
-        ? t('label.errors.tooLong')
-        : undefined;
+        ? 'tooLong'
+        : labelTouched
+          ? labelIssue
+          : null;
+  const textError = shownText ? t(`text.errors.${shownText}`) : undefined;
+  const labelError = shownLabel ? t(`label.errors.${shownLabel}`) : undefined;
+  const textHelperId = `${TEXT_FIELD_ID}-helper`;
+  const labelCounterId = `${LABEL_FIELD_ID}-counter`;
 
   // The picker: the pages the API lists as available, in its order, plus the draft's own page while the API lists it
   // as off (the saved one: it is not selectable again once another page is chosen).
@@ -228,36 +275,65 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
     >
       <Card className="flex flex-col gap-4 p-4 md:p-6">
         <SectionTitle variant="group">{t('content.title')}</SectionTitle>
-        <Textarea
-          id={TEXT_FIELD_ID}
-          name="text"
-          label={t('text.label')}
-          rows={3}
-          maxLength={140}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setRefusal(null);
-          }}
-          error={textError}
-        />
-        <p className="text-xs text-text-tertiary">{t('text.helper')}</p>
+        <div className="flex flex-col gap-2">
+          <Textarea
+            id={TEXT_FIELD_ID}
+            name="text"
+            label={t('text.label')}
+            rows={3}
+            maxLength={EXPLORAR_BANNER_TEXT_MAX}
+            value={text}
+            counter={{ value: textLength, max: EXPLORAR_BANNER_TEXT_MAX }}
+            aria-describedby={[
+              `${TEXT_FIELD_ID}-counter`,
+              textHelperId,
+              textError ? `${TEXT_FIELD_ID}-error` : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onChange={(event) => {
+              setText(event.target.value);
+              setRefusal(null);
+            }}
+            onBlur={() => setTextTouched(true)}
+            error={textError}
+          />
+          <p id={textHelperId} className="text-xs text-text-tertiary">
+            {t('text.helper')}
+          </p>
+        </div>
       </Card>
       <Card className="flex flex-col gap-4 p-4 md:p-6">
         <SectionTitle variant="group">{t('button.title')}</SectionTitle>
-        <Input
-          id={LABEL_FIELD_ID}
-          name="label"
-          label={t('label.label')}
-          placeholder={t('label.placeholder')}
-          maxLength={24}
-          value={label}
-          onChange={(event) => {
-            setLabel(event.target.value);
-            setRefusal(null);
-          }}
-          error={labelError}
-        />
+        <div className="flex flex-col gap-1">
+          <Input
+            id={LABEL_FIELD_ID}
+            name="label"
+            label={t('label.label')}
+            placeholder={t('label.placeholder')}
+            maxLength={EXPLORAR_BANNER_LABEL_MAX}
+            value={label}
+            aria-describedby={[labelCounterId, labelError ? `${LABEL_FIELD_ID}-error` : null]
+              .filter(Boolean)
+              .join(' ')}
+            onChange={(event) => {
+              setLabel(event.target.value);
+              setRefusal(null);
+            }}
+            onBlur={() => setLabelTouched(true)}
+            error={labelError}
+          />
+          <span
+            id={labelCounterId}
+            aria-live="off"
+            className={cn(
+              'text-right text-xs tabular-nums',
+              labelLength >= EXPLORAR_BANNER_LABEL_MAX ? 'text-danger' : 'text-text-tertiary',
+            )}
+          >
+            {t('label.counter', { count: labelLength, max: EXPLORAR_BANNER_LABEL_MAX })}
+          </span>
+        </div>
         <SegmentedControl
           label={t('destination.group')}
           wrap
