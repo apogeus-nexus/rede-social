@@ -14972,4 +14972,55 @@ describe('phase 12.9 sweep (12.9-03)', () => {
       await restoreDemo();
     }
   });
+
+  it('phase 12.10 sweep: redirect pages — the rede-demo admin reads the availability of the rede-demo modules and the rede-lab admin that of the rede-lab modules (the two answers differ, each equal to its own tenant’s enabled set read from the owner connection), and a session of either tenant on the other host is refused with TENANT_HOST_MISMATCH, each negative beside its positive control (12.10-05, REDIR-35, T-12.10-20)', async () => {
+    // | Route                           | Negative asserted here                                                      |
+    // |---------------------------------|-----------------------------------------------------------------------------|
+    // | GET /v1/feed/redirect-pages     | A's admin never reads B's availability; the wrong host is 403               |
+    //
+    // The route reads no table, so the isolation is the module set it is given: the caller's own tenant. Both seeds
+    // enable different pages' modules, which is what makes a crossed read visible. Nothing is written.
+    const path = '/v1/feed/redirect-pages';
+    const pageModules = {
+      loja: 'store',
+      eventos: 'events',
+      cursos: 'courses',
+      comunidades: 'communities',
+      reels: 'reels',
+    } as const;
+    const expectedFor = async (tenantId: string) => {
+      const rows = await adminSql<{ module_key: string }[]>`
+        select module_key from public.tenant_modules
+         where tenant_id = ${tenantId}::uuid and enabled`;
+      const on = new Set(rows.map((row) => row.module_key));
+      return Object.entries(pageModules).map(([key, module]) => ({
+        key,
+        available: on.has(module),
+      }));
+    };
+    const readOf = async (token: string, host: string) => {
+      const res = await send('GET', path, token, host);
+      const text = await res.text();
+      expect(res.status, `${host}: ${text}`).toBe(200);
+      return (JSON.parse(text) as { pages: { key: string; available: boolean }[] }).pages;
+    };
+
+    // Positive controls: each admin on its own host reads its own tenant's availability.
+    const demoPages = await readOf(tokens.demoAdmin, HOSTS.demo);
+    const labPages = await readOf(tokens.labAdmin, HOSTS.lab);
+    expect(demoPages).toEqual(await expectedFor(tenantIds.demo));
+    expect(labPages).toEqual(await expectedFor(tenantIds.lab));
+    // Not vacuous: the two seeds really differ, so a crossed read would have been visible.
+    expect(demoPages).not.toEqual(labPages);
+
+    // Negatives: a session of either tenant on the other host is refused, never answered with the host's availability.
+    await expectHostRefused(
+      await send('GET', path, tokens.demoAdmin, HOSTS.lab),
+      'demo admin on the lab host, GET /v1/feed/redirect-pages',
+    );
+    await expectHostRefused(
+      await send('GET', path, tokens.labAdmin, HOSTS.demo),
+      'lab admin on the demo host, GET /v1/feed/redirect-pages',
+    );
+  });
 });

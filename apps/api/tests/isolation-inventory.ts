@@ -206,6 +206,10 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
   'GET /v1/feed/posts/:postId': { case: 'b' },
   // 12.6-05 (GRID-16): the author grid's count answers another tenant's membership id as the bare 404 of an unknown uuid.
   'GET /v1/feed/authors/:membershipId/count': { case: 'author grid sweep' },
+  // 12.10-05 (REDIR-35, T-12.10-20): the admin picker's page list reads no table and answers the CALLER's tenant module
+  // set; the case proves a session of the other tenant is refused on this host, beside the positive control, and that
+  // each tenant's admin reads its OWN availability (the two seeds enable different modules).
+  'GET /v1/feed/redirect-pages': { case: 'phase 12.10 sweep: redirect pages' },
   // 10-10: a post naming a member community of another tenant is the bare 404 (the owner seam).
   'POST /v1/feed/posts': { case: 'phase 10 sweep: member communities and their posts' },
   'PATCH /v1/feed/posts/:postId': { case: 'inventory sweep: feed' },

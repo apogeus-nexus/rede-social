@@ -137,12 +137,24 @@ lives once in the kernel subpath `@rede-social/contracts/redirect-button`, which
   timestamp). The key is OMITTED, never `null`, when the post has no button or its page is off for the tenant (the module
   set is read before the transaction from the flags cache), so a button-less post is byte-identical to before and either
   release order of web and API keeps parsing. A link button is never dropped by a module flag.
+- **The admin's reads (12.10-05).** `GET /v1/feed/redirect-pages` answers `{ pages: [{ key, available }] }`, the closed
+  page list in list order (`loja`, `eventos`, `cursos`, `comunidades`, `reels`) with whether each page's module is on for
+  the tenant, for the composer's picker; it lives here (not in the social banner's routes) so the composer works while
+  `social` is off. It is admin only (the `feed.post.manage` route guard plus an `admin_tenant` role check, so a member and
+  a support user are 403 `FORBIDDEN`), reads the module set from the flags cache and no table (no statement), and carries
+  `Cache-Control: no-store`; the page labels are web copy keyed by `key`. The OPTIONAL `redirectDraft` key of the
+  single-post read `GET /v1/feed/posts/{postId}`, `{ label, destinationKind, pageKey, linkUrl, pageAvailable }`, is the
+  edit screen's pre-fill: it is emitted ONLY to the `admin_tenant` who wrote the post, ONLY when the post has a button, and
+  is omitted otherwise (never null); `pageAvailable` is false only for a saved page whose module is off (the web's note).
+  No list, search, Explorar, create or update answer ever carries it, and a member never receives the kind, the page key or
+  the raw address as a field of their own.
 - **No tap is counted:** nothing stores, accepts or returns a view, click or tap counter, a schedule or an editor.
 
 ## Kernel dependencies
 
 - `@rede-social/contracts/redirect-button` (12.10: the destination rule of the post button, `redirectPostInputSchema`,
-  `reducePostRedirect`, `resolveRedirectHref` and `REDIRECT_ISSUE_SET`; a kernel contracts subpath, never a module)
+  `reducePostRedirect`, `redirectDraftOf`, `redirectPageList`, `resolveRedirectHref` and `REDIRECT_ISSUE_SET`; a kernel
+  contracts subpath, never a module)
 - `@rede-social/core/db/community-gate` (08.2: `LOCKED_COMMUNITY_IDS`, the kernel gate seam behind
   the restrictive `feed_posts_community_gate` policy and the community page's sample-only read;
   11.1-08: `deniedCommunityIds`, the communities where a buyer's product grants lack `like` or
