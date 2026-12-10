@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetVideoSound } from '@/components/media/video-sound';
@@ -149,7 +149,7 @@ describe('StoryComposer - the story button, tracer (12.10-11, REDIR-21, REDIR-38
     type(linkField(), LINK);
     fireEvent.click(done());
 
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(rowValue()).toBe(LABEL);
 
     await publishTap();

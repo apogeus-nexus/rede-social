@@ -15,6 +15,7 @@ import {
   type HighlightSelection,
   HighlightSheet,
   type HighlightSheetPlace,
+  StoryRedirectPill,
 } from '@rede-social/module-stories/ui';
 import {
   Button,
@@ -47,8 +48,10 @@ import {
   useVideoSoundAudible,
   videoSoundAudible,
 } from '@/components/media/video-sound';
+import { StoryRedirectSheet } from '@/components/stories/StoryRedirectSheet';
 import { StoryVisibilityNotice } from '@/components/stories/StoryVisibilityNotice';
 import { leaveForm, returnAfterSave } from '@/lib/form-exit';
+import type { StoryRedirectBody } from '@/lib/redirect-form';
 
 /**
  * STORY-01's publish screen (UI-D-39, D-81) — ONE full-screen route with TWO states.
@@ -229,6 +232,18 @@ export function StoryComposer({
    */
   const [selection, setSelection] = useState<ComposerSelection>(initialSelection);
   const [sheetOpen, setSheetOpen] = useState(false);
+  /**
+   * 12.10-11 (D-966, D-974, D-977, UI-D-970/971): the story's redirect button, authored by the ADMINISTRATOR only (the
+   * row, the sheet and the preview are absent from the member variant). It lives HERE, in the composer's state: the
+   * sheet's "Concluir" replaces it, "Remover botão" and an empty "Concluir" clear it, and a refused publish leaves it
+   * as it was. `redirectSession` is bumped on every opening so the sheet's draft always starts from the applied value.
+   */
+  const [redirectButton, setRedirectButton] = useState<StoryRedirectBody | null>(null);
+  const [redirectOpen, setRedirectOpen] = useState(false);
+  const [redirectSession, setRedirectSession] = useState(0);
+  const redirectRow = useRef<HTMLButtonElement>(null);
+  /** True from an opening until its close has returned the focus to the row (every way of closing does). */
+  const redirectFocus = useRef(false);
   /** Communities the API refused as archived during THIS session: their groups leave the sheet. */
   const [refused, setRefused] = useState<ReadonlySet<string>>(() => new Set());
   /** The object URL currently held, so it is revoked exactly once when it is replaced or dropped. */
@@ -260,6 +275,7 @@ export function StoryComposer({
   };
 
   const memberLimits = member?.limits;
+  const redirectAuthoring = memberLimits === undefined;
   const photo = useSignedUpload({
     kind: 'image',
     purpose: 'story',
@@ -390,6 +406,30 @@ export function StoryComposer({
    */
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
+  /**
+   * 12.10-11 (UI-D-971): the "Botão" sheet. Opening bumps the session so its draft starts from the applied value;
+   * backdrop, drag and Escape call `closeRedirect`, which DISCARDS that opening's edits (the applied button is
+   * untouched); "Concluir" and "Remover botão" call `applyRedirect`, which replaces the applied button (null removes
+   * it) and closes. Every way of closing returns the focus to the row (the effect below), because iOS Safari does not
+   * focus a button on tap, so the focus trap's own return to "the previously focused element" is not enough.
+   */
+  const openRedirect = () => {
+    redirectFocus.current = true;
+    setRedirectSession((current) => current + 1);
+    setRedirectOpen(true);
+  };
+  const closeRedirect = useCallback(() => setRedirectOpen(false), []);
+  const applyRedirect = useCallback((next: StoryRedirectBody | null) => {
+    setRedirectButton(next);
+    setFormError(null);
+    setRedirectOpen(false);
+  }, []);
+  useEffect(() => {
+    if (redirectOpen || !redirectFocus.current) return;
+    redirectFocus.current = false;
+    redirectRow.current?.focus();
+  }, [redirectOpen]);
+
   /** The sheet's one select behaviour — a highlight, a pending one and "Nenhum" alike. */
   const selectDestination = useCallback((next: HighlightSelection) => {
     setSelection(next);
@@ -447,6 +487,9 @@ export function StoryComposer({
     const chosen = canChoose ? selection : NONE;
     const target = canChoose ? resolved : null;
     const landingCommunityId = target?.place.communityId ?? null;
+    // 12.10-11 (D-974): captured at the tap too, so a button applied afterwards cannot change the request already
+    // running. Only the administrator's applied, complete button is ever here (the sheet applies nothing half-filled).
+    const button = redirectAuthoring ? redirectButton : null;
     startPublish(async () => {
       const result = await publishStoryAction(
         {
@@ -458,6 +501,8 @@ export function StoryComposer({
           ...(chosen.kind === 'pending' && target
             ? { newHighlight: { communityId: chosen.communityId, title: chosen.title } }
             : {}),
+          // ONE nested button or none (D-974, REDIR-22): the key omitted for "Nenhum", never null, never half-filled.
+          ...(button ? { redirect: { label: button.label, url: button.url } } : {}),
         },
         { communityId: landingCommunityId },
       );
@@ -834,6 +879,19 @@ export function StoryComposer({
                 </div>
               ) : null}
 
+              {/* 12.10-11 (UI-D-970, A-UI-10): once a button is applied, an inert copy of the story pill sits in
+                its real place, centred above the "Destaque" row and the caption, so the administrator judges the typed
+                label at the real geometry. `aria-hidden`, no anchor, no tab stop; with no button nothing is drawn. */}
+              {redirectAuthoring && redirectButton ? (
+                <div className="flex justify-center">
+                  <StoryRedirectPill
+                    mode="preview"
+                    label={redirectButton.label}
+                    href={redirectButton.url}
+                  />
+                </div>
+              ) : null}
+
               {/* UI-D-69: the destination, stated before "Publicar" is reachable. White over the
                 processing row's own `bg-black/45` ground — no brand ink, so "Publicar" stays the
                 frame's single brand fill. The accessible name IS the visible text (no
@@ -858,6 +916,34 @@ export function StoryComposer({
                     className="min-w-0 flex-1 truncate text-sm font-bold text-white"
                   >
                     {rowValue}
+                  </span>
+                  <ChevronRight size={18} aria-hidden className="shrink-0 text-white/70" />
+                </button>
+              ) : null}
+
+              {/* 12.10-11 (UI-D-970, A-UI-9): the story's "Botão" row, directly under "Destaque" with the SAME
+                geometry, administrator only and independent of the "Destaque" row's own gate. White ink, so "Publicar"
+                stays the frame's one brand fill; three children and only the value shrinks (`truncate`: a long label
+                truncates in the row only, the sheet's field and the preview pill show it whole). Disabled while a
+                publish is in flight, so the button cannot change mid-publish. */}
+              {redirectAuthoring ? (
+                <button
+                  ref={redirectRow}
+                  type="button"
+                  aria-haspopup="dialog"
+                  data-story-redirect
+                  disabled={busy}
+                  onClick={openRedirect}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-black/45 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
+                >
+                  <span className="shrink-0 text-sm font-normal text-white/70">
+                    {t('publish.redirect.label')}
+                  </span>{' '}
+                  <span
+                    data-story-redirect-value
+                    className="min-w-0 flex-1 truncate text-sm font-bold text-white"
+                  >
+                    {redirectButton ? redirectButton.label : t('publish.redirect.none')}
                   </span>
                   <ChevronRight size={18} aria-hidden className="shrink-0 text-white/70" />
                 </button>
@@ -974,6 +1060,18 @@ export function StoryComposer({
             backLabel: t('highlights.create.back'),
             emptyError: t('highlights.errors.titleEmpty'),
           }}
+        />
+      ) : null}
+
+      {/* 12.10-11 (UI-D-971): the "Botão do story" sheet, OUTSIDE the `<form>` like the sheet above, so no nested
+        submit can publish. It is local state and opens fully drawn (nothing to load). */}
+      {redirectAuthoring ? (
+        <StoryRedirectSheet
+          open={redirectOpen}
+          applied={redirectButton}
+          session={redirectSession}
+          onApply={applyRedirect}
+          onClose={closeRedirect}
         />
       ) : null}
     </>

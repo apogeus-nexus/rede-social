@@ -58,14 +58,29 @@ export function redirectLabelCount(label: string): number {
   return [...normalizeRedirectText(label)].length;
 }
 
-function destinationIssueOf(state: RedirectFormState): RedirectDestinationIssue | null {
-  if (state.kind === 'page') return state.pageKey === '' ? 'pageRequired' : null;
-  const url = state.linkUrl.trim();
+/**
+ * The address rule, ONE definition for the post's link kind and the story's address: an empty value is required, a
+ * value the checkout rule accepts is fine, a bare `https://` or a malformed https address is "not valid", and
+ * anything that does not even start with the scheme (an `http` address, a script scheme, a bare host) is the https line.
+ */
+function linkIssueOf(
+  rawUrl: string,
+): Extract<RedirectDestinationIssue, 'linkRequired' | 'linkNotHttps' | 'linkInvalid'> | null {
+  const url = rawUrl.trim();
   if (url === '') return 'linkRequired';
   if (isCheckoutLink(url)) return null;
-  // A bare `https://` or a malformed https address is "not valid"; anything that does not even start with the
-  // scheme (an `http` address, a script scheme, a bare host) is the https line.
   return url.startsWith('https://') ? 'linkInvalid' : 'linkNotHttps';
+}
+
+/** The label rule, ONE definition for both screens: empty after the kernel's normaliser, or over the cap in code points. */
+function labelIssueOf(normalisedLabel: string): RedirectLabelIssue | null {
+  if (normalisedLabel === '') return 'labelRequired';
+  return [...normalisedLabel].length > REDIRECT_LABEL_MAX ? 'labelTooLong' : null;
+}
+
+function destinationIssueOf(state: RedirectFormState): RedirectDestinationIssue | null {
+  if (state.kind === 'page') return state.pageKey === '' ? 'pageRequired' : null;
+  return linkIssueOf(state.linkUrl);
 }
 
 /**
@@ -78,8 +93,7 @@ export function evaluateRedirect(state: RedirectFormState): RedirectOutcome {
   const chosenValue = state.kind === 'page' ? state.pageKey : state.linkUrl.trim();
   if (label === '' && chosenValue === '') return { status: 'none' };
 
-  const labelIssue: RedirectLabelIssue | null =
-    label === '' ? 'labelRequired' : [...label].length > REDIRECT_LABEL_MAX ? 'labelTooLong' : null;
+  const labelIssue = labelIssueOf(label);
   const destinationIssue = destinationIssueOf(state);
   if (labelIssue !== null || destinationIssue !== null) {
     return { status: 'invalid', labelIssue, destinationIssue };
@@ -108,4 +122,44 @@ export function redirectOutcomesEqual(a: RedirectOutcome, b: RedirectOutcome): b
     return a.value.linkUrl === b.value.linkUrl;
   }
   return false;
+}
+
+/** What the story sheet holds on screen: the label and the address, no kind (a story has no app-page picker, D-974). */
+export interface StoryRedirectFormState {
+  label: string;
+  url: string;
+}
+
+export const EMPTY_STORY_REDIRECT_FORM: StoryRedirectFormState = { label: '', url: '' };
+
+/** The body the API's story rule accepts: exactly `{ label, url }`, the label normalised and the address trimmed. */
+export type StoryRedirectBody = { label: string; url: string };
+
+export type StoryRedirectUrlIssue = 'linkRequired' | 'linkNotHttps' | 'linkInvalid';
+
+export type StoryRedirectOutcome =
+  | { status: 'none' }
+  | {
+      status: 'invalid';
+      labelIssue: RedirectLabelIssue | null;
+      urlIssue: StoryRedirectUrlIssue | null;
+    }
+  | { status: 'complete'; value: StoryRedirectBody };
+
+/**
+ * The story button's outcome (D-974, REDIR-22), from the SAME label and address helpers the post block uses so the two
+ * screens cannot drift. `none`: both parts are empty (nothing is sent, no error). `complete`: the exact object the
+ * kernel's `redirectStoryInputSchema` accepts, which is also its own output (so a second parse in the server action
+ * changes nothing). `invalid`: the first label issue and the first address issue, so a half-filled sheet names the
+ * missing part at once. Pure: no React, no pt-BR word, never throws, never logs.
+ */
+export function evaluateStoryRedirect(state: StoryRedirectFormState): StoryRedirectOutcome {
+  const label = normalizeRedirectText(state.label);
+  const url = state.url.trim();
+  if (label === '' && url === '') return { status: 'none' };
+
+  const labelIssue = labelIssueOf(label);
+  const urlIssue = linkIssueOf(url);
+  if (labelIssue !== null || urlIssue !== null) return { status: 'invalid', labelIssue, urlIssue };
+  return { status: 'complete', value: { label, url } };
 }
