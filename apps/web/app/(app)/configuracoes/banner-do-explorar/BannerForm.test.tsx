@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ExplorarBannerAdminAnswer } from '@rede-social/module-social/contracts';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -21,6 +21,8 @@ const { catalogs, toast, router } = await vi.hoisted(async () => {
     // Both files hold the `admin` root key: merge the subtrees the way `assembleMessages` does.
     catalogs: {
       admin: { ...read('admin').admin, ...read('admin.explorarBanner').admin },
+      // The image field's words (`media.progress`, `media.cancel`) and the ideal-size line (`media.coverSize`).
+      media: read('media').media,
     } as Record<string, unknown>,
     toast: { show: vi.fn(), dismiss: vi.fn() },
     router: { push: vi.fn(), refresh: vi.fn() },
@@ -45,6 +47,44 @@ vi.mock('@rede-social/ui', async (orig) => ({
   ...(await orig<typeof import('@rede-social/ui')>()),
   useToast: () => toast,
 }));
+
+/**
+ * One stateful stand-in for the image field's `useSignedUpload` (the TrackForm pattern): `uploads.current` lets a test
+ * finish or hold the upload, read what the form asked of the hook and see the file the form picked.
+ */
+type UploadStub = {
+  pick: ReturnType<typeof vi.fn>;
+  cancel: ReturnType<typeof vi.fn>;
+  reset: ReturnType<typeof vi.fn>;
+  options: {
+    kind: string;
+    purpose: string;
+    successKey?: string | null;
+    onPicked?: (file: File) => void;
+    onCompleted: (asset: unknown) => void;
+  };
+  setState: (state: string) => void;
+  setProgress: (percent: number) => void;
+};
+const uploads = vi.hoisted(() => ({ current: null as UploadStub | null }));
+
+vi.mock('@/components/media/useSignedUpload', async () => {
+  const React = await import('react');
+  return {
+    useSignedUpload: (options: UploadStub['options']) => {
+      const [state, setState] = React.useState('idle');
+      const [progress, setProgress] = React.useState(0);
+      const own = React.useRef({
+        pick: vi.fn(),
+        reject: vi.fn(),
+        cancel: vi.fn(),
+        reset: vi.fn(),
+      }).current;
+      uploads.current = { ...own, options, setState, setProgress };
+      return { state, progress, error: null, ...own };
+    },
+  };
+});
 
 const { BannerForm } = await import('./BannerForm');
 
@@ -732,9 +772,167 @@ describe('BannerForm: the layout at 320 px and what the screen never offers (Tas
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.queryByText(/publicar|rascunho|agendar|remover|excluir/i)).toBeNull();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      // The image frame (12.9-07), the only control above the destination.
+      'Trocar imagem',
       'Página do app',
       'Link externo',
       'Salvar banner',
     ]);
+  });
+});
+
+/* ── 12.9-07 Task 1: the image field (BANNER-31, BANNER-34, BANNER-40; D-949, D-958, D-959; UI-D-947) ────────── */
+
+const NEW_IMAGE = '0b000000-0000-4000-8000-0000000000aa';
+const frame = () => document.querySelector('[data-explorarbanner-cover-preview]') as HTMLElement;
+const fileInput = () => document.querySelector('input[type="file"]') as HTMLInputElement;
+
+/** The hook's completion path: the picked file, then the completed asset (the real hook calls them in this order). */
+function completeUpload(id = NEW_IMAGE, file = new File(['x'], 'banner.png', { type: 'image/png' })) {
+  act(() => {
+    uploads.current?.options.onPicked?.(file);
+  });
+  act(() => {
+    uploads.current?.options.onCompleted({ id, variants: [{ width: 640 }, { width: 1080 }] });
+  });
+}
+
+describe('BannerForm: the image field (12.9-07 Task 1)', () => {
+  it('hosts the shipped CoverField in the 16:9 frame, labelled Imagem, at the top of the Imagem e texto card', () => {
+    setup(EMPTY);
+    expect(screen.getByText('Imagem')).toBeTruthy();
+    // The 16:9 frame, never the 4:1 banner one.
+    expect(frame().className).toContain('aspect-video');
+    expect(frame().className).not.toContain('aspect-[4/1]');
+    expect(frame().getAttribute('aria-label')).toBe('Adicionar imagem');
+    // The image sits ABOVE the text inside the same card.
+    const card = frame().closest('[class*="p-4"]') as HTMLElement;
+    expect(card.textContent).toContain('Imagem e texto');
+    expect(frame().compareDocumentPosition(text()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says "Trocar imagem" for a saved image, with the catalog preview alt on the picture', () => {
+    setup(CONTENT);
+    expect(frame().getAttribute('aria-label')).toBe('Trocar imagem');
+    expect(fileInput().getAttribute('aria-label')).toBe('Trocar imagem');
+  });
+
+  it('prints the ideal size under the field and no keep-the-subject-in-the-middle line', () => {
+    setup(EMPTY);
+    const hint = document.querySelector('[data-cover-size="explorarBanner"]') as HTMLElement;
+    expect(hint.textContent).toBe('Medida ideal: 1600 × 900 px (16:9)');
+    expect(hint.textContent).not.toContain('Deixe o principal no centro');
+    expect(hint.textContent).not.toContain('1.600');
+    // under the frame, before the text
+    expect(frame().compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hint.compareDocumentPosition(text()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('offers no remove control, with or without an image', () => {
+    setup(CONTENT);
+    expect(document.querySelector('[data-explorarbanner-cover-remove]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /remover/i })).toBeNull();
+    cleanup();
+    setup(EMPTY);
+    expect(screen.queryByRole('button', { name: /remover/i })).toBeNull();
+  });
+
+  it('uploads through the signed upload with the image kind and the cover purpose, and never through the action', () => {
+    const action = setup(EMPTY);
+    expect(uploads.current?.options.kind).toBe('image');
+    expect(uploads.current?.options.purpose).toBe('cover');
+    // the picked file goes to the hook, never to the save action
+    const file = new File(['x'], 'banner.png', { type: 'image/png' });
+    fireEvent.change(fileInput(), { target: { files: [file] } });
+    expect(uploads.current?.pick).toHaveBeenCalledWith(file);
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('a completed upload becomes the draft asset id and a save sends it with the other five values unchanged', async () => {
+    const action = setup(
+      CONTENT,
+      vi.fn().mockResolvedValue({ ok: true, view: viewOf({ ...CONTENT, imageAssetId: NEW_IMAGE }) }),
+    );
+    expect(save().disabled).toBe(true);
+    completeUpload();
+    expect(save().disabled).toBe(false);
+    fireEvent.click(save());
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(action).toHaveBeenCalledWith({ ...CONTENT, imageAssetId: NEW_IMAGE });
+    await waitFor(() => expect(save().disabled).toBe(true));
+  });
+
+  it('shows the picked image at once through the local object URL', () => {
+    const create = vi.fn(() => 'blob:banner-preview');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
+    setup(EMPTY);
+    completeUpload();
+    const local = document.querySelector('[data-explorarbanner-cover-local]') as HTMLImageElement;
+    expect(local.getAttribute('src')).toBe('blob:banner-preview');
+    expect(local.getAttribute('alt')).toBe('Prévia da imagem do banner');
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['preparing', 'progress', 'processing'])(
+    'disables Salvar banner while the upload is %s, and enables it again once it is not',
+    (state) => {
+      setup(CONTENT);
+      type(text(), 'Outro texto');
+      expect(save().disabled).toBe(false);
+      act(() => uploads.current?.setState(state));
+      expect(save().disabled).toBe(true);
+      act(() => uploads.current?.setState('idle'));
+      expect(save().disabled).toBe(false);
+    },
+  );
+
+  it('does not let a save start from a submit while an upload is in flight', () => {
+    const action = setup(CONTENT);
+    type(text(), 'Outro texto');
+    act(() => uploads.current?.setState('progress'));
+    fireEvent.submit(save().closest('form') as HTMLFormElement);
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('while an upload runs the frame is disabled, so a second pick cannot start; a failed upload leaves the draft id alone', () => {
+    setup(CONTENT);
+    act(() => uploads.current?.setState('progress'));
+    expect(frame().hasAttribute('disabled')).toBe(true);
+    act(() => uploads.current?.setState('error'));
+    // nothing completed: the draft still holds the saved id, so nothing is dirty
+    expect(save().disabled).toBe(true);
+    expect(frame().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('an image_invalid answer shows the field line, keeps every typed value and toasts nothing', async () => {
+    const action = setup(
+      CONTENT,
+      vi.fn().mockResolvedValue({ ok: false, code: 'invalid', word: 'image_invalid' }),
+    );
+    completeUpload();
+    type(text(), 'Texto digitado');
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Não foi possível usar essa imagem. Escolha outra.',
+      ),
+    );
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(toast.show).not.toHaveBeenCalled();
+    expect(text().value).toBe('Texto digitado');
+    // a new image clears the line
+    completeUpload('0b000000-0000-4000-8000-0000000000bb');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('after a save the draft id is the saved one and the field reads the new image', async () => {
+    setup(
+      CONTENT,
+      vi.fn().mockResolvedValue({ ok: true, view: viewOf({ ...CONTENT, imageAssetId: NEW_IMAGE }) }),
+    );
+    completeUpload();
+    fireEvent.click(save());
+    await waitFor(() => expect(toast.show).toHaveBeenCalled());
+    expect(frame().getAttribute('aria-label')).toBe('Trocar imagem');
   });
 });
