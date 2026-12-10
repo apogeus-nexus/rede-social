@@ -7,6 +7,7 @@ import {
   STORY_AUTHORS_PAGE_SIZE,
   STORY_HIGHLIGHT_ISSUE_SET,
   STORY_HIGHLIGHT_ISSUES,
+  STORY_ISSUES,
   storyAuthorCircleSchema,
   storyAuthorSchema,
   storyAuthorsPageSchema,
@@ -44,6 +45,45 @@ describe('10-07 publishStorySchema: no client-visible audience', () => {
       expect(
         publishStorySchema.safeParse({ mediaAssetId: ASSET, mediaKind: 'image', ...extra }).success,
         JSON.stringify(extra),
+      ).toBe(false);
+    }
+  });
+});
+
+/**
+ * 12.10-04 (D-966, D-974, REDIR-22, REDIR-23): the story refusal vocabulary is a LITERAL tuple (a word added or
+ * dropped later is a red test) and the publish body takes ONE nested optional `redirect` (the kernel's story input
+ * or null), still strict, with no kind and no page key.
+ */
+describe('12.10-04 publishStorySchema.redirect and STORY_ISSUES', () => {
+  const base = { mediaAssetId: ASSET, mediaKind: 'image' } as const;
+
+  it('STORY_ISSUES is the literal tuple, with the member refusal word', () => {
+    expect([...STORY_ISSUES]).toEqual(['media_required', 'media_invalid', 'member_no_redirect']);
+  });
+
+  it('accepts a button, an explicit null and no key at all', () => {
+    const button = publishStorySchema.safeParse({
+      ...base,
+      redirect: { label: 'Saiba mais', url: 'https://example.com/oferta' },
+    });
+    expect(button.success).toBe(true);
+    expect(publishStorySchema.safeParse({ ...base, redirect: null }).success).toBe(true);
+    expect(publishStorySchema.safeParse(base).success).toBe(true);
+  });
+
+  it('refuses a half button, a kind, a page key and an href inside redirect', () => {
+    for (const redirect of [
+      { label: 'Saiba mais' },
+      { url: 'https://example.com' },
+      { label: 'Saiba mais', url: 'https://example.com', kind: 'link' },
+      { label: 'Saiba mais', url: 'https://example.com', pageKey: 'loja' },
+      { label: 'Saiba mais', url: 'https://example.com', href: 'https://example.com' },
+      { label: 'Saiba mais', url: 'http://example.com' },
+    ]) {
+      expect(
+        publishStorySchema.safeParse({ ...base, redirect }).success,
+        JSON.stringify(redirect),
       ).toBe(false);
     }
   });

@@ -89,3 +89,51 @@ describe('storySummarySchema.authorAvatarUrl — the author’s photo, and nothi
     expect(page.items.map((item) => item.authorAvatarUrl)).toEqual([null, null]);
   });
 });
+
+/**
+ * 12.10-04 (D-974, D-982, REDIR-21, REDIR-31, REDIR-32): the story's button on the wire is `{ label, href }` and
+ * nothing else, OPTIONAL and omitted (never null) when there is none, so a story without a button keeps today's key set.
+ */
+describe('storySummarySchema.redirect: the story button', () => {
+  it('parses a story with a button, and without one', () => {
+    const withButton = storySummarySchema.parse(
+      summary({ redirect: { label: 'Saiba mais', href: 'https://example.com/oferta' } }),
+    );
+    expect(withButton.redirect).toEqual({
+      label: 'Saiba mais',
+      href: 'https://example.com/oferta',
+    });
+    expect(storySummarySchema.parse(summary()).redirect).toBeUndefined();
+  });
+
+  it('the member-visible key set is the literal array [href, label]', () => {
+    const parsed = storySummarySchema.parse(
+      summary({ redirect: { label: 'Saiba mais', href: 'https://example.com/oferta' } }),
+    );
+    expect(Object.keys(parsed.redirect ?? {}).sort()).toEqual(['href', 'label']);
+  });
+
+  it('refuses an extra key inside redirect (a kind, a page key, an editor, a timestamp, a counter) and a null', () => {
+    for (const redirect of [
+      { label: 'Saiba mais', href: 'https://example.com', external: true },
+      { label: 'Saiba mais', href: 'https://example.com', kind: 'link' },
+      { label: 'Saiba mais', href: 'https://example.com', pageKey: 'loja' },
+      { label: 'Saiba mais', href: 'https://example.com', updatedBy: UUID },
+      { label: 'Saiba mais', href: 'https://example.com', taps: 3 },
+      { label: 'Saiba mais' },
+      null,
+    ]) {
+      expect(
+        storySummarySchema.safeParse(summary({ redirect })).success,
+        JSON.stringify(redirect),
+      ).toBe(false);
+    }
+  });
+
+  it('a button-less payload keeps today key set and an older strict parse of it passes', () => {
+    const parsed = storySummarySchema.parse(summary());
+    expect(Object.keys(parsed)).not.toContain('redirect');
+    const { redirect: _omitted, ...older } = summary({}) as Record<string, unknown>;
+    expect(storySummarySchema.safeParse(older).success).toBe(true);
+  });
+});

@@ -1,4 +1,5 @@
 import { avatarUrlFor } from '@rede-social/contracts/profiles';
+import { reduceStoryRedirect } from '@rede-social/contracts/redirect-button';
 import { LOCKED_COMMUNITY_IDS } from '@rede-social/core/db/community-gate';
 import { SOCIAL_ENABLED, SOCIAL_VISIBLE_AUTHOR_IDS } from '@rede-social/core/db/social-gate';
 import { type Tx, withTenantTx } from '@rede-social/core/db/tenant-tx';
@@ -37,6 +38,7 @@ import {
   type StoryMediaKind,
   type StoryPage,
   type StoryQuery,
+  type StoryRedirect,
   type StorySummary,
   type UpdateHighlight,
 } from '../contracts/index';
@@ -102,6 +104,9 @@ type StoryRow = {
   highlight_count: number | null;
   /** 05.2 (HIGHLIGHT-06): whether THE CALLER has a `story_views` row for it — their own flag only. */
   viewer_seen: boolean;
+  /** 12.10 (D-974): the story's redirect button columns, both null or both set (the table's CHECK), read through `reduceStoryRedirect`. */
+  redirect_label: string | null;
+  redirect_url: string | null;
 };
 
 /**
@@ -192,6 +197,8 @@ function storyProjection(ctx: RequestContext) {
            (s.expires_at > now()) as is_active,
            s.like_count,
            s.comment_count,
+           s.redirect_label,
+           s.redirect_url,
            exists (
              select 1 from feed_likes l
               where l.story_id = s.id
@@ -247,6 +254,12 @@ const reportRiders = (
   };
 };
 
+/** 12.10 (D-974, D-982): `{ redirect }` for a story that carries a whole https button, `{}` otherwise (omitted, never null). */
+const redirectOf = (row: StoryRow): { redirect?: StoryRedirect } => {
+  const redirect = reduceStoryRedirect(row);
+  return redirect === null ? {} : { redirect };
+};
+
 const toStory = (row: StoryRow, viewer: { userId: string; role: string }): StorySummary => ({
   id: row.id,
   authorUserId: row.author_user_id === viewer.userId ? row.author_user_id : null,
@@ -282,6 +295,8 @@ const toStory = (row: StoryRow, viewer: { userId: string; role: string }): Story
   highlightCount: row.highlight_count ?? 0,
   viewerSeen: row.viewer_seen,
   ...reportRiders(row.author_user_id, row.author_role, viewer),
+  // 12.10 (D-982): the key is OMITTED, never null, when there is no button (a story has no module flag, only a link).
+  ...redirectOf(row),
 });
 
 /** The over-fetch page split, shared by both list reads so the two cannot disagree about `nextCursor`. */
@@ -936,13 +951,16 @@ export async function publishStory(
       }
 
       const inserted = await tx.execute<{ id: string }>(sql`
-      insert into stories (tenant_id, author_user_id, media_asset_id, media_kind, caption, visibility)
+      insert into stories (tenant_id, author_user_id, media_asset_id, media_kind, caption, visibility,
+                           redirect_label, redirect_url)
       values (${ctx.tenantId}::uuid,
               ${ctx.userId}::uuid,
               ${mediaAssetId}::uuid,
               ${input.mediaKind},
               ${input.caption},
-              ${visibility})
+              ${visibility},
+              ${input.redirect?.label ?? null},
+              ${input.redirect?.url ?? null})
       returning id`);
       const id = inserted[0]?.id;
       if (!id) throw new ApiError(500, 'INTERNAL');

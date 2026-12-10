@@ -1,5 +1,6 @@
 import { MEDIA_STATUSES } from '@rede-social/contracts/media';
 import { commentRemovalSchema } from '@rede-social/contracts/moderation';
+import { redirectStoryInputSchema } from '@rede-social/contracts/redirect-button';
 import { z } from 'zod';
 
 /**
@@ -68,7 +69,7 @@ export type StoryMediaKind = (typeof STORY_MEDIA_KINDS)[number];
  * **The DURATION refusal is deliberately absent.** It is the Phase 3 `media` vocabulary's
  * (`duration_too_long`), raised by the worker after ingest, and Phase 5 adds no second copy of it.
  */
-export const STORY_ISSUES = ['media_required', 'media_invalid'] as const;
+export const STORY_ISSUES = ['media_required', 'media_invalid', 'member_no_redirect'] as const;
 export type StoryIssue = (typeof STORY_ISSUES)[number];
 
 /** The route `defaultHook`'s lookup: a Zod issue whose `message` is in here becomes `details.story`. */
@@ -160,6 +161,10 @@ export const storyAuthorSchema = z
   .strict();
 export type StoryAuthor = z.infer<typeof storyAuthorSchema>;
 
+/** The reduced button a reader of a story receives (the kernel's `reduceStoryRedirect` answer). The key set is pinned as a literal. */
+export const storyRedirectSchema = z.object({ label: z.string(), href: z.string() }).strict();
+export type StoryRedirect = z.infer<typeof storyRedirectSchema>;
+
 export const storySummarySchema = z
   .object({
     id: z.uuid(),
@@ -215,6 +220,13 @@ export const storySummarySchema = z
      */
     canReport: z.boolean().optional(),
     canBlock: z.boolean().optional(),
+    /**
+     * 12.10 (D-974, D-982, REDIR-21, REDIR-31, REDIR-32): the story's redirect button, `{ label, href }` and nothing else
+     * (an external https link only: no kind, no page key, no editor, no timestamp, no counter). OMITTED, never `null`, when
+     * the story has no button, so a story without one is byte-identical to today's and an older strict web or a newer
+     * web against an older API keeps parsing in either release order.
+     */
+    redirect: storyRedirectSchema.optional(),
   })
   .strict();
 export type StorySummary = z.infer<typeof storySummarySchema>;
@@ -706,6 +718,13 @@ export const publishStorySchema = z
       .object({ communityId: z.uuid().nullable(), title: storyHighlightTitleSchema })
       .strict()
       .optional(),
+    /**
+     * 12.10 (D-974, REDIR-21, REDIR-22): the redirect button, ONE nested optional key: the kernel's whole-or-absent story
+     * input (`{ label, url }`, no kind and no page key) or an explicit null. A refused shape is a Zod issue whose message
+     * is a word of the kernel vocabulary, lifted by the route `defaultHook` to `details.redirect`. Only `admin_tenant` may
+     * name it at all (`member_no_redirect`, D-966, D-967); the button is fixed at publish (no story edit route, D-978).
+     */
+    redirect: redirectStoryInputSchema.nullable().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
