@@ -199,6 +199,11 @@ select is_empty(
         -- counts for others come from `app.social_counts`), so a migration that silently stopped
         -- being applied must not let those assertions pass vacuously. 200 pins its three policies.
         ('social_follows'),
+        -- Phase 12.9 (12.9-01, BANNER-39, D-946, D-956). `social_explorar_banner` carries `tenant_id`, so assertions 1-2
+        -- already cover it; it is listed for the same reason as its siblings. It matters more than most: its select
+        -- policy is restricted (`enabled or admin`), so a switched-off draft must stay unreadable, and a migration that
+        -- silently stopped being applied must not let those assertions pass vacuously. 246 pins the policies.
+        ('social_explorar_banner'),
         -- Phase 09.1 (09.1-02, D-485, D-487). `access_grants` carries `tenant_id`, so assertions 1-2
         -- already cover it; it is listed for the same reason as its siblings. It matters more than most:
         -- RLS on and ZERO policies (the readers are definer functions and the admin lane), so a migration
