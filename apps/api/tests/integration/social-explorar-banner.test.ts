@@ -747,3 +747,266 @@ describe('12.9-03 the switch: PUT /v1/social/admin/explorar-banner/enabled', () 
     expect(await rowCount(tenantIds.lab)).toBe(0);
   });
 });
+
+describe('12.9-03 the matrix: concurrency, ordering, newly chosen only, boundaries and storability', () => {
+  it('15. two parallel saves with different whole bodies end as exactly one of them; two parallel first writes leave one row', async () => {
+    await clearBanner(tenantIds.lab);
+    const asset = await labCover();
+    const a = full(asset, { text: 'Corrida A', label: 'Ver A', pageKey: 'eventos' });
+    const b = full(asset, {
+      text: 'Corrida B',
+      label: 'Ver B',
+      destinationKind: 'link',
+      pageKey: null,
+      linkUrl: 'https://example.com/b',
+    });
+    const asStored = (body: Content): StoredRow => ({
+      enabled: false,
+      image_asset_id: body.imageAssetId,
+      text: body.text,
+      action_label: body.label,
+      destination_kind: body.destinationKind,
+      page_key: body.destinationKind === 'page' ? body.pageKey : null,
+      link_url: body.destinationKind === 'link' ? body.linkUrl : null,
+    });
+    // Two first writes at the same moment for a tenant with NO row: two 200 and one row.
+    for (let round = 0; round < 5; round++) {
+      await clearBanner(tenantIds.lab);
+      const [first, second] = await Promise.all([save(a), save(b)]);
+      expect([first.status, second.status], `round ${round}`).toEqual([200, 200]);
+      expect(await rowCount(tenantIds.lab), `round ${round}: one row`).toBe(1);
+      const row = await stored(tenantIds.lab);
+      expect(
+        [asStored(a), asStored(b)],
+        `round ${round}: one whole body, never a mix`,
+      ).toContainEqual(row);
+    }
+    // Two saves on an existing row, repeatedly.
+    for (let round = 0; round < 5; round++) {
+      const [first, second] = await Promise.all([save(round % 2 ? a : b), save(round % 2 ? b : a)]);
+      expect([first.status, second.status]).toEqual([200, 200]);
+      expect([asStored(a), asStored(b)], `existing row, round ${round}`).toContainEqual(
+        await stored(tenantIds.lab),
+      );
+    }
+    // A save racing a switch ends coherent: no 500, and the CHECK of the table never fires.
+    await save(a);
+    for (let round = 0; round < 5; round++) {
+      const statuses = await Promise.all([
+        save(round % 2 ? a : b),
+        flip(true),
+        save(b),
+        flip(false),
+      ]);
+      for (const res of statuses) expect([200, 400], `race round ${round}`).toContain(res.status);
+      const row = await stored(tenantIds.lab);
+      expect(row, 'the row exists').not.toBeNull();
+      if (row?.enabled) {
+        expect(
+          row.image_asset_id && row.text && row.action_label && row.destination_kind,
+        ).toBeTruthy();
+      }
+    }
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('16. the first failing word, in the order image, text, label, destination; page_invalid wins over page_unavailable', async () => {
+    const asset = await labCover();
+    await plantBanner(tenantIds.lab, full(asset), true);
+    // Every part wrong at once on a banner that is ON: image first; each defect removed moves the word down the order.
+    const worst = { ...EMPTY, destinationKind: 'page', pageKey: 'loja' } as const;
+    // Each entry is the word the body must answer and the one defect that is removed afterwards.
+    const steps: [string, Partial<Content>][] = [
+      ['image_required', { imageAssetId: asset }],
+      ['text_required', { text: 'Texto' }],
+      ['label_required', { label: 'Ver' }],
+      ['page_unavailable', {}],
+    ];
+    let body: Content = { ...worst };
+    for (const [word, patch] of steps) {
+      const res = await save(body);
+      expect(res.status, word).toBe(400);
+      expect(await bannerWord(res), word).toBe(word);
+      body = { ...body, ...patch };
+    }
+    // The last defect removed: the same body with a key that is on saves.
+    expect((await save({ ...body, pageKey: 'reels' })).status).toBe(200);
+    // page_invalid is decided before page_unavailable and before the row is read.
+    const invalid = await save({ ...body, pageKey: 'lojas' });
+    expect(await bannerWord(invalid)).toBe('page_invalid');
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('17. newly chosen only: the stored key whose module is now off is re-saved, a new or changed key is page_unavailable', async () => {
+    const asset = await labCover();
+    expect((await save(full(asset, { pageKey: 'eventos' }))).status).toBe(200);
+    await withLabModule('events', false, async () => {
+      // Re-saving the stored key with a different text passes.
+      const same = await save(
+        full(asset, { pageKey: 'eventos', text: 'Texto editado com a página desligada' }),
+      );
+      expect(same.status, await same.clone().text()).toBe(200);
+      const view = await viewOf(same);
+      expect(view.content.text).toBe('Texto editado com a página desligada');
+      expect(view.pages.find((p) => p.key === 'eventos')?.available).toBe(false);
+      // A CHANGED key whose module is off is refused (loja is off), and so is another off key.
+      const changed = await save(full(asset, { pageKey: 'loja' }));
+      expect(await bannerWord(changed)).toBe('page_unavailable');
+      // A changed key whose module is on passes (reels).
+      expect((await save(full(asset, { pageKey: 'reels' }))).status).toBe(200);
+      // `eventos` chosen AFRESH (the stored destination is now `reels`) is refused while events is off.
+      const afresh = await save(full(asset, { pageKey: 'eventos' }));
+      expect(await bannerWord(afresh)).toBe('page_unavailable');
+      // …and also when the stored destination was a link.
+      expect(
+        (
+          await save(
+            full(asset, {
+              destinationKind: 'link',
+              pageKey: null,
+              linkUrl: 'https://example.com/ok',
+            }),
+          )
+        ).status,
+      ).toBe(200);
+      expect(await bannerWord(await save(full(asset, { pageKey: 'eventos' })))).toBe(
+        'page_unavailable',
+      );
+    });
+    // Positive control: with the module back the same key is accepted.
+    expect((await save(full(asset, { pageKey: 'eventos' }))).status).toBe(200);
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('18. the image: the stored id is not re-resolved when it comes back unchanged, a different id always is; the old asset is untouched', async () => {
+    const asset = await labCover();
+    expect((await save(full(asset))).status).toBe(200);
+    // The stored asset is removed after it was saved: the write path still works for the unchanged id.
+    await adminSql`update public.media_assets set deleted_at = now() where id = ${asset}::uuid`;
+    const kept = await save(full(asset, { text: 'Imagem removida depois de salva' }));
+    expect(kept.status, await kept.clone().text()).toBe(200);
+    expect((await viewOf(kept)).content.imageAssetId).toBe(asset);
+    // A different removed id is the bare 404 (not re-used), a different ready one replaces it.
+    expect(
+      (await save(full(asset, { imageAssetId: await labCover({ removed: true }) }))).status,
+    ).toBe(404);
+    const next = await labCover();
+    expect((await viewOf(await save(full(next)))).content.imageAssetId).toBe(next);
+    const [old] = await adminSql<{ status: string; kind: string; purpose: string }[]>`
+      select status, kind, purpose from public.media_assets where id = ${asset}::uuid`;
+    expect(old).toEqual({ status: 'ready', kind: 'image', purpose: 'cover' });
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('19. the limits: exactly 140 and 24 code points save, turn on and are stored whole; one more is refused; counted after normalisation', async () => {
+    const asset = await labCover();
+    const text140 = 'é'.repeat(140);
+    const label24 = 'ú'.repeat(24);
+    const res = await save(full(asset, { text: text140, label: label24 }));
+    expect((await viewOf(res)).content).toMatchObject({ text: text140, label: label24 });
+    expect(await stored(tenantIds.lab)).toMatchObject({ text: text140, action_label: label24 });
+    expect((await viewOf(await flip(true))).enabled).toBe(true);
+    // Code points, not UTF-16 units: 140 astral characters pass, 141 do not.
+    const astral = '😀'.repeat(140);
+    expect((await save(full(asset, { text: astral }))).status).toBe(200);
+    expect((await stored(tenantIds.lab))?.text).toBe(astral);
+    expect(await bannerWord(await save(full(asset, { text: '😀'.repeat(141) })))).toBe(
+      'text_too_long',
+    );
+    expect(await bannerWord(await save(full(asset, { label: 'ú'.repeat(25) })))).toBe(
+      'label_too_long',
+    );
+    // Decomposed (NFD) letters count after composition: 140 passes whether it arrives composed or not.
+    const decomposed = 'e\u0301'.repeat(140);
+    expect([...decomposed].length).toBe(280);
+    expect((await save(full(asset, { text: decomposed }))).status).toBe(200);
+    expect((await stored(tenantIds.lab))?.text).toBe('é'.repeat(140));
+    // The stored row still ON and whole after the refusals above.
+    expect((await stored(tenantIds.lab))?.enabled).toBe(true);
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('20. every write answers no-store and none of updatedAt, createdAt, editor, views or clicks', async () => {
+    const asset = await labCover();
+    await clearBanner(tenantIds.lab);
+    for (const res of [await save(full(asset)), await flip(true), await flip(false)]) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      const raw = await res.text();
+      for (const key of ['updatedAt', 'createdAt', 'editor', 'views', 'clicks', 'updated_at']) {
+        expect(raw, key).not.toContain(key);
+      }
+    }
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('21. storability: no body accepted while the banner is off can reach SQLSTATE 23514 (never a 500), and the stored row has the stated shape', async () => {
+    await clearBanner(tenantIds.lab);
+    const asset = await labCover();
+    const blanks = [
+      '',
+      ' ',
+      '\t',
+      '\r\n',
+      '\u00a0',
+      '\u2028',
+      '\u0085',
+      ' \t\r\n\u00a0\u2028\u0085 ',
+    ];
+    const nfd141 = `e\u0301${'a'.repeat(139)}`;
+    expect([...nfd141].length).toBe(141);
+    expect([...nfd141.normalize('NFC')].length).toBe(140);
+    const textVariants: (string | null)[] = [null, ...blanks, nfd141, 'Texto normal'];
+    const labelVariants: (string | null)[] = [null, ...blanks, 'Ver'];
+    const destinations: Pick<Content, 'destinationKind' | 'pageKey' | 'linkUrl'>[] = [];
+    for (const kind of ['page', 'link', null] as const) {
+      for (const pageKey of [null, 'eventos', 'reels']) {
+        for (const linkUrl of [null, 'https://example.com/d']) {
+          destinations.push({ destinationKind: kind, pageKey, linkUrl });
+        }
+      }
+    }
+    const words = new Set<string>();
+    let accepted = 0;
+    const attempt = async (body: Content, label: string) => {
+      const res = await save(body);
+      expect(res.status, `${label}: ${JSON.stringify(body)}`).not.toBe(500);
+      if (res.status === 200) {
+        accepted++;
+        const row = await stored(tenantIds.lab);
+        const wantsPage = body.destinationKind === 'page' && body.pageKey !== null;
+        const wantsLink = body.destinationKind === 'link' && body.linkUrl !== null;
+        expect(row, label).toMatchObject({
+          destination_kind: wantsPage ? 'page' : wantsLink ? 'link' : null,
+          page_key: wantsPage ? body.pageKey : null,
+          link_url: wantsLink ? body.linkUrl : null,
+        });
+        // No text or label that survived is blank: the table's own CHECK says the same.
+        expect(row?.text == null || row.text.trim().length > 0, label).toBe(true);
+      } else {
+        expect(res.status, label).toBe(400);
+        const word = await bannerWord(res);
+        expect(SOCIAL_BANNER_ISSUE_SET.has(String(word)), `${label}: word ${String(word)}`).toBe(
+          true,
+        );
+        words.add(String(word));
+      }
+    };
+    for (const destination of destinations) {
+      await attempt(
+        { ...EMPTY, imageAssetId: asset, text: 'Texto', label: 'Ver', ...destination },
+        'destination',
+      );
+    }
+    for (const text of textVariants) {
+      await attempt(full(asset, { text }), `text ${JSON.stringify(text)}`);
+    }
+    for (const label of labelVariants) {
+      await attempt(full(asset, { label }), `label ${JSON.stringify(label)}`);
+    }
+    expect(accepted, 'the table is not vacuous: many bodies were accepted').toBeGreaterThan(20);
+    // The only 400 the off-state matrix may produce is a page the tenant has not got (loja is not in it) or none.
+    expect([...words]).toEqual([]);
+    await clearBanner(tenantIds.lab);
+  });
+});

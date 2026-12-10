@@ -589,6 +589,8 @@ async function resolveBannerImage(tx: Tx, ctx: Ctx, imageAssetId: string): Promi
   }
 }
 
+const DATABASE_ONLY_SPACES = /[\u0085\u180e]/gu;
+
 /** A text or label: normalised to one paragraph, the empty result is `null`, over the cap in code points is refused. */
 function cappedBannerField(
   value: string | null,
@@ -596,7 +598,10 @@ function cappedBannerField(
   tooLong: 'text_too_long' | 'label_too_long',
 ): string | null {
   if (value === null) return null;
-  const normalised = normalizeBannerText(value);
+  // U+0085 (NEL) and U+180E are `[[:space:]]` to Postgres but not `\s` to JavaScript, so the shared normaliser leaves a
+  // lone NEL as a "non-blank" value that the table's own blank-text CHECK then refuses with SQLSTATE 23514 (a 500).
+  // Folding them here first makes "blank" mean the same thing on both sides (found by the storability matrix, 12.9-03).
+  const normalised = normalizeBannerText(value.replace(DATABASE_ONLY_SPACES, ' '));
   if ([...normalised].length > max) throw bannerRefusal(tooLong);
   return normalised === '' ? null : normalised;
 }
