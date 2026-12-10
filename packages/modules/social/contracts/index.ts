@@ -334,3 +334,22 @@ export const socialSettingsAnswerSchema = z
     communities: z.object({ maxPerMember: maxPerMemberField }).strict(),
   })
   .strict();
+
+/*
+ * 12.9-02 RED STUB (replaced in full by the GREEN commit of the same task): deliberately INERT exports so the
+ * failing test of `tests/explorar-banner-contracts.test.ts` fails on its assertions for the planned behavior
+ * instead of on a missing import. Nothing imports these names yet.
+ */
+export const EXPLORAR_BANNER_TEXT_MAX = 0;
+export const EXPLORAR_BANNER_LABEL_MAX = 0;
+export const EXPLORAR_BANNER_PAGE_KEYS = [] as const;
+export const EXPLORAR_BANNER_PAGES = [] as const;
+export const SOCIAL_BANNER_ISSUES = [] as const;
+export const SOCIAL_BANNER_ISSUE_SET: ReadonlySet<string> = new Set<string>();
+export const normalizeBannerText = (value: string): string => value;
+export const explorarBannerSaveBodySchema = z.object({}).strict();
+export const explorarBannerSwitchBodySchema = z.object({}).strict();
+export const explorarBannerAdminAnswerSchema = z
+  .object({ content: z.object({}).strict() })
+  .strict();
+export const explorarBannerMemberAnswerSchema = z.object({}).strict();
