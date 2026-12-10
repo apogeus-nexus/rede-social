@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.10"
 current_phase_name: Botão de redirecionamento em posts e stories
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 12.10-03-PLAN.md
-last_updated: "2026-12-10T21:39:30.730Z"
+stopped_at: Completed 12.10-04-PLAN.md
+last_updated: "2026-12-10T21:47:23.176Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.10 execution started
-state_head: 6e1d0d882972a570ae5ce737746a5f6ccf44524c
+state_head: 3436a9a348f5d1a871441b362911708b27a2c452
 progress:
   total_phases: 41
   completed_phases: 0
   total_plans: 594
-  completed_plans: 556
+  completed_plans: 557
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.10 (Botão de redirecionamento em posts e stories) — EXECUTING
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 13
-Plan: 4 of 13
+Plan: 5 of 13
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 12.10 execution started
 
@@ -455,6 +455,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.10 P01 | 4 min | 3 tasks | 5 files |
 | Phase 12.10 P02 | 5 min | 3 tasks | 6 files |
 | Phase 12.10 P03 | 9 min | 3 tasks | 11 files |
+| Phase 12.10 P04 | 6 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -1302,6 +1303,7 @@ Recent decisions affecting current work:
 - [Phase 12.10]: 12.10-02: redirect button stored as nullable columns on the rows (4 on feed_posts, 2 on stories), admin-only enforced at the table by the untouched member update allow-list guards (42501) and the audience CHECKs (23514)
 - [Phase 12.10]: 12.10-03: the redirect role check is ctx.role !== 'admin_tenant' (support users too), no permission composed; refusal runs before any statement or lock — RESEARCH open question 2: a permission would need a registry edit, a seed edit and permission-matrix tests for a rule that is already one role
 - [Phase 12.10]: 12.10-03: toPost takes the enabled module set as a required parameter, read before every transaction; the wire key redirect is omitted, never null — A missed call site is a typecheck error; a button-less post stays byte-identical so either release order of web and API parses
+- [Phase 12.10]: 12.10-04: a story's redirect button is admin_tenant-only (role check, no permission), refused member_no_redirect before any statement; wire key {label, href} omitted never null; no story edit route
 
 ### Pending Todos
 
@@ -1453,6 +1455,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T21:39:30.328Z
-Stopped at: Completed 12.10-03-PLAN.md
+Last session: 2026-12-10T21:47:22.723Z
+Stopped at: Completed 12.10-04-PLAN.md
 Resume file: None
