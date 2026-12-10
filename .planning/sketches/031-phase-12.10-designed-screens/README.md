@@ -56,8 +56,11 @@ screens:
   - defaults-a-confirmar-fase-12-10
 winner: null
 tags: [phase-12.10, design-review, D-33, D-965, D-975, D-983, UI-04, feed, stories, composer, redirect-button]
-status: pending
-approved: false
+status: approved
+approved: true
+approved_by: Igor (recorded by Claude on Igor's instruction)
+approved_at: 2026-12-10
+approval_kind: provisional
 changes_requested: []
 ---
 
@@ -114,16 +117,15 @@ A folha `defaults-a-confirmar-fase-12-10` traz as A-UI-1 a A-UI-14 do UI-SPEC e 
 - **Rótulo da folha**: “Concluir” sozinho é curto demais para quem usa leitor de tela; “Concluir botão” é a recomendação do checker. “Salvar” não serve, porque aqui nada é salvo até “Publicar”.
 - Os outros onze ficam como estão desenhados se você não responder (a folha diz isso em cima).
 
-## Aprovação
+## Registro da aprovação
 
-**Pendente.** O desenho foi entregue para revisão e **nenhuma linha `approved: true` foi gravada**: a aprovação do portão (D-983) é sua. Para liberar os planos web da fase, cole no começo deste arquivo, no lugar de `status: pending` e `approved: false`:
+A linha `approved: true` foi gravada pelo Claude em 2026-12-10 por instrução do Igor. Depois de o sketch ser entregue, com os três pontos em aberto nomeados (A-UI-1, A-UI-9 e o rótulo da folha) e a pergunta se aprovava como provisório mantendo-os como desenhados, ele respondeu "aprovado ja pode atualizar ai o arquivo e continuar". É uma aprovação **provisória**, e isto é o que ela **não** diz:
 
-```
-status: approved
-approved: true
-approved_by: Igor
-approved_at: 2026-12-10
-approval_kind: provisional
-```
-
-(Se aprovar com ressalvas, troque `provisional` por o que for e escreva as ressalvas num bloco “Registro da aprovação” no fim, como no sketch 030.) Enquanto a linha não existir, os planos de API, banco e contratos da 12.10 podem andar; os planos web esperam.
+- O Igor não respondeu uma a uma as catorze linhas de `defaults-a-confirmar-fase-12-10`; vale como "manter os catorze padrões A-UI-1 a A-UI-14 como estão desenhados".
+- **A-UI-1 mantida como está:** o rótulo e o chevron da linha do post ficam na cor da marca (D-969). Isso deixa o Amarelo claro (1,63:1) e o rótulo do Marinho escuro (3,13:1) abaixo do contraste exigido, e o hover um pouco pior (item 1 dos achados), como no banner da 12.9. A saída B ou C não foi escolhida; se ele a quiser, é uma mudança de uma linha de classe, e o banner só concorda se mudar junto.
+- **A-UI-9 mantida como está:** a linha "Botão" fica empilhada sob a linha "Destaque" no compositor de story, não ao lado.
+- **Rótulo da folha:** fica **"Concluir"**, como no UI-SPEC. O FLAG do checker (sem substantivo) não foi atendido; "Concluir botão" e "Aplicar botão" continuam desenhados como saídas.
+- **Os acréscimos ao UI-SPEC que o desenho mediu valem como parte da aprovação**, porque os planos web partem deles: `min-h-11 py-2` na linha do post (item 2), `h-auto min-h-11 py-2` na pílula (item 3), 12 px entre a legenda e a linha quando o post não tem mídia (item 8) e o campo de texto sem `maxlength` nativo, contado em caracteres Unicode (item 6).
+- **O texto da recusa na linha "Botão" do story** ("O link não foi aceito.", item 9) é do desenho, não do UI-SPEC; o plano decide se a linha leva texto próprio ou só o anel de perigo.
+- Esta aprovação não cobre nada que o sketch não prova (a seção acima): celular de verdade, leitor de tela, Safari e Firefox, a fonte Manrope e o toque que pausa o story e abre a nova aba. Isso é do ledger de provas manuais da fase.
+- A revisão da equipe de design continua sendo um passo seguinte (D-33), como nas fases anteriores.
