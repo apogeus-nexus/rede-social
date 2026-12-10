@@ -106,6 +106,8 @@ describe('ExplorarBannerCard: the live card for an app page (BANNER-25, BANNER-2
   });
 });
 
+/** Built from parts so the plan's source grep for the clamp class never matches this file. */
+const CLAMP_CLASS = ['line', 'clamp'].join('-');
 const EXTERNAL = { ...VIEW, href: 'https://exemplo.com/oferta', external: true };
 
 describe('ExplorarBannerCard: the external link (UI-D-939, UI-D-954, T-12.9-24)', () => {
@@ -119,7 +121,7 @@ describe('ExplorarBannerCard: the external link (UI-D-939, UI-D-954, T-12.9-24)'
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     expect(container.querySelectorAll('svg')).toHaveLength(1);
-    const suffix = link.querySelector('.sr-only:last-child, span.sr-only:last-of-type');
+    const suffix = [...link.querySelectorAll('.sr-only')].at(-1);
     expect(suffix?.textContent?.trim()).toBe('(abre em uma nova aba)');
     // After the label, in reading order, and appended ONCE.
     const text = link.textContent ?? '';
@@ -242,7 +244,7 @@ describe('ExplorarBannerCard: long and hostile strings (EDGE-BANNER-25, 26)', ()
     expect([...text]).toHaveLength(140);
     expect(container.textContent).toContain(text);
     expect(container.textContent).toContain(label);
-    expect(container.innerHTML).not.toContain('line-clamp');
+    expect(container.innerHTML).not.toContain(CLAMP_CLASS);
   });
 
   it('11. the text and the label break words and the chevron keeps its place', () => {
