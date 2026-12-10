@@ -9,6 +9,9 @@
       "cta": "Encontrar pessoas"
     },
     "explore": {
+      "banner": {
+        "newTab": "(abre em uma nova aba)"
+      },
       "emptyNone": {
         "title": "Siga pessoas para ver o que elas publicam",
         "body": "Encontre membros de {tenant} e siga quem você quiser. As publicações deles aparecem aqui.",

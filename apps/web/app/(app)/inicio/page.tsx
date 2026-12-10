@@ -3,9 +3,11 @@ import { EmptyState } from '@rede-social/ui';
 import { Sparkles } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
+import { ExplorarBannerCard } from '@/components/explorar-banner/ExplorarBannerCard';
 import { NoticeToast } from '@/components/feedback/NoticeToast';
 import { ProfileNudgeOnArrival } from '@/components/profile/ProfileNudgeOnArrival';
 import { requireBootstrap } from '@/lib/bootstrap';
+import { loadExplorarBanner } from '@/lib/explorar-banner';
 import { loadFeedSuggestions } from '@/lib/feed-suggestions';
 import { requirePlatformTenants } from '@/lib/platform';
 import { loadOwnProfile } from '@/lib/profile';
@@ -108,10 +110,25 @@ export default async function InicioPage({
   ) : null;
 
   if (tab === 'explorar') {
+    // 12.9-05 (D-947, D-950, UI-D-938/941/943): the tenant's banner, awaited HERE, before the
+    // `Suspense`, so it is part of the first paint and outside the skeleton fallback (the skeleton and
+    // the body are untouched, and a tenant without a banner sees no reserved space and no collapse).
+    // The cost is one API round trip before the first byte of Explorar. `loadExplorarBanner` never
+    // throws or redirects: a failed read is `null` and the page is today's.
+    const banner = await loadExplorarBanner();
     return (
       <div className="flex flex-col gap-3">
         <h1 className="sr-only">{t('nav.home')}</h1>
         {chips}
+        {banner ? (
+          <div className="px-4 md:px-0">
+            <ExplorarBannerCard
+              view={banner}
+              mode="live"
+              newTabLabel={tRoot('social.explore.banner.newTab')}
+            />
+          </div>
+        ) : null}
         <Suspense
           key={tab}
           fallback={
