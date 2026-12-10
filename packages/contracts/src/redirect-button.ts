@@ -61,3 +61,19 @@ export function normalizeRedirectText(value: string): string {
     .trim()
     .normalize('NFC');
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// RED-PHASE SCAFFOLD (12.10-01 task 2): deliberately inert stubs so the failing tests fail on assertions rather than on
+// a missing import. Every export below is fully replaced in the GREEN commit.
+// ---------------------------------------------------------------------------------------------------------------
+import { z } from 'zod';
+
+export const REDIRECT_ISSUES = [] as const;
+export const REDIRECT_ISSUE_SET: ReadonlySet<string> = new Set<string>();
+export const redirectPostInputSchema = z.object({}).passthrough();
+export const redirectStoryInputSchema = z.object({}).passthrough();
+export const resolveRedirectHref = (_pageKey: unknown, _enabled: ReadonlySet<ModuleKey>) => null;
+export const reducePostRedirect = (_columns: unknown, _enabled: ReadonlySet<ModuleKey>) => null;
+export const reduceStoryRedirect = (_columns: unknown) => null;
+export const redirectDraftOf = (_columns: unknown, _enabled: ReadonlySet<ModuleKey>) => null;
+export const redirectPageList = (_enabled: ReadonlySet<ModuleKey>) => [] as never[];
