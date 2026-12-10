@@ -240,6 +240,34 @@
           "forbidden": "Você não pode publicar nesta comunidade.",
           "socialOff": "A Rede social foi desativada. Não é possível publicar agora."
         }
+      },
+      "redirect": {
+        "label": "Botão",
+        "none": "Nenhum",
+        "sheet": {
+          "title": "Botão do story",
+          "helper": "Aparece perto da base do story. Quem tocar abre o link em uma nova aba.",
+          "label": "Texto do botão",
+          "placeholder": "Saiba mais",
+          "counter": "{count}/{max}",
+          "linkLabel": "Endereço do link",
+          "linkPlaceholder": "https://",
+          "linkHelper": "Use um endereço que comece com https://.",
+          "fixedNote": "Depois de publicar não dá para mudar o botão.",
+          "done": "Concluir",
+          "remove": "Remover botão",
+          "errors": {
+            "labelRequired": "Escreva o texto do botão.",
+            "labelTooLong": "O texto do botão pode ter até {max} caracteres.",
+            "linkRequired": "Informe o endereço do link.",
+            "linkNotHttps": "O endereço precisa começar com https://.",
+            "linkInvalid": "Esse endereço não é válido. Confira e tente de novo."
+          }
+        },
+        "errors": {
+          "refused": "Não foi possível usar o botão. Confira o texto e o link e tente de novo.",
+          "forbidden": "Você não pode adicionar um botão a este story."
+        }
       }
     },
     "history": {
@@ -279,7 +307,8 @@
         "deleted": "Story excluído."
       },
       "loadMore": "Carregar mais",
-      "loadingMore": "Carregando…"
+      "loadingMore": "Carregando…",
+      "hasRedirect": "Com botão"
     },
     "row": {
       "retry": "Recarregar",
