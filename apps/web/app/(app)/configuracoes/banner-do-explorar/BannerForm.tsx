@@ -14,6 +14,7 @@ import {
   Button,
   Card,
   cn,
+  EmptyState,
   Input,
   SectionTitle,
   SegmentedControl,
@@ -21,11 +22,12 @@ import {
   Textarea,
   useToast,
 } from '@rede-social/ui';
-import { ChevronDown, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Megaphone, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import { CoverField } from '@/app/(app)/cursos/CoverField';
+import { ExplorarBannerCard } from '@/components/explorar-banner/ExplorarBannerCard';
 import { CoverSizeHint } from '@/components/media/CoverSizeHint';
 import { useCoverPreview } from '@/components/media/useCoverPreview';
 import { useSignedUpload } from '@/components/media/useSignedUpload';
@@ -123,6 +125,7 @@ export function BannerForm({ view, pageLabels, action, setEnabledAction }: Banne
   const t = useTranslations('admin.explorarBanner');
   const ta = useTranslations('admin.errors');
   const tm = useTranslations('media');
+  const tc = useTranslations('social.explore.banner');
   const toast = useToast();
   const router = useRouter();
   const [savedView, setSavedView] = useState<ExplorarBannerAdminAnswer>(view);
@@ -228,6 +231,14 @@ export function BannerForm({ view, pageLabels, action, setEnabledAction }: Banne
     body.text === null &&
     body.label === null &&
     body.destinationKind === null;
+  // The Prévia's empty slot: nothing filled in the draft AND nothing saved (a saved banner whose fields were all
+  // cleared still draws the card, with placeholders: the preview follows the draft, never the other way round).
+  const savedEmpty =
+    saved.imageAssetId === null &&
+    saved.text === null &&
+    saved.label === null &&
+    saved.destinationKind === null;
+  const previewEmpty = allEmpty && savedEmpty;
   const canSave =
     !pending &&
     !switching &&
@@ -410,6 +421,39 @@ export function BannerForm({ view, pageLabels, action, setEnabledAction }: Banne
           </p>
         </Card>
       ) : null}
+      {/* The Prévia (D-957, UI-D-950): the member's own card in preview mode, fed from the unsaved DRAFT. It is a
+          labelled group with no live region (typing is not announced, A-UI-12) and sits outside the padded admin
+          cards. The card is inert (a plain div): the destination needs no real address here. */}
+      {/* biome-ignore lint/a11y/useSemanticElements: a titled group of a heading, a caption and the card, not a form control set: a fieldset would add a legend and form semantics to an inert preview */}
+      <section role="group" aria-label={t('preview.group')} className="flex flex-col gap-2">
+        <SectionTitle variant="group">{t('preview.title')}</SectionTitle>
+        <p className="text-xs font-normal text-text-tertiary">{t('preview.caption')}</p>
+        {previewEmpty ? (
+          <EmptyState
+            variant="card"
+            icon={Megaphone}
+            title={t('preview.emptyTitle')}
+            body={t('preview.emptyBody')}
+          />
+        ) : (
+          <div data-explorarbanner-preview className="w-full max-w-[360px]">
+            <ExplorarBannerCard
+              mode="preview"
+              view={{
+                imageAssetId,
+                text: body.text,
+                label: body.label,
+                href: '',
+                external: segment === 'link',
+              }}
+              imageSrc={imagePreviewUrl}
+              newTabLabel={tc('newTab')}
+              textPlaceholder={t('preview.textPlaceholder')}
+              labelPlaceholder={t('preview.labelPlaceholder')}
+            />
+          </div>
+        )}
+      </section>
       <Card className="flex flex-col gap-4 p-4 md:p-6">
         <SectionTitle variant="group">{t('content.title')}</SectionTitle>
         {/* The 16:9 frame (never the 4:1 banner one). No remove control: replacing is always possible, removing is

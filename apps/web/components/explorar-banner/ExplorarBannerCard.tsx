@@ -3,6 +3,7 @@ import { MediaImage } from '@rede-social/core/ui';
 import { Card, cn } from '@rede-social/ui';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import { ExplorarBannerPreviewImage } from './ExplorarBannerPreviewImage';
 
 /**
  * Punctuation, not copy: the screen-reader-only comma that makes the link's accessible name read
@@ -31,6 +32,11 @@ export interface ExplorarBannerCardProps {
   /** The preview's two placeholders (the admin screen passes them; the member's card never needs them). */
   textPlaceholder?: string;
   labelPlaceholder?: string;
+  /**
+   * Preview only (12.9-08): the object URL of the picture the admin just picked, drawn in the same 16:9 box with
+   * the same failure fallback. The live card ignores it, so the member's markup cannot depend on it.
+   */
+  imageSrc?: string | null;
 }
 
 /** The brand-colour 16:9 area: an image that failed, or no image yet. Plain, with no glyph and no text. */
@@ -57,6 +63,7 @@ export function ExplorarBannerCard({
   newTabLabel,
   textPlaceholder,
   labelPlaceholder,
+  imageSrc,
 }: ExplorarBannerCardProps) {
   const live = mode === 'live';
   const text = view.text || null;
@@ -65,7 +72,9 @@ export function ExplorarBannerCard({
   const card = (
     <Card className="flex flex-col">
       <span aria-hidden className="block">
-        {view.imageAssetId ? (
+        {!live && imageSrc ? (
+          <ExplorarBannerPreviewImage src={imageSrc} fallback={BRAND_AREA} />
+        ) : view.imageAssetId ? (
           <MediaImage
             assetId={view.imageAssetId}
             widths={PURPOSE_WIDTHS.cover}
