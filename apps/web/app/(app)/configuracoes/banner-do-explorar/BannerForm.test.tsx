@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ExplorarBannerAdminAnswer } from '@rede-social/module-social/contracts';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -47,6 +48,8 @@ vi.mock('@rede-social/ui', async (orig) => ({
 
 const { BannerForm } = await import('./BannerForm');
 
+type Content = ExplorarBannerAdminAnswer['content'];
+
 const IMAGE = '0b000000-0000-4000-8000-000000000001';
 const PAGE_LABELS = {
   loja: 'Loja',
@@ -55,15 +58,15 @@ const PAGE_LABELS = {
   comunidades: 'Comunidades',
   reels: 'Reels',
 };
-const CONTENT = {
+const CONTENT: Content = {
   imageAssetId: IMAGE,
   text: 'Novidade na loja',
   label: 'Saiba mais',
-  destinationKind: 'page' as const,
+  destinationKind: 'page',
   pageKey: 'loja',
   linkUrl: null,
 };
-const EMPTY = {
+const EMPTY: Content = {
   imageAssetId: null,
   text: null,
   label: null,
@@ -76,7 +79,7 @@ const PAGES = [
   { key: 'eventos', available: true },
 ];
 const viewOf = (
-  content: typeof CONTENT | typeof EMPTY,
+  content: Content,
   enabled = false,
   pages: { key: string; available: boolean }[] = PAGES,
 ) => ({
@@ -88,7 +91,7 @@ const viewOf = (
 });
 
 function setup(
-  content: typeof CONTENT | typeof EMPTY = CONTENT,
+  content: Content = CONTENT,
   action = vi.fn(),
   enabled = false,
   pages: { key: string; available: boolean }[] = PAGES,
@@ -226,9 +229,9 @@ const segment = (name: 'Página do app' | 'Link externo') =>
 const picker = () => screen.getByLabelText('Página') as HTMLSelectElement;
 const link = () => screen.getByLabelText('Endereço do link') as HTMLInputElement;
 const optionTexts = () => [...picker().options].map((option) => option.textContent);
-const CONTENT_LINK = {
+const CONTENT_LINK: Content = {
   ...CONTENT,
-  destinationKind: 'link' as const,
+  destinationKind: 'link',
   pageKey: null,
   linkUrl: LINK,
 };
@@ -405,12 +408,10 @@ describe('BannerForm: the destination, what is sent (Task 2)', () => {
   it('a chosen segment with no value is sent as no kind at all, never a kind with no value', async () => {
     const action = setup(
       CONTENT,
-      vi
-        .fn()
-        .mockResolvedValue({
-          ok: true,
-          view: viewOf({ ...CONTENT, destinationKind: null, pageKey: null }),
-        }),
+      vi.fn().mockResolvedValue({
+        ok: true,
+        view: viewOf({ ...CONTENT, destinationKind: null, pageKey: null }),
+      }),
     );
     fireEvent.change(picker(), { target: { value: '' } });
     fireEvent.click(save());
