@@ -1,0 +1,90 @@
+{
+  "admin": {
+    "explorarBanner": {
+      "title": "Banner do Explorar",
+      "switch": {
+        "label": "Mostrar no Explorar"
+      },
+      "status": {
+        "off": "Desligado. Os membros não veem o banner.",
+        "on": "Ligado. Os membros veem o banner no topo do Explorar.",
+        "incomplete": "Preencha a imagem, o texto, o botão e o destino, e salve, para ligar.",
+        "unsaved": "Há alterações sem salvar. O Explorar mostra a versão salva."
+      },
+      "notice": {
+        "pageOff": "O banner não está aparecendo para os membros: a página “{page}” está desligada na sua comunidade. Ligue-a de novo ou escolha outra página."
+      },
+      "toast": {
+        "on": "Banner ligado no Explorar.",
+        "off": "Banner desligado.",
+        "saved": "Banner salvo."
+      },
+      "errors": {
+        "switchOn": "Não foi possível ligar o banner. Tente novamente.",
+        "switchOff": "Não foi possível desligar o banner. Tente novamente.",
+        "save": "Não foi possível salvar o banner. Tente novamente.",
+        "load": "Não foi possível carregar o banner. Tente novamente."
+      },
+      "preview": {
+        "title": "Prévia",
+        "group": "Prévia do banner",
+        "caption": "É assim que os membros veem o banner, com o que você digitou agora.",
+        "emptyTitle": "Ainda sem banner",
+        "emptyBody": "Adicione uma imagem, um texto e um botão. Depois é só ligar para os membros verem no topo do Explorar.",
+        "textPlaceholder": "O texto do banner aparece aqui.",
+        "labelPlaceholder": "Texto do botão"
+      },
+      "content": {
+        "title": "Imagem e texto"
+      },
+      "button": {
+        "title": "Botão"
+      },
+      "image": {
+        "field": "Imagem",
+        "add": "Adicionar imagem",
+        "change": "Trocar imagem",
+        "preview": "Prévia da imagem do banner",
+        "invalid": "Não foi possível usar essa imagem. Escolha outra."
+      },
+      "text": {
+        "label": "Texto",
+        "helper": "Quem usa leitor de tela ouve só este texto, então diga nele o que a imagem mostra.",
+        "errors": {
+          "required": "Escreva o texto do banner.",
+          "tooLong": "O texto pode ter até 140 caracteres."
+        }
+      },
+      "label": {
+        "label": "Texto do botão",
+        "placeholder": "Saiba mais",
+        "counter": "{count}/{max}",
+        "errors": {
+          "required": "Escreva o texto do botão.",
+          "tooLong": "O texto do botão pode ter até 24 caracteres."
+        }
+      },
+      "destination": {
+        "group": "Para onde o banner leva",
+        "page": "Página do app",
+        "link": "Link externo",
+        "pageLabel": "Página",
+        "pagePlaceholder": "Escolha uma página",
+        "pageHelper": "Só aparecem as páginas que a sua comunidade tem ligadas.",
+        "pageOff": "{page} (desligada)",
+        "linkLabel": "Endereço do link",
+        "linkPlaceholder": "https://",
+        "linkHelper": "O link abre em uma nova aba. Use um endereço que comece com https://.",
+        "errors": {
+          "pageRequired": "Escolha uma página.",
+          "pageUnavailable": "Essa página não está ligada na sua comunidade.",
+          "linkRequired": "Informe o endereço do link.",
+          "linkNotHttps": "O endereço precisa começar com https://.",
+          "linkInvalid": "Esse endereço não é válido. Confira e tente de novo."
+        }
+      },
+      "save": "Salvar banner",
+      "saving": "Salvando…"
+    }
+  }
+}

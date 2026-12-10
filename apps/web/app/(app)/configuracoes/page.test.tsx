@@ -131,3 +131,87 @@ describe('/configuracoes: the Formulário de perfil row (UI-D-564)', () => {
     expect(out).toContain(ROW_HREF);
   });
 });
+
+/**
+ * 12.9-06 Task 1 (D-955, D-956, UI-D-944, BANNER-30, EDGE-BANNER-30; T-12.9-28): the "Banner do Explorar" row
+ * is gated on the composed permission `social.banner.manage` AND `social` in the bootstrap's modules, sits
+ * right after "Regras da comunidade" and before "Formulário de perfil", and is absent from the DOM (never
+ * rendered disabled) for every other lane.
+ */
+const BANNER_HREF = 'href="/configuracoes/banner-do-explorar"';
+const withModules = (role: string, permissions: string[], keys: string[]) => ({
+  ...bootstrapFor(role, permissions),
+  modules: keys.map((key) => ({ key })),
+});
+
+describe('/configuracoes: the Banner do Explorar row (UI-D-944)', () => {
+  it('is present for an admin holding the permission while social is on, with its label and the default chevron', async () => {
+    mocks.requireBootstrap.mockResolvedValue(
+      withModules('admin_tenant', ['social.banner.manage'], ['social', 'feed']),
+    );
+    const out = await html();
+    expect(out).toContain(BANNER_HREF);
+    expect(out).toContain('Banner do Explorar');
+    expect(out).toContain('Administração');
+  });
+
+  it('opens the Administração group for the permission alone and shows no secondary text', async () => {
+    mocks.requireBootstrap.mockResolvedValue(
+      withModules('support_tenant', ['social.banner.manage'], ['social']),
+    );
+    const out = await html();
+    expect(out).toContain('Administração');
+    const row = out.slice(out.indexOf(BANNER_HREF));
+    const rowHtml = row.slice(0, row.indexOf('</a>'));
+    // the shipped Row geometry: glyph, one 14 px label and the chevron, no badge or state text
+    expect(rowHtml.match(/<span/g)?.length).toBe(1);
+  });
+
+  it('is absent for an admin of a tenant without the social module (the permission alone is not enough)', async () => {
+    mocks.requireBootstrap.mockResolvedValue(
+      withModules('admin_tenant', ['social.banner.manage', 'tenant.manage'], ['feed', 'store']),
+    );
+    const out = await html();
+    expect(out).not.toContain(BANNER_HREF);
+    expect(out).not.toContain('banner-do-explorar');
+    expect(out).not.toContain('Banner do Explorar');
+  });
+
+  it('is absent without the permission whatever the modules say, never rendered disabled', async () => {
+    mocks.requireBootstrap.mockResolvedValue(
+      withModules('admin_tenant', ['tenant.manage'], ['social', 'feed']),
+    );
+    const out = await html();
+    expect(out).not.toContain('banner-do-explorar');
+    expect(out).not.toContain('aria-disabled');
+  });
+
+  it.each([
+    ['a member', 'member', []],
+    ['a moderator', 'member', ['moderation.manage', 'members.manage']],
+    ['support_tenant', 'support_tenant', ['moderation.manage', 'members.manage']],
+  ])('is absent for %s', async (_who, role, permissions) => {
+    mocks.requireBootstrap.mockResolvedValue(withModules(role, permissions, ['social', 'feed']));
+    const out = await html();
+    expect(out).not.toContain('banner-do-explorar');
+    expect(out).not.toContain('Banner do Explorar');
+  });
+
+  it('sits after Regras da comunidade and before Formulário de perfil', async () => {
+    mocks.requireBootstrap.mockResolvedValue(
+      withModules(
+        'admin_tenant',
+        ['social.banner.manage', 'profile_form.manage', 'tenant.manage', 'moderation.manage'],
+        ['social', 'feed'],
+      ),
+    );
+    const out = await html();
+    const at = (href: string) => out.indexOf(`href="${href}"`);
+    expect(at('/configuracoes/regras')).toBeGreaterThan(-1);
+    expect(at('/configuracoes/regras')).toBeLessThan(at('/configuracoes/banner-do-explorar'));
+    expect(at('/configuracoes/banner-do-explorar')).toBeLessThan(
+      at('/configuracoes/formulario-de-perfil'),
+    );
+    expect(at('/configuracoes/formulario-de-perfil')).toBeLessThan(at('/configuracoes/moderacao'));
+  });
+});

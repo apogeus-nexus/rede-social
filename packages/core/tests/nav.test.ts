@@ -3,6 +3,7 @@ import {
   Bell,
   GraduationCap,
   LayoutGrid,
+  Megaphone,
   PackageCheck,
   Radio,
   Route,
@@ -719,6 +720,9 @@ describe('iconFor (serialisable icon names → lucide components)', () => {
     expect(iconFor('graduation-cap')).toBe(GraduationCap);
     // 11-20 (UI-D-635): the Configurações "Membros bloqueados" row's glyph.
     expect(iconFor('ban')).toBe(Ban);
+    // 12.9-06 (UI-D-944, BANNER-38): the Configurações "Banner do Explorar" row's glyph, never the fallback.
+    expect(iconFor('megaphone')).toBe(Megaphone);
+    expect(iconFor('megaphone')).not.toBe(LayoutGrid);
     for (const name of [
       'home',
       'user',

@@ -19,6 +19,7 @@ import {
   LayoutGrid,
   LogOut,
   type LucideIcon,
+  Megaphone,
   Menu,
   MessageCircle,
   Moon,
@@ -571,6 +572,8 @@ const ICONS: Record<string, LucideIcon> = {
   palette: Palette,
   // 08-07 (UI-D-269): the Configurações "Regras da comunidade" row.
   'scroll-text': ScrollText,
+  // 12.9-06 (UI-D-944, BANNER-38): the Configurações "Banner do Explorar" row.
+  megaphone: Megaphone,
   // 2026-10-06: the events area's screens (Fotos, Check-in, Meus) and its menu (REINE's heart for
   // Notificações, the menu glyph).
   camera: Camera,

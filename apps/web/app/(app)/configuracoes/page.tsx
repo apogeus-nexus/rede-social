@@ -3,6 +3,7 @@ import { KERNEL_PERMISSIONS } from '@rede-social/contracts/moderation';
 import { iconFor, ThemeToggle } from '@rede-social/core/ui';
 import { COURSE_PERMISSIONS } from '@rede-social/module-courses/contracts';
 import { PAYMENTS_PERMISSIONS } from '@rede-social/module-payments/contracts';
+import { SOCIAL_PERMISSIONS } from '@rede-social/module-social/contracts';
 import { STORE_PERMISSIONS } from '@rede-social/module-store/contracts';
 import { STORY_PERMISSIONS } from '@rede-social/module-stories/contracts';
 import { Button, Card, PageHeader, SectionTitle } from '@rede-social/ui';
@@ -141,6 +142,10 @@ export default async function SettingsPage({
   // the API's `requirePermission('profile_form.manage')` reads, composed for `admin_tenant` only while
   // the profile_form module is on — never on the role; absent from the DOM without it.
   let canManageProfileForm = false;
+  // 12.9-06 (D-955, D-956, UI-D-944, BANNER-30): the Banner do Explorar row, gated on the composed PERMISSION
+  // `social.banner.manage` — the value the API's `requirePermission` reads — AND the `social` module being in
+  // the bootstrap's modules; never on the role. Absent from the DOM otherwise (never rendered disabled).
+  let canManageBanner = false;
   let tenantName = '';
   if (platform) await requirePlatformTenants();
   else {
@@ -156,6 +161,9 @@ export default async function SettingsPage({
     canManagePayments = bootstrap.permissions.includes(PAYMENTS_PERMISSIONS.manage);
     canManageProfileForm = bootstrap.permissions.includes('profile_form.manage');
     notificationsOn = bootstrap.modules.some((module) => module.key === 'notifications');
+    canManageBanner =
+      bootstrap.permissions.includes(SOCIAL_PERMISSIONS.bannerManage) &&
+      bootstrap.modules.some((module) => module.key === 'social');
   }
 
   // E7/partial + E7/zero-one-many: the whole group — its `SectionTitle` included — is ABSENT from
@@ -226,6 +234,7 @@ export default async function SettingsPage({
         canManageStore ||
         canManagePayments ||
         canManageProfileForm ||
+        canManageBanner ||
         canManageCourses ? (
           <Group title={t('settings.groups.admin')}>
             {/* UI-D-269 order: Marca, Membros, Regras da comunidade, then (12-15, UI-D-564) Formulário
@@ -267,6 +276,16 @@ export default async function SettingsPage({
                 icon="scroll-text"
                 label={t('settings.rows.rules')}
                 href="/configuracoes/regras"
+                trailing={null}
+              />
+            ) : null}
+            {/* 12.9-06 (UI-D-944, D-955): right after Regras da comunidade and before Formulário de perfil.
+                Same `social.banner.manage` gate (with `social` effective) as the screen's own `notFound()`. */}
+            {canManageBanner ? (
+              <Row
+                icon="megaphone"
+                label={t('settings.rows.explorarBanner')}
+                href="/configuracoes/banner-do-explorar"
                 trailing={null}
               />
             ) : null}
