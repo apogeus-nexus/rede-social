@@ -4,6 +4,7 @@ import { ComposerForm } from '@/app/(app)/criar/ComposerForm';
 import { requireBootstrap } from '@/lib/bootstrap';
 import { listAllCommunities, loadCommunity } from '@/lib/communities';
 import { isMemberComposer } from '@/lib/feed-view';
+import { loadRedirectPageOptions } from '@/lib/redirect-pages';
 import { socialMediaLimits } from '@/lib/social-settings';
 import { getHostTenant } from '@/lib/tenant-host';
 
@@ -93,6 +94,10 @@ export default async function CreatePostPage({
   const initialCommunityId = communities.some((item) => item.id === requested)
     ? (requested ?? null)
     : null;
+  // 12.10-08 (D-967, D-973, REDIR-35): the button's page picker, read from the API on this branch ONLY (a member
+  // never causes the read). The loader never throws or redirects, so a failed read is an empty list and the
+  // composer still renders with the link kind; the API's role check, not this branch, is the control.
+  const redirectPages = await loadRedirectPageOptions();
 
   return (
     <ComposerForm
@@ -105,6 +110,7 @@ export default async function CreatePostPage({
         coverVariantWidths: item.coverVariantWidths,
       }))}
       initialCommunityId={initialCommunityId}
+      redirectPages={redirectPages}
     />
   );
 }

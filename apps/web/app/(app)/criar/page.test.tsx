@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   permissions: [] as string[],
   loadCommunity: vi.fn(),
   listAllCommunities: vi.fn(),
+  loadRedirectPageOptions: vi.fn(),
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT:${path}`);
   }),
@@ -34,6 +35,9 @@ vi.mock('@/lib/bootstrap', () => ({
 vi.mock('@/lib/communities', () => ({
   loadCommunity: (...args: unknown[]) => mocks.loadCommunity(...args),
   listAllCommunities: (...args: unknown[]) => mocks.listAllCommunities(...args),
+}));
+vi.mock('@/lib/redirect-pages', () => ({
+  loadRedirectPageOptions: (...args: unknown[]) => mocks.loadRedirectPageOptions(...args),
 }));
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }));
 vi.mock('@/lib/env', () => ({
@@ -114,6 +118,8 @@ beforeEach(() => {
   mocks.loadCommunity.mockReset();
   mocks.listAllCommunities.mockReset();
   mocks.listAllCommunities.mockResolvedValue([]);
+  mocks.loadRedirectPageOptions.mockReset();
+  mocks.loadRedirectPageOptions.mockResolvedValue([]);
   mocks.redirect.mockClear();
 });
 
@@ -351,5 +357,51 @@ describe('/criar?comunidade= - the silent fallbacks (11.1-17, UI-D-892)', () => 
 
     expect(p.destinations).toEqual([]);
     expect(mocks.listAllCommunities).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * 12.10-08 (D-967, D-973, REDIR-35): the ADMINISTRATOR's composer is handed the tenant's pages for the
+ * button's picker, read from the API on the server; a member's composer never causes the read.
+ */
+describe('/criar - the picker list of the post button (12.10-08, D-967, D-973)', () => {
+  const OPTIONS = [
+    { key: 'loja', label: 'Loja', available: true },
+    { key: 'eventos', label: 'Eventos', available: false },
+  ];
+
+  it('B1. the administrator branch awaits the loader and passes its options as redirectPages', async () => {
+    mocks.permissions = ['feed.post.create', 'content.publish'];
+    mocks.loadRedirectPageOptions.mockResolvedValue(OPTIONS);
+
+    const p = await props();
+
+    expect(mocks.loadRedirectPageOptions).toHaveBeenCalledTimes(1);
+    expect(p.redirectPages).toEqual(OPTIONS);
+  });
+
+  it('B2. a failed read (the loader answers an empty list) still renders the composer', async () => {
+    mocks.permissions = ['feed.post.create', 'content.publish'];
+    mocks.loadRedirectPageOptions.mockResolvedValue([]);
+
+    const p = await props();
+
+    expect(p.redirectPages).toEqual([]);
+    expect(p.mode).toBe('create');
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it('B3. the member branch never calls the loader and passes no list', async () => {
+    mocks.permissions = MEMBER_PERMISSIONS;
+    mocks.loadRedirectPageOptions.mockResolvedValue(OPTIONS);
+
+    const plain = await props();
+    expect(plain.redirectPages).toBeUndefined();
+
+    mocks.loadCommunity.mockResolvedValue({ status: 'ok', community: community() });
+    const inCommunity = await props({ comunidade: ID });
+    expect(inCommunity.redirectPages).toBeUndefined();
+
+    expect(mocks.loadRedirectPageOptions).not.toHaveBeenCalled();
   });
 });
