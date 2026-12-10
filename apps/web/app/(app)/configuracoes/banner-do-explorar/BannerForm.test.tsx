@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ExplorarBannerAdminAnswer } from '@rede-social/module-social/contracts';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -23,6 +23,8 @@ const { catalogs, toast, router } = await vi.hoisted(async () => {
       admin: { ...read('admin').admin, ...read('admin.explorarBanner').admin },
       // The image field's words (`media.progress`, `media.cancel`) and the ideal-size line (`media.coverSize`).
       media: read('media').media,
+      // The hidden suffix the member card carries (`social.explore.banner.newTab`); the preview is inert but takes it.
+      social: read('social').social,
     } as Record<string, unknown>,
     toast: { show: vi.fn(), dismiss: vi.fn() },
     router: { push: vi.fn(), refresh: vi.fn() },
@@ -87,6 +89,7 @@ vi.mock('@/components/media/useSignedUpload', async () => {
 });
 
 const { BannerForm } = await import('./BannerForm');
+const { ExplorarBannerCard } = await import('@/components/explorar-banner/ExplorarBannerCard');
 
 type Content = ExplorarBannerAdminAnswer['content'];
 
@@ -1292,5 +1295,159 @@ describe('BannerForm: the page-off notice (12.9-07 Task 2, D-954)', () => {
       />,
     );
     expect(notice()).toBeNull();
+  });
+});
+
+/* ── 12.9-08 Task 1: the Prévia is the member's card fed from the draft (BANNER-32; D-957; UI-D-942, UI-D-950) ── */
+
+const previewGroup = () => screen.getByRole('group', { name: 'Prévia do banner' });
+const TEXT_PLACEHOLDER = 'O texto do banner aparece aqui.';
+const EMPTY_TITLE = 'Ainda sem banner';
+
+describe('BannerForm: the Prévia section (12.9-08 Task 1)', () => {
+  it('sits between the switch card and the Imagem e texto card, titled Prévia with its caption, in a named group', () => {
+    setup(CONTENT, vi.fn(), true);
+    const group = previewGroup();
+    expect(within(group).getByText('Prévia')).toBeTruthy();
+    expect(
+      within(group).getByText(
+        'É assim que os membros veem o banner, com o que você digitou agora.',
+      ),
+    ).toBeTruthy();
+    const switchEl = toggle();
+    const content = screen.getByText('Imagem e texto');
+    expect(switchEl.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(group.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // outside the padded admin cards: the card is not a child of any `p-4` card
+    expect(group.closest('[class*="md:p-6"]')).toBeNull();
+  });
+
+  it('draws the shipped card capped at 360 px, left-aligned from md', () => {
+    setup(CONTENT);
+    const slot = previewGroup().querySelector('[data-explorarbanner-preview]') as HTMLElement;
+    expect(slot.className).toContain('max-w-[360px]');
+    expect(slot.className).toContain('w-full');
+    expect(slot.querySelector('.aspect-video')).not.toBeNull();
+  });
+
+  it('updates the text while the admin types, before any save, and never shows the saved text instead', () => {
+    const action = setup(CONTENT);
+    const group = previewGroup();
+    expect(within(group).getByText(/Novidade na loja/)).toBeTruthy();
+    type(text(), 'Texto digitado agora');
+    expect(within(group).getByText(/Texto digitado agora/)).toBeTruthy();
+    expect(within(group).queryByText(/Novidade na loja/)).toBeNull();
+    type(label(), 'Ver já');
+    expect(within(group).getByText('Ver já')).toBeTruthy();
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('draws the text as the API will save it: one paragraph, spaces collapsed', () => {
+    setup(CONTENT);
+    type(text(), 'linha um\n\n   linha   dois');
+    expect(within(previewGroup()).getByText(/linha um linha dois/)).toBeTruthy();
+  });
+
+  it('a missing label and a missing text draw the placeholders in tertiary ink, never the brand ink', () => {
+    setup({ ...CONTENT, label: null, text: null });
+    const group = previewGroup();
+    const placeholder = within(group).getByText('Texto do botão');
+    expect(placeholder.className).toContain('text-text-tertiary');
+    expect(placeholder.className).not.toContain('text-brand');
+    expect(within(group).getByText(TEXT_PLACEHOLDER).className).toContain('text-text-tertiary');
+  });
+
+  it('nothing filled and nothing saved shows the empty state with no action instead of the card', () => {
+    setup(EMPTY);
+    const group = previewGroup();
+    expect(within(group).getByText(EMPTY_TITLE)).toBeTruthy();
+    expect(
+      within(group).getByText(
+        'Adicione uma imagem, um texto e um botão. Depois é só ligar para os membros verem no topo do Explorar.',
+      ),
+    ).toBeTruthy();
+    expect(within(group).queryByRole('button')).toBeNull();
+    expect(group.querySelector('.aspect-video')).toBeNull();
+    expect(within(group).queryByText(TEXT_PLACEHOLDER)).toBeNull();
+  });
+
+  it('the first thing typed replaces the empty state with the card, its other parts as placeholders', () => {
+    setup(EMPTY);
+    type(text(), 'Oi');
+    const group = previewGroup();
+    expect(within(group).queryByText(EMPTY_TITLE)).toBeNull();
+    expect(within(group).getByText(/Oi/)).toBeTruthy();
+    expect(within(group).getByText('Texto do botão').className).toContain('text-text-tertiary');
+    expect(group.querySelector('.bg-brand.aspect-video')).not.toBeNull();
+  });
+
+  it('a saved banner whose fields were all cleared still shows the card (placeholders), not the empty state', () => {
+    setup(CONTENT);
+    type(text(), '');
+    type(label(), '');
+    const group = previewGroup();
+    expect(within(group).queryByText(EMPTY_TITLE)).toBeNull();
+    expect(within(group).getByText(TEXT_PLACEHOLDER)).toBeTruthy();
+  });
+
+  it('is inert: no anchor, no href, no tabindex, no control and no hover class', () => {
+    setup(CONTENT);
+    const group = previewGroup();
+    expect(
+      group.querySelectorAll('a, [href], [tabindex], button, input, select, textarea'),
+    ).toHaveLength(0);
+    expect(group.innerHTML).not.toContain('hover:');
+    // a link destination does not make it navigable either
+    fireEvent.click(screen.getByRole('button', { name: 'Link externo' }));
+    type(screen.getByLabelText('Endereço do link'), 'https://exemplo.com/oferta');
+    expect(group.querySelectorAll('a, [href]')).toHaveLength(0);
+  });
+
+  it('is not announced while typing: no live region in or on the group', () => {
+    setup(CONTENT);
+    const group = previewGroup();
+    type(text(), 'Outro');
+    expect(group.getAttribute('aria-live')).toBeNull();
+    expect(group.querySelectorAll('[aria-live], [role="status"], [role="alert"]')).toHaveLength(0);
+  });
+
+  it('shows the picked picture through the local object URL, the card keeping its box', () => {
+    const create = vi.fn(() => 'blob:banner-preview');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
+    setup(EMPTY);
+    completeUpload();
+    const img = previewGroup().querySelector('img') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('blob:banner-preview');
+    expect(img.getAttribute('alt')).toBe('');
+    expect(previewGroup().querySelector('.aspect-video')).not.toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('is drawn by the very module the member page imports, and its markup is the member card minus the hover', () => {
+    const member = render(
+      <ExplorarBannerCard
+        view={{ ...CONTENT, href: '/loja', external: false } as never}
+        mode="live"
+        newTabLabel="(abre em uma nova aba)"
+      />,
+    ).container;
+    const memberInner = (member.querySelector('a') as HTMLElement).innerHTML;
+    cleanup();
+    setup(CONTENT);
+    const slot = previewGroup().querySelector('[data-explorarbanner-preview]') as HTMLElement;
+    const hover = /\s*transition-colors group-hover:bg-card-hover motion-reduce:transition-none/g;
+    expect(slot.firstElementChild?.innerHTML.replace(hover, '')).toBe(
+      memberInner.replace(hover, ''),
+    );
+  });
+
+  it('imports the card from the same module path as the member page, never a copy', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const path = "'@/components/explorar-banner/ExplorarBannerCard'";
+    const form = readFileSync(join(__dirname, 'BannerForm.tsx'), 'utf8');
+    const memberPage = readFileSync(join(__dirname, '..', '..', 'inicio', 'page.tsx'), 'utf8');
+    expect(form).toContain(`from ${path}`);
+    expect(memberPage).toContain(`from ${path}`);
   });
 });

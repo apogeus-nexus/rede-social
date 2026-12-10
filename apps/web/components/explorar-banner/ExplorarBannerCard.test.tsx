@@ -281,3 +281,71 @@ describe('ExplorarBannerCard: long and hostile strings (EDGE-BANNER-25, 26)', ()
     expect(container.querySelector('script, b')).toBeNull();
   });
 });
+
+describe('ExplorarBannerCard: the preview-only local picture (12.9-08, UI-D-942, UI-D-950)', () => {
+  it('13. the live markup is byte-identical with and without the preview-only prop', () => {
+    const without = render(<ExplorarBannerCard view={VIEW} mode="live" {...WORDS} />).container
+      .innerHTML;
+    cleanup();
+    const withProp = render(
+      <ExplorarBannerCard view={VIEW} mode="live" {...WORDS} imageSrc="blob:local-picture" />,
+    ).container.innerHTML;
+    expect(withProp).toBe(without);
+    expect(withProp).not.toContain('blob:local-picture');
+  });
+
+  it('14. in preview the local picture fills the same aspect-video object-cover box, decorative', () => {
+    const { container } = render(
+      <ExplorarBannerCard view={VIEW} mode="preview" {...WORDS} imageSrc="blob:local-picture" />,
+    );
+
+    const img = container.querySelector('img') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('blob:local-picture');
+    expect(img.getAttribute('alt')).toBe('');
+    expect(img.className).toContain('object-cover');
+    const box = img.closest('.aspect-video') as HTMLElement;
+    expect(box).not.toBeNull();
+    expect(box.closest('[aria-hidden="true"]')).not.toBeNull();
+    // the picture is the object URL, never the served asset
+    expect(container.innerHTML).not.toContain(IMAGE);
+    expect(container.querySelector('a, [href], button, [tabindex]')).toBeNull();
+  });
+
+  it('15. a local picture that cannot be drawn becomes the plain brand area, as for the member card', () => {
+    const { container } = render(
+      <ExplorarBannerCard view={VIEW} mode="preview" {...WORDS} imageSrc="blob:local-picture" />,
+    );
+
+    fireEvent.error(container.querySelector('img') as HTMLImageElement);
+
+    expect(container.querySelector('img')).toBeNull();
+    const box = container.querySelector('.aspect-video') as HTMLElement;
+    expect(box.className).toContain('bg-brand');
+    expect(box.textContent).toBe('');
+    expect(container.textContent).toContain('Novidade na loja');
+  });
+
+  it('16. the local picture is enough: no image id is needed to draw it in preview', () => {
+    const { container } = render(
+      <ExplorarBannerCard
+        view={{ ...VIEW, imageAssetId: null }}
+        mode="preview"
+        {...WORDS}
+        imageSrc="blob:local-picture"
+      />,
+    );
+
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:local-picture');
+    expect(container.querySelector('.bg-brand.aspect-video')).toBeNull();
+  });
+
+  it('17. without it a saved image id is still drawn through the served asset, and null draws nothing extra', () => {
+    const saved = render(<ExplorarBannerCard view={VIEW} mode="preview" {...WORDS} />).container;
+    expect(saved.querySelector('img')?.getAttribute('src')).toContain(IMAGE);
+    cleanup();
+    const none = render(
+      <ExplorarBannerCard view={VIEW} mode="preview" {...WORDS} imageSrc={null} />,
+    ).container;
+    expect(none.querySelector('img')?.getAttribute('src')).toContain(IMAGE);
+  });
+});
