@@ -33,7 +33,7 @@ vi.mock('@/lib/bootstrap', () => ({
     error.code === 'MEMBERSHIP_BLOCKED' ? '/auth/blocked' : null,
 }));
 
-const { saveExplorarBannerAction } = await import('./actions');
+const { saveExplorarBannerAction, setExplorarBannerEnabledAction } = await import('./actions');
 
 const IMAGE = '0b000000-0000-4000-8000-000000000001';
 const BODY = {
@@ -172,5 +172,115 @@ describe('saveExplorarBannerAction: the request and its outcomes', () => {
   it('a 200 whose body is not the admin view is `failed`', async () => {
     mocks.apiFetch.mockResolvedValue(reply(200, { nope: true }));
     expect(await saveExplorarBannerAction(BODY)).toEqual({ ok: false, code: 'failed' });
+  });
+});
+
+/**
+ * 12.9-07 Task 2 (D-946, D-958, BANNER-33; T-12.9-35): the switch action at the transport. The body is exactly
+ * `{ enabled }`, the API's `incomplete` word comes back as `invalid`, a 403 is never a success, a membership refusal
+ * redirects outside the try block and nothing but the flag travels.
+ */
+describe('setExplorarBannerEnabledAction: the request and its outcomes', () => {
+  const ON_VIEW = { ...VIEW, enabled: true, showing: true };
+
+  it.each([true, false])(
+    'PUTs exactly { enabled: %s } to the enabled path, answers the view and revalidates the screen and Explorar',
+    async (enabled) => {
+      mocks.apiFetch.mockResolvedValue(reply(200, { ...VIEW, enabled }));
+      const result = await setExplorarBannerEnabledAction({ enabled });
+      expect(result).toEqual({ ok: true, view: { ...VIEW, enabled } });
+      const [path, init] = mocks.apiFetch.mock.calls[0] as [string, RequestInit];
+      expect(path).toBe('/v1/social/admin/explorar-banner/enabled');
+      expect(init.method).toBe('PUT');
+      expect(JSON.parse(init.body as string)).toEqual({ enabled });
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/configuracoes/banner-do-explorar');
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/inicio');
+    },
+  );
+
+  it('a body that is not exactly { enabled: boolean } is a failure and never reaches the API', async () => {
+    expect(await setExplorarBannerEnabledAction({ enabled: 'yes' } as never)).toEqual({
+      ok: false,
+      code: 'failed',
+    });
+    expect(await setExplorarBannerEnabledAction({ enabled: true, tenantId: 'x' } as never)).toEqual(
+      { ok: false, code: 'failed' },
+    );
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('lifts the API word `incomplete` (details.banner) as `invalid`, changing nothing', async () => {
+    mocks.apiFetch.mockResolvedValue(
+      reply(400, { error: { code: 'VALIDATION_FAILED', details: { banner: 'incomplete' } } }),
+    );
+    expect(await setExplorarBannerEnabledAction({ enabled: true })).toEqual({
+      ok: false,
+      code: 'invalid',
+      word: 'incomplete',
+    });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('any other 400 is `failed`', async () => {
+    mocks.apiFetch.mockResolvedValue(
+      reply(400, { error: { code: 'VALIDATION_FAILED', details: { banner: 'text_required' } } }),
+    );
+    expect(await setExplorarBannerEnabledAction({ enabled: true })).toEqual({
+      ok: false,
+      code: 'failed',
+    });
+    mocks.apiFetch.mockResolvedValue(
+      reply(400, { error: { code: 'VALIDATION_FAILED', details: { issues: [] } } }),
+    );
+    expect(await setExplorarBannerEnabledAction({ enabled: true })).toEqual({
+      ok: false,
+      code: 'failed',
+    });
+  });
+
+  it('403 FORBIDDEN is `forbidden`, never a success', async () => {
+    mocks.apiFetch.mockResolvedValue(reply(403, { error: { code: 'FORBIDDEN' } }));
+    expect(await setExplorarBannerEnabledAction({ enabled: false })).toEqual({
+      ok: false,
+      code: 'forbidden',
+    });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('a membership refusal follows the shipped navigation, outside the try block', async () => {
+    mocks.apiFetch.mockResolvedValue(reply(403, { error: { code: 'MEMBERSHIP_BLOCKED' } }));
+    await expect(setExplorarBannerEnabledAction({ enabled: true })).rejects.toThrow(
+      'REDIRECT:/auth/blocked',
+    );
+  });
+
+  it('a 404, a 500, a thrown request and a body that is not the admin view are `failed`', async () => {
+    mocks.apiFetch.mockImplementationOnce(async () => reply(404, { error: { code: 'NOT_FOUND' } }));
+    expect(await setExplorarBannerEnabledAction({ enabled: true })).toEqual({
+      ok: false,
+      code: 'failed',
+    });
+    mocks.apiFetch.mockImplementationOnce(async () => reply(500, { error: { code: 'INTERNAL' } }));
+    expect(await setExplorarBannerEnabledAction({ enabled: true })).toEqual({
+      ok: false,
+      code: 'failed',
+    });
+    mocks.apiFetch.mockRejectedValueOnce(new Error('boom'));
+    expect(await setExplorarBannerEnabledAction({ enabled: true })).toEqual({
+      ok: false,
+      code: 'failed',
+    });
+    mocks.apiFetch.mockResolvedValueOnce(reply(200, { nope: true }));
+    expect(await setExplorarBannerEnabledAction({ enabled: true })).toEqual({
+      ok: false,
+      code: 'failed',
+    });
+    expect(vi.mocked(console.error).mock.calls.length).toBeGreaterThan(0);
+  });
+
+  it('the answered view is the whole state the server holds (on and showing)', async () => {
+    mocks.apiFetch.mockResolvedValue(reply(200, ON_VIEW));
+    const result = await setExplorarBannerEnabledAction({ enabled: true });
+    expect(result).toEqual({ ok: true, view: ON_VIEW });
   });
 });

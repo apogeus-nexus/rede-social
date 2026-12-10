@@ -135,9 +135,16 @@ function setup(
   action = vi.fn(),
   enabled = false,
   pages: { key: string; available: boolean }[] = PAGES,
+  setEnabled = vi.fn(),
+  flags: { showing?: boolean; reason?: 'page_off' | null } = {},
 ) {
   render(
-    <BannerForm view={viewOf(content, enabled, pages)} pageLabels={PAGE_LABELS} action={action} />,
+    <BannerForm
+      view={{ ...viewOf(content, enabled, pages), ...flags }}
+      pageLabels={PAGE_LABELS}
+      action={action}
+      setEnabledAction={setEnabled}
+    />,
   );
   return action;
 }
@@ -540,13 +547,15 @@ describe('BannerForm: the destination, refusal words (Task 2)', () => {
  * partly filled draft saves while it is OFF; the counters count code points after the shared normaliser, exactly as
  * the API does; the markup is one column of full-width fields with no fixed width.
  */
-const NEVER = new Promise<never>(() => undefined);
 const form = () => document.querySelector('form') as HTMLFormElement;
 const PARTIAL: Content = { ...EMPTY, imageAssetId: IMAGE, text: 'Só o texto' };
 
 describe('BannerForm: when Save is enabled (Task 3)', () => {
   it('is disabled for an unchanged draft, for an invalid filled field and while a save runs, and enabled for a valid change', async () => {
-    const action = setup(CONTENT, vi.fn().mockReturnValue(NEVER), false, ALL_PAGES);
+    // Held, then settled at the end: React entangles async transitions, so a save left pending forever would keep the
+    // `pending` flag of every LATER test's transition true.
+    const held = deferred<unknown>();
+    const action = setup(CONTENT, vi.fn().mockReturnValue(held.promise), false, ALL_PAGES);
     expect(save().disabled).toBe(true);
     type(text(), 'a'.repeat(141));
     expect(save().disabled).toBe(true);
@@ -563,6 +572,8 @@ describe('BannerForm: when Save is enabled (Task 3)', () => {
     fireEvent.click(save());
     fireEvent.submit(form());
     expect(action).toHaveBeenCalledTimes(1);
+    held.resolve({ ok: false, code: 'failed' });
+    await waitFor(() => expect(save().textContent).toBe('Salvar banner'));
   });
 
   it('a draft equal to the saved content after typing and undoing is not a change', () => {
@@ -942,5 +953,344 @@ describe('BannerForm: the image field (12.9-07 Task 1)', () => {
     fireEvent.click(save());
     await waitFor(() => expect(toast.show).toHaveBeenCalled());
     expect(frame().getAttribute('aria-label')).toBe('Trocar imagem');
+  });
+});
+
+/* ── 12.9-07 Task 2: the switch card, its statuses and toasts, and the page-off notice (D-946, D-954, D-958) ────── */
+
+const toggle = () =>
+  screen.getByRole('switch', { name: 'Mostrar no Explorar' }) as HTMLButtonElement;
+const SWITCH_OFF = 'Desligado. Os membros não veem o banner.';
+const SWITCH_ON = 'Ligado. Os membros veem o banner no topo do Explorar.';
+const SWITCH_INCOMPLETE = 'Preencha a imagem, o texto, o botão e o destino, e salve, para ligar.';
+const UNSAVED = 'Há alterações sem salvar. O Explorar mostra a versão salva.';
+const ON_VIEW = { ...viewOf(CONTENT, true), showing: true };
+
+/** A request the test settles by hand, so the "busy" window can be observed. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+describe('BannerForm: the switch card (12.9-07 Task 2)', () => {
+  it('is the first card: the title, the switch named the same, one polite status line', () => {
+    setup(CONTENT);
+    const form = document.querySelector('form') as HTMLFormElement;
+    expect((form.firstElementChild as HTMLElement).textContent).toContain('Mostrar no Explorar');
+    expect(form.firstElementChild?.contains(toggle())).toBe(true);
+    const status = screen.getByText(SWITCH_OFF).closest('[aria-live]') as HTMLElement;
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(toggle().getAttribute('aria-describedby')).toBe(status.id);
+  });
+
+  it('a saved banner that is off and complete: the switch is enabled, unchecked, with the off line', () => {
+    setup(CONTENT);
+    expect(toggle().disabled).toBe(false);
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText(SWITCH_OFF)).toBeTruthy();
+    expect(screen.queryByText(SWITCH_INCOMPLETE)).toBeNull();
+  });
+
+  it.each([
+    ['nothing saved', EMPTY],
+    ['no image', { ...CONTENT, imageAssetId: null }],
+    ['no text', { ...CONTENT, text: null }],
+    ['no label', { ...CONTENT, label: null }],
+    ['no destination', { ...CONTENT, destinationKind: null, pageKey: null }],
+    ['a page destination without a page', { ...CONTENT, pageKey: null }],
+    [
+      'a link destination without a link',
+      { ...CONTENT, destinationKind: 'link' as const, pageKey: null },
+    ],
+    ['a page key outside the closed list', { ...CONTENT, pageKey: '/admin' }],
+    [
+      'a link that is not https',
+      { ...CONTENT, destinationKind: 'link' as const, pageKey: null, linkUrl: 'http://x.org' },
+    ],
+  ])('%s: the switch is disabled and the reason is next to it', (_what, content) => {
+    setup(content);
+    expect(toggle().disabled).toBe(true);
+    expect(screen.getByText(SWITCH_INCOMPLETE)).toBeTruthy();
+    expect(screen.queryByText(SWITCH_OFF)).toBeNull();
+  });
+
+  it('a saved banner that is on and showing: checked, enabled, with the on line', () => {
+    render(
+      <BannerForm
+        view={ON_VIEW}
+        pageLabels={PAGE_LABELS}
+        action={vi.fn()}
+        setEnabledAction={vi.fn()}
+      />,
+    );
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(toggle().disabled).toBe(false);
+    expect(screen.getByText(SWITCH_ON)).toBeTruthy();
+  });
+
+  it('judges "valid to turn on" from the SAVED content, never from the typed draft', () => {
+    setup(EMPTY);
+    type(text(), 'Digitado');
+    type(label(), 'Botão');
+    expect(toggle().disabled).toBe(true);
+    expect(screen.getByText(SWITCH_INCOMPLETE)).toBeTruthy();
+  });
+});
+
+describe('BannerForm: the switch writes at once (12.9-07 Task 2)', () => {
+  it('turning on calls the action once with { enabled: true }, toasts, and checks the switch with the on line', async () => {
+    const setEnabled = vi.fn().mockResolvedValue({ ok: true, view: ON_VIEW });
+    setup(CONTENT, vi.fn(), false, PAGES, setEnabled);
+    fireEvent.click(toggle());
+    await waitFor(() => expect(setEnabled).toHaveBeenCalledTimes(1));
+    expect(setEnabled).toHaveBeenCalledWith({ enabled: true });
+    await waitFor(() =>
+      expect(toast.show).toHaveBeenCalledWith({
+        tone: 'success',
+        message: 'Banner ligado no Explorar.',
+      }),
+    );
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(SWITCH_ON)).toBeTruthy();
+  });
+
+  it('turning off calls the action with { enabled: false }, toasts, and keeps every saved value in the fields', async () => {
+    const setEnabled = vi.fn().mockResolvedValue({ ok: true, view: viewOf(CONTENT, false) });
+    render(
+      <BannerForm
+        view={ON_VIEW}
+        pageLabels={PAGE_LABELS}
+        action={vi.fn()}
+        setEnabledAction={setEnabled}
+      />,
+    );
+    fireEvent.click(toggle());
+    await waitFor(() => expect(setEnabled).toHaveBeenCalledWith({ enabled: false }));
+    await waitFor(() =>
+      expect(toast.show).toHaveBeenCalledWith({ tone: 'success', message: 'Banner desligado.' }),
+    );
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText(SWITCH_OFF)).toBeTruthy();
+    expect(text().value).toBe('Novidade na loja');
+    expect(label().value).toBe('Saiba mais');
+    expect(picker().value).toBe('loja');
+    expect(frame().getAttribute('aria-label')).toBe('Trocar imagem');
+  });
+
+  it('is busy while the request runs: aria-busy, a second click starts no second request, the status keeps its old words', async () => {
+    const pending = deferred<unknown>();
+    const setEnabled = vi.fn().mockReturnValue(pending.promise);
+    setup(CONTENT, vi.fn(), false, PAGES, setEnabled);
+    fireEvent.click(toggle());
+    await waitFor(() => expect(toggle().getAttribute('aria-busy')).toBe('true'));
+    fireEvent.click(toggle());
+    fireEvent.click(toggle());
+    expect(setEnabled).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(SWITCH_OFF)).toBeTruthy();
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    pending.resolve({ ok: true, view: ON_VIEW });
+    await waitFor(() => expect(toggle().getAttribute('aria-busy')).toBeNull());
+    expect(screen.getByText(SWITCH_ON)).toBeTruthy();
+  });
+
+  it.each([
+    ['failed', { ok: false, code: 'failed' }],
+    ['incomplete', { ok: false, code: 'invalid', word: 'incomplete' }],
+  ])(
+    'a %s answer toasts the error and the switch returns to its old position',
+    async (_what, answer) => {
+      const setEnabled = vi.fn().mockResolvedValue(answer);
+      setup(CONTENT, vi.fn(), false, PAGES, setEnabled);
+      fireEvent.click(toggle());
+      await waitFor(() =>
+        expect(toast.show).toHaveBeenCalledWith({
+          tone: 'error',
+          message: 'Não foi possível ligar o banner. Tente novamente.',
+        }),
+      );
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      expect(toggle().getAttribute('aria-busy')).toBeNull();
+      expect(screen.getByText(SWITCH_OFF)).toBeTruthy();
+    },
+  );
+
+  it('a thrown request is a failure too, and turning OFF says "desligar"', async () => {
+    const setEnabled = vi.fn().mockRejectedValue(new Error('network'));
+    render(
+      <BannerForm
+        view={ON_VIEW}
+        pageLabels={PAGE_LABELS}
+        action={vi.fn()}
+        setEnabledAction={setEnabled}
+      />,
+    );
+    fireEvent.click(toggle());
+    await waitFor(() =>
+      expect(toast.show).toHaveBeenCalledWith({
+        tone: 'error',
+        message: 'Não foi possível desligar o banner. Tente novamente.',
+      }),
+    );
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+  });
+
+  it("a forbidden answer toasts the permission line and refreshes into the page's notFound()", async () => {
+    const setEnabled = vi.fn().mockResolvedValue({ ok: false, code: 'forbidden' });
+    setup(CONTENT, vi.fn(), false, PAGES, setEnabled);
+    fireEvent.click(toggle());
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error' }));
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('BannerForm: the switch and the unsaved draft (12.9-07 Task 2)', () => {
+  it('shows the second status line only while there are unsaved edits, and the switch still acts on the saved content', async () => {
+    const setEnabled = vi.fn().mockResolvedValue({ ok: true, view: ON_VIEW });
+    setup(CONTENT, vi.fn(), false, PAGES, setEnabled);
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    type(text(), 'Ainda sem salvar');
+    expect(screen.getByText(UNSAVED)).toBeTruthy();
+    expect(toggle().disabled).toBe(false);
+    fireEvent.click(toggle());
+    await waitFor(() => expect(setEnabled).toHaveBeenCalledWith({ enabled: true }));
+    // the draft is untouched by the switch
+    await waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe('true'));
+    expect(text().value).toBe('Ainda sem salvar');
+    expect(screen.getByText(UNSAVED)).toBeTruthy();
+    await waitFor(() => expect(save().disabled).toBe(false));
+  });
+
+  it('Salvar banner is disabled while a switch request runs', async () => {
+    const pending = deferred<unknown>();
+    setup(CONTENT, vi.fn(), false, PAGES, vi.fn().mockReturnValue(pending.promise));
+    type(text(), 'Outro texto');
+    expect(save().disabled).toBe(false);
+    fireEvent.click(toggle());
+    await waitFor(() => expect(save().disabled).toBe(true));
+    fireEvent.submit(save().closest('form') as HTMLFormElement);
+    pending.resolve({ ok: true, view: ON_VIEW });
+    await waitFor(() => expect(save().disabled).toBe(false));
+  });
+
+  it('the switch is busy while a save runs, so a click starts no request', async () => {
+    const pending = deferred<unknown>();
+    const setEnabled = vi.fn();
+    setup(CONTENT, vi.fn().mockReturnValue(pending.promise), false, PAGES, setEnabled);
+    type(text(), 'Outro texto');
+    fireEvent.click(save());
+    await waitFor(() => expect(toggle().getAttribute('aria-busy')).toBe('true'));
+    fireEvent.click(toggle());
+    expect(setEnabled).not.toHaveBeenCalled();
+    pending.resolve({ ok: true, view: viewOf({ ...CONTENT, text: 'Outro texto' }) });
+    await waitFor(() => expect(toggle().getAttribute('aria-busy')).toBeNull());
+  });
+
+  it('draws no draft, Publicar or confirmation step around the switch', () => {
+    setup(CONTENT);
+    fireEvent.click(toggle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
+describe('BannerForm: the page-off notice (12.9-07 Task 2, D-954)', () => {
+  const PAGE_OFF = { ...ON_VIEW, showing: false, reason: 'page_off' as const };
+  const notice = () => screen.queryByText(/O banner não está aparecendo para os membros/);
+
+  it('on but the page is off: a status card under the switch card names the page, warning tint, neutral ink, switch on', () => {
+    render(
+      <BannerForm
+        view={PAGE_OFF}
+        pageLabels={PAGE_LABELS}
+        action={vi.fn()}
+        setEnabledAction={vi.fn()}
+      />,
+    );
+    const line = notice() as HTMLElement;
+    expect(line.textContent).toBe(
+      'O banner não está aparecendo para os membros: a página “Loja” está desligada na sua comunidade. Ligue-a de novo ou escolha outra página.',
+    );
+    const card = line.closest('[role="status"]') as HTMLElement;
+    expect(card.className).toContain('border-warning/40');
+    expect(card.className).toContain('bg-warning/10');
+    expect(line.className).toContain('text-text');
+    expect(line.className).not.toMatch(/text-(warning|danger)/);
+    expect(card.querySelector('svg')?.getAttribute('class')).toContain('text-warning');
+    expect(card.querySelector('svg')?.getAttribute('class')).toContain('shrink-0');
+    // directly under the switch card
+    const form = document.querySelector('form') as HTMLFormElement;
+    expect(form.children[1]).toBe(card);
+    // nothing is deleted, nothing is disabled, not a danger state
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(toggle().disabled).toBe(false);
+    expect(card.className).not.toContain('danger');
+  });
+
+  it('shows no notice for a showing banner, an off banner, or an off banner with a stale page_off reason', () => {
+    render(
+      <BannerForm
+        view={ON_VIEW}
+        pageLabels={PAGE_LABELS}
+        action={vi.fn()}
+        setEnabledAction={vi.fn()}
+      />,
+    );
+    expect(notice()).toBeNull();
+    cleanup();
+    setup(CONTENT);
+    expect(notice()).toBeNull();
+  });
+
+  it('follows the latest view: a switch answer that adds or removes the reason adds or removes the notice', async () => {
+    const setEnabled = vi.fn().mockResolvedValue({ ok: true, view: PAGE_OFF });
+    setup(CONTENT, vi.fn(), false, PAGES, setEnabled);
+    expect(notice()).toBeNull();
+    fireEvent.click(toggle());
+    await waitFor(() => expect(notice()).not.toBeNull());
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('follows a save answer too (the page came back, or went away)', async () => {
+    const action = vi.fn().mockResolvedValue({
+      ok: true,
+      view: { ...ON_VIEW, content: { ...CONTENT, text: 'Nova' } },
+    });
+    render(
+      <BannerForm
+        view={PAGE_OFF}
+        pageLabels={PAGE_LABELS}
+        action={action}
+        setEnabledAction={vi.fn()}
+      />,
+    );
+    expect(notice()).not.toBeNull();
+    type(text(), 'Nova');
+    fireEvent.click(save());
+    await waitFor(() => expect(notice()).toBeNull());
+  });
+
+  it('follows a fresh server render: re-rendering with a refreshed view removes the notice', () => {
+    const { rerender } = render(
+      <BannerForm
+        view={PAGE_OFF}
+        pageLabels={PAGE_LABELS}
+        action={vi.fn()}
+        setEnabledAction={vi.fn()}
+      />,
+    );
+    expect(notice()).not.toBeNull();
+    rerender(
+      <BannerForm
+        view={ON_VIEW}
+        pageLabels={PAGE_LABELS}
+        action={vi.fn()}
+        setEnabledAction={vi.fn()}
+      />,
+    );
+    expect(notice()).toBeNull();
   });
 });
