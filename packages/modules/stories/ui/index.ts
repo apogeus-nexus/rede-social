@@ -57,6 +57,10 @@ export {
   type StoryProgressBarsProps,
 } from './StoryProgressBars';
 export {
+  StoryRedirectPill,
+  type StoryRedirectPillProps,
+} from './StoryRedirectPill';
+export {
   type StoryMediaControls,
   StoryViewer,
   type StoryViewerGroup,

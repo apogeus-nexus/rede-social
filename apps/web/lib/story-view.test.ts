@@ -21,6 +21,7 @@ import {
   monogramOf,
   ownCircleView,
   type StoryViewerItemView,
+  storyGroupView,
   storyHistoryView,
   storyPublishDoorFor,
   storyShareUrl,
@@ -1121,5 +1122,96 @@ describe('10-12 — the Explorar row (UI-D-697..UI-D-700, D-714, D-717)', () => 
       labels,
     );
     expect(ownStory.circles[0]).toMatchObject({ kind: 'open', key: 'own' });
+  });
+});
+
+/**
+ * 12.10-10 (REDIR-21, REDIR-27, REDIR-31, REDIR-32, REDIR-36; D-979): the admin's button on a story. ONE function,
+ * `storyViewerItem`, builds every viewer item (the strip's viewer, `/stories/[storyId]`, a highlight, the author's
+ * group), so proving it carries the button and the builders hand it on proves every surface.
+ */
+describe('12.10-10 — the story button on every viewer surface (D-979)', () => {
+  const wire = (overrides: Partial<StorySummary> = {}): StorySummary => ({
+    id: '0000000c-1111-4111-8111-111111111111',
+    authorUserId: '0000000d-1111-4111-8111-111111111111',
+    mediaAssetId: '0000000e-1111-4111-8111-111111111111',
+    mediaKind: 'image',
+    mediaVariantWidths: [640, 1080],
+    mediaStatus: 'ready',
+    mediaFailureReason: null,
+    caption: '',
+    publishedAt: '2026-12-10T12:00:00.000Z',
+    expiresAt: '2026-12-11T12:00:00.000Z',
+    isActive: true,
+    durationSeconds: null,
+    likeCount: 0,
+    commentCount: 0,
+    viewerLiked: false,
+    highlightCount: 0,
+    viewerSeen: false,
+    authorAvatarUrl: null,
+    author: null,
+    ...overrides,
+  });
+  const NOW = Date.parse('2026-12-10T13:00:00.000Z');
+  const BUTTON = { label: 'Ver oferta', href: 'https://loja.example.com/oferta' };
+  const withButton = () => storyViewerItem(wire({ redirect: BUTTON }), NOW);
+  const withoutButton = () => storyViewerItem(wire(), NOW);
+
+  it('carries the button by its two keys only, and omits the key when the story has none', () => {
+    const carried = withButton();
+    expect(carried.redirect).toEqual(BUTTON);
+    expect(Object.keys(carried.redirect ?? {}).sort()).toEqual(['href', 'label']);
+    // A button-less story, and a story from an older API (no key at all), is the plain object it was.
+    expect('redirect' in withoutButton()).toBe(false);
+    const older = wire() as Record<string, unknown>;
+    expect('redirect' in older).toBe(false);
+    expect('redirect' in storyViewerItem(older as unknown as StorySummary, NOW)).toBe(false);
+    // Extra keys on the wire object never leak into the item's button.
+    const noisy = storyViewerItem(wire({ redirect: { ...BUTTON, external: true } as never }), NOW);
+    expect(Object.keys(noisy.redirect ?? {}).sort()).toEqual(['href', 'label']);
+  });
+
+  it('the single-story, tenant, highlight, author and Início builders hand the button on untouched', () => {
+    const tenant = { displayName: 'Demo', logoUrl: null };
+    const item = withButton();
+
+    expect(storyGroupView(tenant, item).items?.[0]?.redirect).toEqual(BUTTON);
+    expect(
+      tenantGroupView(tenant, [item, withoutButton()]).items?.map((i) => 'redirect' in i),
+    ).toEqual([true, false]);
+    const inicio = inicioGroups({
+      tenant,
+      sequence: [item],
+      highlightGroups: [highlight()].map(highlightGroupView),
+    });
+    expect(inicio[0]?.items?.[0]?.redirect).toEqual(BUTTON);
+    // A highlight and an author's group load their items later; the host puts the built items in, as the
+    // lazy read does, and the button rides along because the items came through `storyViewerItem`.
+    const loadedHighlight = { ...highlightGroupView(highlight()), items: [item] };
+    expect(loadedHighlight.items[0]?.redirect).toEqual(BUTTON);
+    const loadedAuthor = {
+      ...authorGroupView({ membershipId: 'm1', displayName: 'Ana', avatarUrl: null }, false),
+      items: [item],
+    };
+    expect(loadedAuthor.items[0]?.redirect).toEqual(BUTTON);
+  });
+
+  it('REDIR-36: the new-tab suffix comes from the catalog, with its leading space and no forbidden word', () => {
+    const labels = storyViewerLabels(
+      Object.assign(t, {
+        raw: (key: string) =>
+          key
+            .split('.')
+            .reduce<unknown>(
+              (node, part) => (node as Record<string, unknown>)?.[part],
+              (loadMessages() as { stories: unknown }).stories,
+            ),
+      }),
+    );
+    expect(labels.redirectNewTab).toBe(' (abre em uma nova aba)');
+    expect(labels.redirectNewTab).not.toMatch(
+      /an[uú]ncio|propaganda|publicidade|patrocinad|promo[cç][aã]o|campanha|\bCTA\b|toque|visualiza/i,
+    );
   });
 });

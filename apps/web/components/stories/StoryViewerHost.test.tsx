@@ -3038,4 +3038,29 @@ describe('StoryViewerHost — the story redirect pill, wire to DOM (12.10-10, RE
     const block = screen.getByTestId('story-caption').parentElement as HTMLElement;
     expect(block.firstElementChild).toBe(screen.getByTestId('story-caption'));
   });
+
+  it('a highlight group’s story keeps its pill (D-979: a story saved in a highlight keeps its button)', () => {
+    const wire = {
+      ...REDIRECT_WIRE,
+      redirect: { label: 'Ver oferta', href: 'https://loja.example.com/oferta' },
+    };
+    render(
+      <StoryViewerHost
+        groups={[
+          {
+            ...highlightGroupView(summary(H1, 'Bastidores')),
+            items: [storyViewerItem(wire, REDIRECT_NOW)],
+          },
+        ]}
+        labels={{ ...LABELS, redirectNewTab: NEW_TAB }}
+        onLike={like as never}
+        onUnlike={unlike as never}
+        onClose={() => {}}
+      />,
+    );
+
+    const link = within(screen.getByRole('dialog')).getByRole('link', { name: /^Ver oferta/ });
+    expect(link.getAttribute('href')).toBe('https://loja.example.com/oferta');
+    expect(screen.getByTestId('story-position').textContent).toBe('Bastidores: story 1 de 1');
+  });
 });
