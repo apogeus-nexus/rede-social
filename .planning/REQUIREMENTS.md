@@ -710,9 +710,9 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [x] **REDIR-15**: the button adds no statement to any read: the feed list stays at one statement, the post detail at three, the stories strip at one and a highlight row as it is *(D-968)*
 - [x] **REDIR-16**: a member never receives the destination in any form other than the anchor's own `href`: no page key, no destination kind, no raw path outside `href`, no editor, no timestamp, no counter; the key sets are pinned as literals (`external`, `href`, `label` for a post, `href`, `label` for a story) *(D-982)*
 - [ ] **REDIR-17**: no tap, view or click counter exists for either button: no table, column, route or event is added for taps, and the migration adds exactly the six button columns *(D-982)*
-- [ ] **REDIR-18**: the post card renders the row on Início, Explorar, a community's feed, the post page and the search results, and does not render it on the profile publications grid tile or on Reels *(D-971)*
-- [ ] **REDIR-19**: the row is its own single anchor; a tap on it never also opens the post; an app page opens in the same tab and an external link has `target="_blank"`, `rel="noopener noreferrer"` and a visually hidden new-tab suffix *(D-970, D-972)*
-- [ ] **REDIR-20**: the row sits under the visual band (gallery or video) when the post has one and under the caption when it has none *(D-970)*
+- [x] **REDIR-18**: the post card renders the row on Início, Explorar, a community's feed, the post page and the search results, and does not render it on the profile publications grid tile or on Reels *(D-971)*
+- [x] **REDIR-19**: the row is its own single anchor; a tap on it never also opens the post; an app page opens in the same tab and an external link has `target="_blank"`, `rel="noopener noreferrer"` and a visually hidden new-tab suffix *(D-970, D-972)*
+- [x] **REDIR-20**: the row sits under the visual band (gallery or video) when the post has one and under the caption when it has none *(D-970)*
 - [ ] **REDIR-21**: the admin publishes a story with a label (at most 24) and an https link, from the story composer's "Botão" row and sheet; the strip, `/stories/[storyId]`, a highlight and the admin's history all return `redirect { label, href }` for it *(D-974, D-979)*
 - [ ] **REDIR-22**: a half-filled story button, a non-https link, a link with userinfo or whitespace and a label over 24 are refused by the contract, the API, the table and the composer's own rule (which agrees with the kernel on every case); nothing is stored *(D-974)*
 - [ ] **REDIR-23**: a member's story publish that names a button is refused with 400 `VALIDATION_FAILED` and `details.story = member_no_redirect`; no row is written, and the story composer has no row for a member *(D-966, D-967)*
@@ -1633,9 +1633,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-15 | Phase 12.10 (plans 04, 05) | Complete |
 | REDIR-16 | Phase 12.10 (plans 03, 04, 05) | Complete |
 | REDIR-17 | Phase 12.10 (plans 02, 13) | Pending |
-| REDIR-18 | Phase 12.10 (plan 06) | Pending |
-| REDIR-19 | Phase 12.10 (plan 06) | Pending |
-| REDIR-20 | Phase 12.10 (plan 06) | Pending |
+| REDIR-18 | Phase 12.10 (plan 06) | Complete |
+| REDIR-19 | Phase 12.10 (plan 06) | Complete |
+| REDIR-20 | Phase 12.10 (plan 06) | Complete |
 | REDIR-21 | Phase 12.10 (plans 04, 10, 11, 12) | Pending |
 | REDIR-22 | Phase 12.10 (plans 01, 02, 04, 11, 12) | Pending |
 | REDIR-23 | Phase 12.10 (plans 04, 11, 12) | Pending |
