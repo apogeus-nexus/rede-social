@@ -72,6 +72,7 @@ export {
 } from './PostCard';
 export { PostHeader, type PostHeaderProps } from './PostHeader';
 export {
+  hasVisualBand,
   PostMedia,
   type PostMediaImage,
   type PostMediaLabels,
@@ -94,6 +95,7 @@ export {
   type ProfilePostTileProps,
   type ProfilePostTileView,
 } from './ProfilePostTile';
+export { RedirectRow, type RedirectRowProps } from './RedirectRow';
 export {
   type SharePostPayload,
   type SharePostResult,
