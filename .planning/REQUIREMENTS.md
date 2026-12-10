@@ -701,7 +701,7 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [ ] **REDIR-06**: a button never makes an otherwise empty post publishable; an update that would leave a post with no caption and no media is refused with the same `empty_post` *(D-968)*
 - [ ] **REDIR-07**: a member's post create that names any button field is refused with 400 `VALIDATION_FAILED` and `details.member = member_no_redirect`; no row is written *(D-965, D-967)*
 - [ ] **REDIR-08**: a member's update of their own post that names any button field is refused the same way; the stored button is untouched *(D-965, D-967)*
-- [ ] **REDIR-09**: the table refuses the member lane that sets the post button columns: an update of an own post is `42501` (the member update guard is an allow-list that does not name them) and an insert of a `followers` or `community` post with a button is `23514` *(D-967)*
+- [x] **REDIR-09**: the table refuses the member lane that sets the post button columns: an update of an own post is `42501` (the member update guard is an allow-list that does not name them) and an insert of a `followers` or `community` post with a button is `23514` *(D-967)*
 - [ ] **REDIR-10**: no post whose audience is not `tenant` can carry a button (a CHECK ties the button columns to `visibility = 'tenant'`), and the audience is never read from the request body *(D-965, D-967)*
 - [ ] **REDIR-11**: on a post update an ABSENT button key leaves the stored button unchanged and an explicit null removes it; a change or a removal writes `edited_at` so the post shows "editado" *(D-980)*
 - [ ] **REDIR-12**: removing a button clears the button columns and nothing else; likes, comments, caption and media stay *(D-981)*
@@ -716,7 +716,7 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [ ] **REDIR-21**: the admin publishes a story with a label (at most 24) and an https link, from the story composer's "Botão" row and sheet; the strip, `/stories/[storyId]`, a highlight and the admin's history all return `redirect { label, href }` for it *(D-974, D-979)*
 - [ ] **REDIR-22**: a half-filled story button, a non-https link, a link with userinfo or whitespace and a label over 24 are refused by the contract, the API, the table and the composer's own rule (which agrees with the kernel on every case); nothing is stored *(D-974)*
 - [ ] **REDIR-23**: a member's story publish that names a button is refused with 400 `VALIDATION_FAILED` and `details.story = member_no_redirect`; no row is written, and the story composer has no row for a member *(D-966, D-967)*
-- [ ] **REDIR-24**: the table refuses the member lane that sets the story button columns (the update guard is an allow-list and an insert CHECK ties the button to `visibility = 'tenant'`) *(D-967)*
+- [x] **REDIR-24**: the table refuses the member lane that sets the story button columns (the update guard is an allow-list and an insert CHECK ties the button to `visibility = 'tenant'`) *(D-967)*
 - [ ] **REDIR-25**: no route and no web action edits a published story: the button is fixed at publish, a wrong link is fixed by deleting the story and publishing again, and the admin's history marks the stories that carry a button *(D-978)*
 - [ ] **REDIR-26**: the story pill is a sibling OUTSIDE the gesture stage; a tap on it neither advances nor goes back, pauses the story and opens the link in a new tab with `rel="noopener noreferrer"`, and the pause is released when the member returns *(D-975, D-976)*
 - [ ] **REDIR-27**: a story saved in a highlight keeps its button: the highlight read and the highlight viewer return the same `redirect` *(D-979)*
@@ -1624,7 +1624,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-06 | Phase 12.10 (plans 03, 07) | Pending |
 | REDIR-07 | Phase 12.10 (plan 03) | Pending |
 | REDIR-08 | Phase 12.10 (plan 03) | Pending |
-| REDIR-09 | Phase 12.10 (plan 02) | Pending |
+| REDIR-09 | Phase 12.10 (plan 02) | Complete |
 | REDIR-10 | Phase 12.10 (plans 02, 03) | Pending |
 | REDIR-11 | Phase 12.10 (plans 03, 09) | Pending |
 | REDIR-12 | Phase 12.10 (plans 03, 09) | Pending |
@@ -1639,7 +1639,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-21 | Phase 12.10 (plans 04, 10, 11, 12) | Pending |
 | REDIR-22 | Phase 12.10 (plans 01, 02, 04, 11, 12) | Pending |
 | REDIR-23 | Phase 12.10 (plans 04, 11, 12) | Pending |
-| REDIR-24 | Phase 12.10 (plan 02) | Pending |
+| REDIR-24 | Phase 12.10 (plan 02) | Complete |
 | REDIR-25 | Phase 12.10 (plans 04, 12) | Pending |
 | REDIR-26 | Phase 12.10 (plan 10) | Pending |
 | REDIR-27 | Phase 12.10 (plans 04, 10) | Pending |

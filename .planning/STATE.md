@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.10"
 current_phase_name: Botão de redirecionamento em posts e stories
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 12.10-01-PLAN.md
-last_updated: "2026-12-10T21:20:02.052Z"
+stopped_at: Completed 12.10-02-PLAN.md
+last_updated: "2026-12-10T21:27:06.329Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.10 execution started
-state_head: e5c09c8fced45d01c33c9008a0d41395be3a8095
+state_head: 7a345df0b6793d7b5db4c201605d01695b468c2d
 progress:
   total_phases: 41
   completed_phases: 0
   total_plans: 594
-  completed_plans: 554
+  completed_plans: 555
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.10 (Botão de redirecionamento em posts e stories) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 13
-Plan: 2 of 13
+Plan: 3 of 13
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 12.10 execution started
 
@@ -453,6 +453,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.9 P08 | 10 min | 3 tasks | 10 files |
 | Phase 12.9 P09 | 9 min | 3 tasks | 3 files |
 | Phase 12.10 P01 | 4 min | 3 tasks | 5 files |
+| Phase 12.10 P02 | 5 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -1297,6 +1298,7 @@ Recent decisions affecting current work:
 - [Phase 12.9]: 12.9-08: the Previa shows the empty state only when the draft is empty and nothing is saved; no px-4 wrapper around it (the admin cards carry none); affected-map gets an explorar-banner group plus the feed-web entry
 - [Phase 12.9]: 12.9-09: the DEPLOY section states the pipeline cannot hold web-last (Vercel builds on push before the production approval); the web-first window is documented as harmless to members — Honest release notes instead of promising an order the pipeline does not enforce
 - [Phase 12.10]: 12.10-01: the redirect rule lives in the kernel contracts (subpath ./redirect-button, not re-exported from the index); reducers read the row's redirect_* column names; banner names are same-value aliases
+- [Phase 12.10]: 12.10-02: redirect button stored as nullable columns on the rows (4 on feed_posts, 2 on stories), admin-only enforced at the table by the untouched member update allow-list guards (42501) and the audience CHECKs (23514)
 
 ### Pending Todos
 
@@ -1448,6 +1450,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T21:20:01.650Z
-Stopped at: Completed 12.10-01-PLAN.md
+Last session: 2026-12-10T21:27:05.869Z
+Stopped at: Completed 12.10-02-PLAN.md
 Resume file: None
