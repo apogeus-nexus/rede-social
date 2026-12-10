@@ -1,3 +1,4 @@
+import { REDIRECT_ISSUE_SET, type RedirectIssue } from '@rede-social/contracts/redirect-button';
 import {
   FEED_COMMUNITY_ISSUE_SET,
   FEED_MEDIA_ISSUES,
@@ -38,6 +39,12 @@ import { ApiClientError, bootstrapRedirectPath } from '@/lib/bootstrap';
  */
 export type PostWriteResult =
   | { ok: true; postId: string }
+  /**
+   * 12.10-08 (D-968, REDIR-28): a refusal of the redirect button. `redirect` is one word of the kernel's closed
+   * set, matched by value (`asRedirectIssue`), so an unknown string is never forwarded and the composer's switch
+   * on it stays exhaustive. It names a field line or the alert card on the screen, never server text.
+   */
+  | { ok: false; code: 'redirect'; redirect: RedirectIssue }
   | {
       ok: false;
       code:
@@ -82,6 +89,17 @@ export function asCommunityIssue(value: unknown): FeedCommunityIssue | null {
 export function asMemberIssue(value: unknown): FeedMemberIssue | null {
   return typeof value === 'string' && MEMBER_ISSUE_SET.has(value)
     ? (value as FeedMemberIssue)
+    : null;
+}
+
+/**
+ * 12.10-08 (D-968, REDIR-28): the same for the redirect button's closed vocabulary (the kernel's
+ * `REDIRECT_ISSUES`). A FOURTH lookup, on its own envelope key (`details.redirect`), for the reason the others
+ * are separate: a word of one vocabulary must never read as a refusal of another. An unknown string is `null`.
+ */
+export function asRedirectIssue(value: unknown): RedirectIssue | null {
+  return typeof value === 'string' && REDIRECT_ISSUE_SET.has(value)
+    ? (value as RedirectIssue)
     : null;
 }
 
@@ -157,6 +175,14 @@ export async function attemptPostWrite(
     const post = await run();
     return { result: { ok: true, postId: post.id }, refusal: null };
   } catch (error) {
+    // 12.10-08: the button's words are tried FIRST (a refusal names exactly one vocabulary; the redirect one
+    // carries its own envelope key). A bare 404 has no `details`, so it cannot be shadowed.
+    if (error instanceof ApiClientError) {
+      const redirect = asRedirectIssue(
+        (error.details as { redirect?: unknown } | undefined)?.redirect,
+      );
+      if (redirect) return { result: { ok: false, code: 'redirect', redirect }, refusal: null };
+    }
     const issue = postWriteIssue(error);
     if (issue) return { result: { ok: false, code: issue }, refusal: null };
 

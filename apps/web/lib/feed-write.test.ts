@@ -232,7 +232,8 @@ describe('attemptPostWrite - the lane predicate of mapRefused (11.1-20)', () => 
  */
 describe('attemptPostWrite - the redirect words (12.10-08, D-968)', () => {
   const failing = (error: unknown) => () => Promise.reject(error);
-  const refused = (details: unknown) => new ApiClientError(400, 'VALIDATION_FAILED', details);
+  const refused = (details: Record<string, unknown>) =>
+    new ApiClientError(400, 'VALIDATION_FAILED', details);
 
   it.each(REDIRECT_ISSUES)(
     'T1. details.redirect = %s is { ok: false, code: redirect, redirect: word }',

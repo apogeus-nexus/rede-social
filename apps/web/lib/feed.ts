@@ -1,7 +1,7 @@
 import { ACCESS_REFUSALS } from '@rede-social/contracts/access';
 import {
   COMMENTS_PAGE_SIZE,
-  type CreatePost,
+  type CreatePostInput,
   commentPageSchema,
   commentSchema,
   commentThreadSchema,
@@ -415,7 +415,7 @@ export async function unlikePost(postId: string): Promise<LikeResult> {
  * action; the API re-validates it independently, and the asset ids inside it are re-checked against
  * the caller's own tenant inside the writing transaction (T-04-56).
  */
-export async function createPost(input: CreatePost): Promise<FeedPost> {
+export async function createPost(input: CreatePostInput): Promise<FeedPost> {
   const res = await apiFetch('/v1/feed/posts', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

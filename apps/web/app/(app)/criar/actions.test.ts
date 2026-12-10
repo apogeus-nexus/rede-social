@@ -239,6 +239,9 @@ describe('createPostAction - the redirect button (12.10-08)', () => {
   const CAPTION = { caption: 'Novidade da semana.' };
 
   const okPost = { id: '0e1d2d3f-8b52-4d63-8e4b-1f7a2c3d4e51' };
+  /** The body the action handed to `createPost` on its first call. */
+  const sentBody = (): Record<string, unknown> =>
+    (mocks.createPost.mock.calls[0] ?? [{}])[0] as Record<string, unknown>;
 
   beforeEach(() => {
     mocks.createPost.mockResolvedValue(okPost);
@@ -249,7 +252,7 @@ describe('createPostAction - the redirect button (12.10-08)', () => {
 
     expect(result.ok).toBe(true);
     expect(mocks.createPost).toHaveBeenCalledTimes(1);
-    expect(mocks.createPost.mock.calls[0]?.[0]).toEqual({
+    expect(sentBody()).toEqual({
       ...CAPTION,
       redirect: { label: 'Ver a loja', destinationKind: 'page', pageKey: 'loja' },
     });
@@ -258,7 +261,7 @@ describe('createPostAction - the redirect button (12.10-08)', () => {
   it('B2. a link button reaches createPost in input form: destinationKind and linkUrl, no pageKey, no kind', async () => {
     await createPostAction({ ...CAPTION, redirect: LINK_BUTTON });
 
-    expect(mocks.createPost.mock.calls[0]?.[0]).toEqual({
+    expect(sentBody()).toEqual({
       ...CAPTION,
       redirect: {
         label: 'Saiba mais',
@@ -271,7 +274,7 @@ describe('createPostAction - the redirect button (12.10-08)', () => {
   it('B3. no button: the redirect key is ABSENT from the body, not null', async () => {
     await createPostAction(CAPTION);
 
-    const sent = mocks.createPost.mock.calls[0]?.[0] as Record<string, unknown>;
+    const sent = sentBody();
     expect(sent).toEqual(CAPTION);
     expect('redirect' in sent).toBe(false);
   });
@@ -282,9 +285,7 @@ describe('createPostAction - the redirect button (12.10-08)', () => {
       redirect: { ...PAGE_BUTTON, label: '  Ver   a\nloja ' },
     });
 
-    expect(
-      (mocks.createPost.mock.calls[0]?.[0] as { redirect: { label: string } }).redirect.label,
-    ).toBe('Ver a loja');
+    expect(sentBody().redirect).toEqual(expect.objectContaining({ label: 'Ver a loja' }));
   });
 
   it('P1. an empty label returns label_required and never calls the API', async () => {

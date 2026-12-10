@@ -426,6 +426,12 @@ export const createPostSchema = z
     }
   });
 export type CreatePost = z.infer<typeof createPostSchema>;
+/**
+ * 12.10-08: the create body AS IT TRAVELS (the schema's INPUT side). The parse output differs for the button
+ * (`kind` and nulls instead of `destinationKind` and the chosen kind's value), and the API validates the input
+ * form, so what a client hands to `POST /v1/feed/posts` is this type, never `CreatePost`.
+ */
+export type CreatePostInput = z.input<typeof createPostSchema>;
 
 /* ── Link previews (MEDIA-04, UI-D-11 / UI-D-12 / UI-D-13) ─────────────────────────────────────── */
 

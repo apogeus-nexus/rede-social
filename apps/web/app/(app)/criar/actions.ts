@@ -1,6 +1,6 @@
 'use server';
 
-import { createPostSchema } from '@rede-social/module-feed/contracts';
+import { type CreatePostInput, createPostSchema } from '@rede-social/module-feed/contracts';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getBootstrap } from '@/lib/bootstrap';
@@ -8,9 +8,31 @@ import { createPost } from '@/lib/feed';
 import {
   asCommunityIssue,
   asMediaIssue,
+  asRedirectIssue,
   attemptPostWrite,
   type PostWriteResult,
 } from '@/lib/feed-write';
+
+/**
+ * 12.10-08 (the latent bug plan 07 found): `createPostSchema.safeParse` OUTPUTS the button in its STORED shape
+ * (`{ label, kind, pageKey, linkUrl }`), but the API validates the INPUT shape (`destinationKind`, strict), so
+ * forwarding the parse output would make the API refuse every button as `incomplete`. The body that travels is
+ * the parse output with the button mapped back to input form: the label as normalised, `destinationKind`, and
+ * ONLY the chosen kind's value. No button means the key stays ABSENT (an explicit null is passed on as null, for
+ * the API to decide).
+ */
+function wireBody(data: ReturnType<typeof createPostSchema.parse>): CreatePostInput {
+  const { redirect: button, ...rest } = data;
+  if (button === undefined) return rest;
+  if (button === null) return { ...rest, redirect: null };
+  return {
+    ...rest,
+    redirect:
+      button.kind === 'page'
+        ? { label: button.label, destinationKind: 'page', pageKey: button.pageKey }
+        : { label: button.label, destinationKind: 'link', linkUrl: button.linkUrl },
+  };
+}
 
 /**
  * The composer's own server action (FEED-01), in the three conventions every server action in this
@@ -50,6 +72,13 @@ export async function createPostAction(input: unknown): Promise<PostWriteResult>
       .map((issue) => asCommunityIssue(issue.message))
       .find(Boolean);
     if (community) return { ok: false, code: community };
+    // 12.10-08 (D-968, REDIR-28, T-12.10-42): a button the shared schema refused, named by the kernel's closed
+    // word, so a typed but invalid button is reported as itself and not as an empty post. It rides AFTER the
+    // media and community words and BEFORE `empty_post`, and nothing of the typed label or address travels.
+    const redirectWord = body.error.issues
+      .map((issue) => asRedirectIssue(issue.message))
+      .find(Boolean);
+    if (redirectWord) return { ok: false, code: 'redirect', redirect: redirectWord };
     const empty = body.error.issues.some((issue) => issue.message === 'empty_post');
     return { ok: false, code: empty ? 'empty_post' : 'generic' };
   }
@@ -61,7 +90,7 @@ export async function createPostAction(input: unknown): Promise<PostWriteResult>
   // `social.participate`: a refusal caused by `social` being turned off while the composer was open drops
   // that key from the live bootstrap, and it must still be the neutral sentence (UI-D-893). A failed read
   // is false: the failure is then generic and keeps its log line.
-  const { result, refusal } = await attemptPostWrite(() => createPost(body.data), {
+  const { result, refusal } = await attemptPostWrite(() => createPost(wireBody(body.data)), {
     mapRefused: async () =>
       body.data.communityId !== undefined &&
       !(await getBootstrap()).permissions.includes('content.publish'),
