@@ -206,8 +206,10 @@ describe('the story pill: the pause is released on return (A-UI-7, T-12.10-33)',
     expect(index()).toBe(0);
     tapOn(pill());
     expect(paused()).toBe(true);
-    fireEvent.pointerDown(stage(), { clientX: 300, clientY: 300, pointerId: 1 });
-    fireEvent.pointerUp(stage(), { clientX: 300, clientY: 300, pointerId: 1 });
+    // Right of the left third, wherever the viewport puts it: the stage's tap means "next".
+    const rightZone = Math.round(window.innerWidth * 0.8);
+    fireEvent.pointerDown(stage(), { clientX: rightZone, clientY: 300, pointerId: 1 });
+    fireEvent.pointerUp(stage(), { clientX: rightZone, clientY: 300, pointerId: 1 });
     expect(index()).toBe(1);
     expect(paused()).toBe(false);
   });

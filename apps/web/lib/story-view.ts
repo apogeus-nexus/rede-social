@@ -189,6 +189,9 @@ export function storyViewerLabels(tf: StoryLabelReader): StoryViewerLabelsView {
     commentsOne: String(tf.raw('viewer.comments.one')),
     commentsOther: String(tf.raw('viewer.comments.other')),
     genericError: tf('viewer.errors.generic'),
+    // 12.10 (UI-D-973): the sentence keeps its leading space, so it is read RAW (next-intl would trim nothing,
+    // but the module concatenates it after the label and must receive it untouched).
+    redirectNewTab: String(tf.raw('viewer.redirectNewTab')),
   };
 }
 

@@ -339,6 +339,8 @@ export function StoryViewer({
   const [drag, setDrag] = useState({ active: false, dx: 0, dy: 0 });
   const [holding, setHolding] = useState(false);
   const [keyboardPaused, setKeyboardPaused] = useState(false);
+  // 12.10 (D-976, UI-D-965): the pill's tap pauses the story while its link is open in another tab.
+  const [linkPaused, setLinkPaused] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [documentHidden, setDocumentHidden] = useState(false);
   // 2026-10-20 (FRONT.pdf): sound ON from the first story, unless a host controls it.
@@ -395,11 +397,20 @@ export function StoryViewer({
    * flag (05-07's comment sheet), document visibility — so backgrounding the PWA never burns a
    * story — the space key, and an expanded caption, because reading is the reason to stop.
    *
+   * 12.10 adds ONE more source, `linkPaused`: the story pill's tap, set synchronously by its own activation and
+   * released when the document is visible again, when the window regains focus, on any skip and on unmount.
+   *
    * A video the browser would not start is NOT one of them since 2026-10-20 (FRONT.pdf): pausing it
    * would also stop the host from starting it at the member's next touch. Its bar cannot fill over
    * a frozen frame anyway, because a video's segment is the element's own time (UI-D-30).
    */
-  const paused = holding || externallyPaused || documentHidden || keyboardPaused || captionExpanded;
+  const paused =
+    holding ||
+    externallyPaused ||
+    documentHidden ||
+    keyboardPaused ||
+    captionExpanded ||
+    linkPaused;
 
   /**
    * NEXT (UI-D-65): the next story of the group; at the group's last story (or from a loading or
@@ -561,10 +572,26 @@ export function StoryViewer({
 
   /** Backgrounding the app pauses the sequence instead of spending it (T-05-38). */
   useEffect(() => {
-    const onVisibility = () => setDocumentHidden(document.visibilityState === 'hidden');
+    const onVisibility = () => {
+      const hidden = document.visibilityState === 'hidden';
+      setDocumentHidden(hidden);
+      // Back from the pill's new tab: the story resumes where it stopped (UI-D-965).
+      if (!hidden) setLinkPaused(false);
+    };
     onVisibility();
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  /**
+   * The window regaining focus also ends the pill's pause: where a popup is blocked, or a native shell opens the
+   * link over the page, the document never becomes hidden, so visibility alone would leave the story frozen
+   * (T-12.10-33). The listener lives only as long as the viewer.
+   */
+  useEffect(() => {
+    const onFocus = () => setLinkPaused(false);
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, []);
 
   /**
@@ -575,6 +602,7 @@ export function StoryViewer({
   useEffect(() => {
     setCaptionExpanded(false);
     setKeyboardPaused(false);
+    setLinkPaused(false);
   }, [currentKey]);
 
   useFocusTrap(rootRef, true, onClose);
@@ -1062,6 +1090,8 @@ export function StoryViewer({
               label={current.redirect.label}
               href={current.redirect.href}
               newTabLabel={labels.redirectNewTab}
+              // Synchronously inside the click, so the story is already frozen when the tab opens.
+              onActivate={() => setLinkPaused(true)}
             />
           </div>
         ) : null}

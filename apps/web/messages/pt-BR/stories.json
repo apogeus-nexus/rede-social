@@ -190,7 +190,8 @@
         "retry": "Tentar novamente",
         "generic": "Algo deu errado. Tente novamente."
       },
-      "menuNew": "Publicar novo story"
+      "menuNew": "Publicar novo story",
+      "redirectNewTab": " (abre em uma nova aba)"
     },
     "publish": {
       "title": "Novo story",
