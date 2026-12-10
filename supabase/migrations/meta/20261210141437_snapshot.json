@@ -11342,7 +11342,7 @@
         },
         "social_explorar_banner_destination_chk": {
           "name": "social_explorar_banner_destination_chk",
-          "value": "(\"social_explorar_banner\".\"destination_kind\" is null and \"social_explorar_banner\".\"page_key\" is null and \"social_explorar_banner\".\"link_url\" is null) or (\"social_explorar_banner\".\"destination_kind\" = 'page' and \"social_explorar_banner\".\"page_key\" is not null and \"social_explorar_banner\".\"link_url\" is null) or (\"social_explorar_banner\".\"destination_kind\" = 'link' and \"social_explorar_banner\".\"link_url\" is not null and \"social_explorar_banner\".\"page_key\" is null)"
+          "value": "(\"social_explorar_banner\".\"destination_kind\" is null and \"social_explorar_banner\".\"page_key\" is null and \"social_explorar_banner\".\"link_url\" is null) or (\"social_explorar_banner\".\"destination_kind\" is not null and \"social_explorar_banner\".\"destination_kind\" = 'page' and \"social_explorar_banner\".\"page_key\" is not null and \"social_explorar_banner\".\"link_url\" is null) or (\"social_explorar_banner\".\"destination_kind\" is not null and \"social_explorar_banner\".\"destination_kind\" = 'link' and \"social_explorar_banner\".\"link_url\" is not null and \"social_explorar_banner\".\"page_key\" is null)"
         },
         "social_explorar_banner_link_chk": {
           "name": "social_explorar_banner_link_chk",

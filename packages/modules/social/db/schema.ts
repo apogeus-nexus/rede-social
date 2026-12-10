@@ -171,7 +171,7 @@ export const socialExplorarBanner = pgTable(
     ),
     check(
       'social_explorar_banner_destination_chk',
-      sql`(${t.destinationKind} is null and ${t.pageKey} is null and ${t.linkUrl} is null) or (${t.destinationKind} = 'page' and ${t.pageKey} is not null and ${t.linkUrl} is null) or (${t.destinationKind} = 'link' and ${t.linkUrl} is not null and ${t.pageKey} is null)`,
+      sql`(${t.destinationKind} is null and ${t.pageKey} is null and ${t.linkUrl} is null) or (${t.destinationKind} is not null and ${t.destinationKind} = 'page' and ${t.pageKey} is not null and ${t.linkUrl} is null) or (${t.destinationKind} is not null and ${t.destinationKind} = 'link' and ${t.linkUrl} is not null and ${t.pageKey} is null)`,
     ),
     check(
       'social_explorar_banner_link_chk',
