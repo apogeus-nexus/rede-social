@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: "12.9"
-current_phase_name: Banner configurável no topo do Explorar
-current_plan: 9
-status: verifying
-stopped_at: Phase 12.10 UI-SPEC approved (sketch 031 gate pending the owner)
-last_updated: "2026-12-10T19:31:36.551Z"
+current_phase: "12.10"
+current_phase_name: Botão de redirecionamento em posts e stories
+current_plan: 2
+status: executing
+stopped_at: Completed 12.10-01-PLAN.md
+last_updated: "2026-12-10T21:20:02.052Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 12.9 execution started
-state_head: 0c981f206e1a1fb2072c04294002cd671ab18e09
+last_activity_desc: Phase 12.10 execution started
+state_head: e5c09c8fced45d01c33c9008a0d41395be3a8095
 progress:
   total_phases: 41
   completed_phases: 0
-  total_plans: 581
-  completed_plans: 553
+  total_plans: 594
+  completed_plans: 554
   percent: 0
 ---
 
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-19)
 
 **Core value:** A tenant's members open one branded app and feel it is their organization's community: the tenant's identity everywhere, the tenant's content in the feed, and zero leakage between tenants.
-**Current focus:** Phase 12.9 — Banner configurável no topo do Explorar
+**Current focus:** Phase 12.10 — Botão de redirecionamento em posts e stories
 
 ## Current Position
 
-Phase: 12.9 (Banner configurável no topo do Explorar) — EXECUTING
-Current Plan: 9
-Total Plans in Phase: 9
-Plan: 9 of 9
-Status: Phase complete — ready for verification
-Last activity: 2026-12-10 — Phase 12.9 execution started
+Phase: 12.10 (Botão de redirecionamento em posts e stories) — EXECUTING
+Current Plan: 2
+Total Plans in Phase: 13
+Plan: 2 of 13
+Status: Ready to execute
+Last activity: 2026-12-10 — Phase 12.10 execution started
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
@@ -452,6 +452,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.9 P07 | 10 min | 2 tasks | 10 files |
 | Phase 12.9 P08 | 10 min | 3 tasks | 10 files |
 | Phase 12.9 P09 | 9 min | 3 tasks | 3 files |
+| Phase 12.10 P01 | 4 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -1295,6 +1296,7 @@ Recent decisions affecting current work:
 - [Phase 12.9]: 12.9-07: CoverField takes an optional onRemove (absent draws no remove control) and the explorarBanner hook; the banner switch is a controlled view of the saved flag and the API's incomplete answer decides; image_required is not mapped to the image field
 - [Phase 12.9]: 12.9-08: the Previa shows the empty state only when the draft is empty and nothing is saved; no px-4 wrapper around it (the admin cards carry none); affected-map gets an explorar-banner group plus the feed-web entry
 - [Phase 12.9]: 12.9-09: the DEPLOY section states the pipeline cannot hold web-last (Vercel builds on push before the production approval); the web-first window is documented as harmless to members — Honest release notes instead of promising an order the pipeline does not enforce
+- [Phase 12.10]: 12.10-01: the redirect rule lives in the kernel contracts (subpath ./redirect-button, not re-exported from the index); reducers read the row's redirect_* column names; banner names are same-value aliases
 
 ### Pending Todos
 
@@ -1446,6 +1448,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T19:31:35.444Z
-Stopped at: Phase 12.10 UI-SPEC approved (sketch 031 gate pending the owner)
-Resume file: .planning/phases/12.10-botao-de-redirecionamento-em-posts-e-stories/12.10-UI-SPEC.md
+Last session: 2026-12-10T21:20:01.650Z
+Stopped at: Completed 12.10-01-PLAN.md
+Resume file: None

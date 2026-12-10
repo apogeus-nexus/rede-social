@@ -2597,13 +2597,13 @@ Plans:
 **Goal:** O admin do tenant adiciona um botão de redirecionamento a um post e a um story. No post o botão funciona como o do banner do Explorar (12.9): rótulo próprio e destino, link externo https ou página do app. No story o admin escolhe o texto do botão e a URL para onde ele leva. O membro toca no botão e é levado ao destino; post ou story sem botão ficam exatamente como hoje.
 **Requirements**: REDIR-01..REDIR-39 (the shared destination rule, the six button columns and the member-lane backstops, the admin-only write on posts and stories, the omit-not-null reads, the post card row, the story pill and composer sheet, the composer blocks and the history marker, the release notes, the sketch gate and the e2e spec)
 **Depends on:** Phase 12.9 (reaproveita a regra do botão do banner: rótulo, lista fechada de páginas, link https), Phase 05 (posts e stories), Phase 05.2 (stories)
-**Plans:** 0/13 plans executed
+**Plans:** 1/13 plans executed
 
 Plans:
 
 **Wave 1**
 
-- [ ] 12.10-01-PLAN.md — The shared destination rule in the kernel contracts (client-safe subpath) and the Explorar banner's names as aliases to it
+- [x] 12.10-01-PLAN.md — The shared destination rule in the kernel contracts (client-safe subpath) and the Explorar banner's names as aliases to it
 - [ ] 12.10-02-PLAN.md — The six nullable button columns on `feed_posts` and `stories`, their CHECKs (NOT VALID then VALIDATE), the Drizzle schemas, the local apply and pgTAP 247
 
 **Wave 2** *(blocked on Wave 1 completion)*

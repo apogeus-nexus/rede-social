@@ -693,9 +693,9 @@ Added by Phase 12.9 planning (2026-12-10). The tenant admin sets up ONE banner (
 
 Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin, can add ONE redirect button to a feed post and to a story. The post's button is the Explorar banner's button (a label of at most 24 characters and exactly one destination, an app page of a closed list or an https link, all or none) drawn as a full-width row under the media or under the caption of the post card wherever the card renders and edited from the post's own edit screen; the story's button is free (a text and an https link) drawn as a pill near the base of the viewer outside its gesture stage, fixed at publish. The destination rule moves from the social module into the shared kernel (`@rede-social/contracts/redirect-button`) so the banner, the post and the story share ONE definition; a button is stored as six nullable columns (four on `feed_posts`, two on `stories`) with CHECK backstops and the member lane closed at the table, the service and the composer; the read answers whole or nothing (a page button drops while its module is off, an external link never does) with the key omitted, never null, so every button-less post and story reads exactly as today; nothing counts taps. Decisions D-965..D-983, UI-D-959..UI-D-974. The ids REDIR-01..REDIR-34 are the ones the Phase 12.10 research proposed; REDIR-35 (the admin-only read of the page list), REDIR-36 (every word in the catalogs), REDIR-37 (the release notes), REDIR-38 (the web plans wait for the sketch approval) and REDIR-39 (the e2e spec written and not run) were added at planning.
 
-- [ ] **REDIR-01**: a post button is a label of at most 24 code points, after the banner's one-paragraph normalisation, plus exactly ONE destination; label and destination come together or not at all, and the rule has one definition in the kernel module `@rede-social/contracts/redirect-button` *(D-968)*
-- [ ] **REDIR-02**: an app-page destination is one of the five keys `loja`, `eventos`, `cursos`, `comunidades`, `reels`; the admin never supplies a path, the stored value is the key and never an href, and the `href` is derived from the shared page table *(D-968)*
-- [ ] **REDIR-03**: an external destination is accepted only when `isCheckoutLink` accepts it (https, a host, no userinfo, no whitespace or control character, at most 2048 characters); `http://x`, a script scheme, userinfo, a space, a bare `https://` and a 2049-character link are refused *(D-968, D-974)*
+- [x] **REDIR-01**: a post button is a label of at most 24 code points, after the banner's one-paragraph normalisation, plus exactly ONE destination; label and destination come together or not at all, and the rule has one definition in the kernel module `@rede-social/contracts/redirect-button` *(D-968)*
+- [x] **REDIR-02**: an app-page destination is one of the five keys `loja`, `eventos`, `cursos`, `comunidades`, `reels`; the admin never supplies a path, the stored value is the key and never an href, and the `href` is derived from the shared page table *(D-968)*
+- [x] **REDIR-03**: an external destination is accepted only when `isCheckoutLink` accepts it (https, a host, no userinfo, no whitespace or control character, at most 2048 characters); `http://x`, a script scheme, userinfo, a space, a bare `https://` and a 2049-character link are refused *(D-968, D-974)*
 - [ ] **REDIR-04**: the admin creates a post with a complete button, and every read of that post (feed page, detail, Explorar, a community's feed, search) carries `redirect { label, href, external }`, with `external` true for a link and false for a page *(D-968, D-970, D-971)*
 - [ ] **REDIR-05**: a half-filled button (a label only, a destination only, a kind with no value) is refused by the contract and by the table; nothing is stored *(D-968)*
 - [ ] **REDIR-06**: a button never makes an otherwise empty post publishable; an update that would leave a post with no caption and no media is refused with the same `empty_post` *(D-968)*
@@ -721,8 +721,8 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [ ] **REDIR-26**: the story pill is a sibling OUTSIDE the gesture stage; a tap on it neither advances nor goes back, pauses the story and opens the link in a new tab with `rel="noopener noreferrer"`, and the pause is released when the member returns *(D-975, D-976)*
 - [ ] **REDIR-27**: a story saved in a highlight keeps its button: the highlight read and the highlight viewer return the same `redirect` *(D-979)*
 - [ ] **REDIR-28**: the "Botão" row and sheet of the story composer and the "Botão" block of the post composer and edit screen are drawn for the administrator only; the block is all or none, a refusal keeps every typed value and names the field, and "Remover botão" is local until the screen's own submit *(D-966, D-967, D-977, D-980)*
-- [ ] **REDIR-29**: the Explorar banner's behaviour and tests are unchanged after the shared rule is lifted to the kernel: names, limits, issue words and parse results of the banner are identical *(D-968)*
-- [ ] **REDIR-30**: the destination rule has ONE definition (the kernel); `feed`, `stories` and `social` import it from there and no module imports another *(MOD-01..05)*
+- [x] **REDIR-29**: the Explorar banner's behaviour and tests are unchanged after the shared rule is lifted to the kernel: names, limits, issue words and parse results of the banner are identical *(D-968)*
+- [x] **REDIR-30**: the destination rule has ONE definition (the kernel); `feed`, `stories` and `social` import it from there and no module imports another *(MOD-01..05)*
 - [ ] **REDIR-31**: a post or a story without a button reads and renders exactly as today: the `redirect` key is OMITTED, never null *(D-982)*
 - [ ] **REDIR-32**: an older web against the new API and a newer web against an older API keep working: the new read keys are optional on parse and a missing key reads as "no button" *(D-982)*
 - [ ] **REDIR-33**: a tenant move carries the button columns with their rows and no other surface (share link, notification, push text, search snippet) carries the button *(D-982)*
@@ -1616,9 +1616,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BANNER-39 | Phase 12.9 (plans 01, 04) | Complete |
 | BANNER-40 | Phase 12.9 (plan 07) | Complete |
 | BANNER-41 | Phase 12.9 (plan 08) | Complete |
-| REDIR-01 | Phase 12.10 (plan 01) | Pending |
-| REDIR-02 | Phase 12.10 (plan 01) | Pending |
-| REDIR-03 | Phase 12.10 (plan 01) | Pending |
+| REDIR-01 | Phase 12.10 (plan 01) | Complete |
+| REDIR-02 | Phase 12.10 (plan 01) | Complete |
+| REDIR-03 | Phase 12.10 (plan 01) | Complete |
 | REDIR-04 | Phase 12.10 (plan 03) | Pending |
 | REDIR-05 | Phase 12.10 (plans 01, 02, 03, 07) | Pending |
 | REDIR-06 | Phase 12.10 (plans 03, 07) | Pending |
@@ -1644,8 +1644,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-26 | Phase 12.10 (plan 10) | Pending |
 | REDIR-27 | Phase 12.10 (plans 04, 10) | Pending |
 | REDIR-28 | Phase 12.10 (plans 07, 08, 09, 11, 12) | Pending |
-| REDIR-29 | Phase 12.10 (plan 01) | Pending |
-| REDIR-30 | Phase 12.10 (plan 01) | Pending |
+| REDIR-29 | Phase 12.10 (plan 01) | Complete |
+| REDIR-30 | Phase 12.10 (plan 01) | Complete |
 | REDIR-31 | Phase 12.10 (plans 03, 04, 06, 10, 12) | Pending |
 | REDIR-32 | Phase 12.10 (plans 03, 04, 06, 08, 09, 10, 12) | Pending |
 | REDIR-33 | Phase 12.10 (plans 02, 13) | Pending |
