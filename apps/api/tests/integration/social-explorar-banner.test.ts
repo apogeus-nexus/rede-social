@@ -1147,7 +1147,19 @@ describe('12.9-04 tracer: a member’s Explorar asks for the banner', () => {
     ] as const) {
       await clearBanner(tenantIds.lab);
       if (plant) await plantBanner(tenantIds.lab, full(asset), true);
+      // Cold flags cache: the module set is read in ITS OWN lane before the banner's, one after the other, never nested.
       moduleFlags.invalidate(tenantIds.lab);
+      await adminSql`select pg_stat_statements_reset()`;
+      const cold = await memberBody(await read(tokens.labMember));
+      expect(cold.banner !== null, label).toBe(plant);
+      expect(await callsOn('social_explorar_banner'), `${label}: cold, one banner statement`).toBe(
+        1,
+      );
+      expect(
+        await callsOn('set local role authenticated'),
+        `${label}: cold, the flags lane then the banner lane`,
+      ).toBe(2);
+      // Warm cache: the whole read is ONE tenant-lane transaction (one switch to the `authenticated` role).
       await adminSql`select pg_stat_statements_reset()`;
       const { banner } = await memberBody(await read(tokens.labMember));
       expect(banner !== null, label).toBe(plant);
@@ -1158,7 +1170,284 @@ describe('12.9-04 tracer: a member’s Explorar asks for the banner', () => {
       expect(bannerCalls, `${label}: the ceiling`).toBeLessThanOrEqual(1);
       expect(await callsOn('feed_(posts|post_media|comments|likes|link_previews)'), label).toBe(0);
       expect(await callsOn('media_assets'), `${label}: no join on the image`).toBe(0);
+      expect(
+        await callsOn('set local role authenticated'),
+        `${label}: one tenant transaction`,
+      ).toBe(1);
     }
+    await clearBanner(tenantIds.lab);
+  });
+});
+
+/** The whole row as the database holds it, timestamps included: a byte-level "nothing changed" witness. */
+async function rowFingerprint(tenantId: string): Promise<string | null> {
+  const [row] = await adminSql<{ j: string }[]>`
+    select to_jsonb(b)::text as j from public.social_explorar_banner b where b.tenant_id = ${tenantId}::uuid`;
+  return row?.j ?? null;
+}
+
+const noStore = (res: Response, label: string) =>
+  expect(res.headers.get('cache-control'), `${label}: no-store`).toBe('no-store');
+
+describe('12.9-04 the admin read and the cross-cutting proofs', () => {
+  it('27. drop and return: a page banner whose module is switched off vanishes for members and returns with the module, the stored row byte-identical, the admin told why; a link is never dropped', async () => {
+    await clearBanner(tenantIds.lab);
+    const asset = await labCover();
+    await plantBanner(tenantIds.lab, full(asset), true);
+    const before = await rowFingerprint(tenantIds.lab);
+
+    // The module is on: the member sees it and the admin view says showing.
+    expect((await memberBody(await read(tokens.labMember))).banner?.href).toBe('/eventos');
+    const onView = await viewOf(await readAdmin(tokens.labAdmin));
+    expect(onView).toMatchObject({ enabled: true, showing: true, reason: null });
+    expect(onView.pages.find((p) => p.key === 'eventos')?.available).toBe(true);
+
+    await withLabModule('events', false, async () => {
+      // Dropped for the member, with the same `{ banner: null }` a missing banner answers (no module-state oracle).
+      const dropped = await memberBody(await read(tokens.labMember));
+      expect(dropped.raw).toBe('{"banner":null}');
+      // The admin sees why; the content is still there.
+      const offView = await viewOf(await readAdmin(tokens.labAdmin));
+      expect(offView).toMatchObject({ enabled: true, showing: false, reason: 'page_off' });
+      expect(offView.pages.find((p) => p.key === 'eventos')?.available).toBe(false);
+      expect(offView.content).toEqual(full(asset));
+      // Nothing was deleted or changed by the read-time drop.
+      expect(await rowFingerprint(tenantIds.lab), 'the row is byte-identical while dropped').toBe(
+        before,
+      );
+    });
+
+    // The module is back: the banner returns with no admin action and the same row.
+    const back = await memberBody(await read(tokens.labMember));
+    expect(back.banner?.href).toBe('/eventos');
+    expect(await rowFingerprint(tenantIds.lab), 'the row is byte-identical after').toBe(before);
+
+    // A link banner has no page: no module switch drops it.
+    await plantBanner(
+      tenantIds.lab,
+      full(asset, {
+        destinationKind: 'link',
+        pageKey: null,
+        linkUrl: 'https://example.com/ofertas',
+      }),
+      true,
+    );
+    await withLabModule('events', false, async () => {
+      expect((await memberBody(await read(tokens.labMember))).banner?.href).toBe(
+        'https://example.com/ofertas',
+      );
+      expect(await viewOf(await readAdmin(tokens.labAdmin))).toMatchObject({
+        showing: true,
+        reason: null,
+      });
+    });
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('28. a switched-on banner whose page module is off from the start is dropped and the admin read says so; a page that is `store` (off in the seed) reads available false while `eventos` reads true', async () => {
+    const asset = await labCover();
+    // Saved while `store` was on, then the module went off: a row the save refuses today but the read must survive.
+    await withLabModule('store', true, async () => {
+      await clearBanner(tenantIds.lab);
+      await plantBanner(tenantIds.lab, full(asset, { pageKey: 'loja' }), true);
+      const shown = await memberBody(await read(tokens.labMember));
+      expect(shown.banner?.href).toBe('/loja');
+    });
+    // `withLabModule` put `store` back off.
+    const dropped = await memberBody(await read(tokens.labMember));
+    expect(dropped.raw).toBe('{"banner":null}');
+    const view = await viewOf(await readAdmin(tokens.labAdmin));
+    expect(view).toMatchObject({ enabled: true, showing: false, reason: 'page_off' });
+    expect(Object.fromEntries(view.pages.map((p) => [p.key, p.available]))).toEqual({
+      loja: false,
+      eventos: true,
+      cursos: false,
+      comunidades: false,
+      reels: true,
+    });
+    expect(view.pages.map((p) => p.key)).toEqual(EXPLORAR_BANNER_PAGES.map((p) => p.key));
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('29. read-your-writes: a read right after a save and after a switch sees the new state, two reads with no write between are byte-identical, and reading changes nothing', async () => {
+    await clearBanner(tenantIds.lab);
+    const asset = await labCover();
+    await plantBanner(tenantIds.lab, full(asset), true);
+
+    const first = await memberBody(await read(tokens.labMember));
+    const second = await memberBody(await read(tokens.labMember));
+    expect(second.raw, 'two reads, one body').toBe(first.raw);
+    const adminFirst = await (await readAdmin(tokens.labAdmin)).text();
+    const adminSecond = await (await readAdmin(tokens.labAdmin)).text();
+    expect(adminSecond, 'two admin reads, one body').toBe(adminFirst);
+
+    // After a save (whole body, banner ON): the very next read has the new text and label.
+    const saved = await save(full(asset, { text: 'Texto salvo agora', label: 'Abrir já' }));
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    const afterSave = await memberBody(await read(tokens.labMember));
+    expect(afterSave.banner).toMatchObject({ text: 'Texto salvo agora', label: 'Abrir já' });
+    expect((await viewOf(await readAdmin(tokens.labAdmin))).content.text).toBe('Texto salvo agora');
+
+    // After a switch off and on: the next read is empty, then the banner.
+    expect((await flip(false)).status).toBe(200);
+    expect((await memberBody(await read(tokens.labMember))).raw).toBe('{"banner":null}');
+    expect((await flip(true)).status).toBe(200);
+    expect((await memberBody(await read(tokens.labMember))).banner?.text).toBe('Texto salvo agora');
+
+    // Reading N times changes nothing (no read writes, not even the shell row of a tenant without one).
+    const witness = await rowFingerprint(tenantIds.lab);
+    for (let i = 0; i < 10; i++) {
+      await memberBody(await read(tokens.labMember));
+      await readAdmin(tokens.labAdmin);
+    }
+    expect(await rowFingerprint(tenantIds.lab), 'ten reads, same row').toBe(witness);
+    await clearBanner(tenantIds.lab);
+    for (let i = 0; i < 3; i++) {
+      await memberBody(await read(tokens.labMember));
+      expect((await readAdmin(tokens.labAdmin)).status).toBe(200);
+    }
+    expect(await rowCount(tenantIds.lab), 'reads never create the shell row').toBe(0);
+  });
+
+  it('30. a read racing a save returns the whole old banner or the whole new one, never a mix', async () => {
+    await clearBanner(tenantIds.lab);
+    const asset = await labCover();
+    const oldBody = full(asset, { text: 'Texto antigo inteiro', label: 'Antigo' });
+    const newBody = full(asset, { text: 'Texto novo inteiro', label: 'Novo' });
+    await plantBanner(tenantIds.lab, oldBody, true);
+    const whole = new Set(['Texto antigo inteiro|Antigo', 'Texto novo inteiro|Novo']);
+    for (let round = 0; round < 8; round++) {
+      const target = round % 2 === 0 ? newBody : oldBody;
+      const results = await Promise.all([
+        save(target),
+        ...Array.from({ length: 6 }, () => read(tokens.labMember)),
+      ]);
+      const [saveRes, ...reads] = results;
+      expect(saveRes?.status, `round ${round}: the save`).toBe(200);
+      for (const res of reads) {
+        const { banner } = await memberBody(res);
+        expect(banner, `round ${round}`).not.toBeNull();
+        expect(
+          whole.has(`${banner?.text}|${banner?.label}`),
+          `round ${round}: ${banner?.text}`,
+        ).toBe(true);
+      }
+    }
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('31. every answer of the four routes carries no-store: the 200, the empty answer and the 400, 401, 403 and 404 ones', async () => {
+    await clearBanner(tenantIds.lab);
+    const asset = await labCover();
+    await plantBanner(tenantIds.lab, full(asset), true);
+    const good = full(asset);
+
+    // 200s (the member read twice: a banner, then the empty answer of a tenant with none).
+    noStore(await read(tokens.labMember), 'member read, banner');
+    noStore(await readAdmin(tokens.labAdmin), 'admin read');
+    noStore(await save(good), 'save');
+    noStore(await flip(true), 'switch');
+    await clearBanner(tenantIds.lab);
+    noStore(await read(tokens.labMember), 'member read, empty');
+    noStore(await readAdmin(tokens.labAdmin), 'admin read, empty');
+
+    // 400s.
+    const badSave = await save({ ...good, text: 'a'.repeat(141) });
+    expect(badSave.status).toBe(400);
+    noStore(badSave, 'save 400');
+    const badSwitch = await flip(true);
+    expect(badSwitch.status).toBe(400);
+    noStore(badSwitch, 'switch 400');
+
+    // 401s.
+    const unauth: [string, Response][] = [
+      ['member read', await read(null)],
+      ['admin read', await readAdmin(null)],
+      ['save', await save(good, '')],
+      ['switch', await flip(true, '')],
+    ];
+    for (const [label, res] of unauth) {
+      expect(res.status, `${label} 401`).toBe(401);
+      noStore(res, `${label} 401`);
+    }
+
+    // 403s: support on the member read, a member on the three admin routes, the wrong host on all four.
+    const forbidden: [string, Response][] = [
+      ['member read, support', await read(tokens.labSupport)],
+      ['admin read, member', await readAdmin(tokens.labMember)],
+      ['save, member', await save(good, tokens.labMember)],
+      ['switch, member', await flip(true, tokens.labMember)],
+      ['member read, wrong host', await read(tokens.demoAdmin, HOSTS.lab)],
+      ['admin read, wrong host', await readAdmin(tokens.demoAdmin, HOSTS.lab)],
+      ['save, wrong host', await save(good, tokens.demoAdmin, HOSTS.lab)],
+      ['switch, wrong host', await flip(true, tokens.demoAdmin, HOSTS.lab)],
+    ];
+    for (const [label, res] of forbidden) {
+      expect(res.status, `${label} 403`).toBe(403);
+      noStore(res, `${label} 403`);
+    }
+
+    // 404s: `social` off, and separately `feed` off, on all four routes.
+    for (const key of ['social', 'feed']) {
+      await withLabModule(key, false, async () => {
+        const gone: [string, Response][] = [
+          ['member read', await read(tokens.labMember)],
+          ['admin read', await readAdmin(tokens.labAdmin)],
+          ['save', await save(good)],
+          ['switch', await flip(false)],
+        ];
+        for (const [label, res] of gone) {
+          expect(res.status, `${key} off, ${label}`).toBe(404);
+          expect((await envelope(res)).error.code, `${key} off, ${label}`).toBe('MODULE_DISABLED');
+          noStore(res, `${key} off, ${label} 404`);
+        }
+      });
+    }
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('32. the admin read: the saved content and the pages in list order, the empty view for a tenant with no row, 403 for member and support, 404 for social or feed off', async () => {
+    await clearBanner(tenantIds.lab);
+    // Empty: no row.
+    const empty = await viewOf(await readAdmin(tokens.labAdmin));
+    expect(empty).toMatchObject({ enabled: false, showing: false, reason: null, content: EMPTY });
+    expect(empty.pages.map((p) => p.key)).toEqual(EXPLORAR_BANNER_PAGES.map((p) => p.key));
+    expect(await rowCount(tenantIds.lab)).toBe(0);
+
+    // Saved, off: the content comes back whole and `showing` is false.
+    const asset = await labCover();
+    expect((await save(full(asset))).status).toBe(200);
+    const saved = await viewOf(await readAdmin(tokens.labAdmin));
+    expect(saved).toMatchObject({ enabled: false, showing: false, reason: null });
+    expect(saved.content).toEqual(full(asset));
+    // The answer carries no timestamp, count or editor.
+    const raw = await (await readAdmin(tokens.labAdmin)).text();
+    for (const key of ['updatedAt', 'createdAt', 'editor', 'views', 'clicks']) {
+      expect(raw, key).not.toContain(key);
+    }
+    // On and complete: showing.
+    expect((await flip(true)).status).toBe(200);
+    expect(await viewOf(await readAdmin(tokens.labAdmin))).toMatchObject({
+      enabled: true,
+      showing: true,
+      reason: null,
+    });
+
+    for (const [label, token] of [
+      ['member', tokens.labMember],
+      ['support', tokens.labSupport],
+    ] as const) {
+      const res = await readAdmin(token);
+      expect(res.status, label).toBe(403);
+      expect((await envelope(res)).error.code, label).toBe('FORBIDDEN');
+    }
+    // social is OFF for rede-demo in the seed.
+    const demoOff = await readAdmin(tokens.demoAdmin, HOSTS.demo);
+    expect(demoOff.status).toBe(404);
+    expect((await envelope(demoOff)).error.code).toBe('MODULE_DISABLED');
+    await withLabModule('feed', false, async () => {
+      expect((await readAdmin(tokens.labAdmin)).status).toBe(404);
+    });
     await clearBanner(tenantIds.lab);
   });
 });

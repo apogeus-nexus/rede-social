@@ -554,6 +554,7 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
   // positive control beside it) and a session of the other tenant on this host is refused with 403
   // TENANT_HOST_MISMATCH; the admin read likewise (and B reading before any write sees B's own empty view).
   'GET /v1/social/explorar-banner': { case: 'phase 12.9 sweep: explorar banner' },
+  'GET /v1/social/admin/explorar-banner': { case: 'phase 12.9 sweep: explorar banner' },
   'PUT /v1/social/admin/explorar-banner': { case: 'phase 12.9 sweep: explorar banner' },
   'PUT /v1/social/admin/explorar-banner/enabled': { case: 'phase 12.9 sweep: explorar banner' },
   // ── /v1/payments (09.1, the Pagamentos admin API) ────────────────────────────────────────────

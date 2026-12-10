@@ -598,6 +598,22 @@ export async function getExplorarBannerForMember(
 }
 
 /**
+ * `GET /v1/social/admin/explorar-banner` (BANNER-12, D-956): the admin view of the tenant's banner, for a tenant with no
+ * row too (the empty OFF view and the full page list). The module set is read first, then ONE statement without a lock
+ * and without an insert: reading never creates the shell row (that is the write's job, `lockBanner`).
+ */
+export async function getExplorarBannerAdminView(ctx: Ctx): Promise<ExplorarBannerAdminAnswer> {
+  const enabledKeys = await moduleFlags.enabledKeys(ctx);
+  const rows = await withTenantTx(ctx, async (tx) =>
+    tx.execute<BannerRow>(sql`
+      select ${BANNER_COLUMNS}
+        from social_explorar_banner
+       where tenant_id = ${ctx.tenantId}::uuid`),
+  );
+  return toExplorarBannerAdminView(rows[0] ?? null, enabledKeys);
+}
+
+/**
  * Makes sure the tenant's ONE banner row exists (a shell of nulls, `enabled` false) and takes its row lock, held to the
  * end of the transaction, then returns the row as it is NOW. Two saves, or a save and a switch, serialise here, so the
  * stored row is always exactly one whole body and the two first writes of a tenant with no row leave one row (the

@@ -14796,11 +14796,32 @@ describe('phase 12.9 sweep (12.9-03)', () => {
       ).toBeNull();
 
       // 12.9-04 (BANNER-19, T-12.9-17): B reading BEFORE any write of its own sees nothing of A's banner. The lab banner
-      // is off here, so the member answer is the one `{ banner: null }`.
+      // is off here, so the member answer is the one `{ banner: null }` and the admin view is B's own empty one.
       const readPath = '/v1/social/explorar-banner';
+      const emptyDemo = await send('GET', path, tokens.demoAdmin, HOSTS.demo);
+      expect(emptyDemo.status).toBe(200);
+      const emptyDemoRaw = await emptyDemo.text();
+      expect(JSON.parse(emptyDemoRaw)).toMatchObject({
+        enabled: false,
+        showing: false,
+        content: {
+          imageAssetId: null,
+          text: null,
+          label: null,
+          destinationKind: null,
+          pageKey: null,
+          linkUrl: null,
+        },
+      });
+      expect(emptyDemoRaw, 'the demo admin view names nothing of the lab').not.toContain(labImage);
+      expect(emptyDemoRaw).not.toContain(sameText);
       const emptyDemoMember = await send('GET', readPath, tokens.demoMember, HOSTS.demo);
       expect(emptyDemoMember.status).toBe(200);
       expect(await emptyDemoMember.text()).toBe('{"banner":null}');
+      // Positive control: the lab admin reads its OWN saved (still off) content.
+      const labView = await send('GET', path, tokens.labAdmin, HOSTS.lab);
+      expect(labView.status).toBe(200);
+      expect(await labView.json()).toMatchObject({ content: { imageAssetId: labImage } });
 
       // Negative: a rede-demo session on the lab host is refused, the lab row is untouched.
       await expectHostRefused(
@@ -14923,7 +14944,17 @@ describe('phase 12.9 sweep (12.9-03)', () => {
       });
       expect(demoSees, 'the demo member never receives the lab image id').not.toContain(labImage);
       expect(demoSees).not.toContain('Texto novo do lab');
-      for (const p of [readPath]) {
+      const labAdminView = await readOf(tokens.labAdmin, HOSTS.lab, path);
+      expect(labAdminView).toContain(labImage);
+      expect(labAdminView, 'the lab admin view never names the demo image').not.toContain(
+        demoImage,
+      );
+      const demoAdminView = await readOf(tokens.demoAdmin, HOSTS.demo, path);
+      expect(demoAdminView).toContain(demoImage);
+      expect(demoAdminView, 'the demo admin view never names the lab image').not.toContain(
+        labImage,
+      );
+      for (const p of [readPath, path]) {
         await expectHostRefused(
           await send('GET', p, tokens.demoMember, HOSTS.lab),
           `demo session on the lab host, GET ${p}`,

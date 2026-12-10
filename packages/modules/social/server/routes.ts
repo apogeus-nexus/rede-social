@@ -23,6 +23,7 @@ import {
 import {
   followMember,
   followState,
+  getExplorarBannerAdminView,
   getExplorarBannerForMember,
   getMemberSocial,
   listFollowers,
@@ -246,6 +247,23 @@ const getExplorarBannerRoute = createRoute({
   },
 });
 
+const getExplorarBannerAdminRoute = createRoute({
+  method: 'get',
+  path: '/admin/explorar-banner',
+  middleware: [requirePermission(SOCIAL_PERMISSIONS.bannerManage)] as const,
+  responses: {
+    200: {
+      description:
+        'The admin view of the tenant’s banner: the saved content, `enabled`, `showing` (true only while it is on, complete and, for a page, that page’s module is effective), `reason` (`page_off` while it is on and complete but its page’s module is off, else null) and `pages`, the closed list in list order with `available` from the tenant’s modules. A tenant with no saved banner reads the empty view (content all null, `enabled` false, `showing` false). Reading never creates a row. No timestamp, count or editor. `Cache-Control: no-store`.',
+      content: { 'application/json': { schema: explorarBannerAdminAnswerSchema } },
+    },
+    403: BANNER_ERRORS[403],
+    404: {
+      description: '`MODULE_DISABLED` when `social` or `feed` is off for this tenant (D-947)',
+    },
+  },
+});
+
 const putExplorarBannerRoute = createRoute({
   method: 'put',
   path: '/admin/explorar-banner',
@@ -330,6 +348,11 @@ export const socialRoutes = social
     const banner = await getExplorarBannerForMember(c.get('ctx'));
     c.header('Cache-Control', 'no-store');
     return c.json({ banner }, 200);
+  })
+  .openapi(getExplorarBannerAdminRoute, async (c) => {
+    const view = await getExplorarBannerAdminView(c.get('ctx'));
+    c.header('Cache-Control', 'no-store');
+    return c.json(view, 200);
   })
   .openapi(putExplorarBannerRoute, async (c) => {
     const view = await saveExplorarBanner(c.get('ctx'), c.req.valid('json'));
