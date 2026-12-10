@@ -679,14 +679,14 @@ Added by Phase 12.9 planning (2026-12-10). The tenant admin sets up ONE banner (
 - [x] **BANNER-30**: Configurações shows "Banner do Explorar" in Administração after "Regras da comunidade" only for a viewer holding `social.banner.manage` with `social` in the bootstrap modules; the route answers `notFound()` for anyone else and on the platform host; the row is never rendered disabled *(D-955, D-956)*
 - [ ] **BANNER-31**: the admin screen offers the switch, the notice, the Prévia, the image field with "Medida ideal: 1600 × 900 px (16:9)", the text and label fields with `n/140` and `n/24` counters, the page picker or external link and "Salvar banner", with loading and error states *(UI-D-945..UI-D-953)*
 - [ ] **BANNER-32**: the Prévia and the member card are the same component, the Prévia inert (no link, no focus stop) and fed from the unsaved draft *(D-957, UI-D-942)*
-- [ ] **BANNER-33**: the switch writes on its own request, is disabled with its reason beside it until the saved content is valid, and a banner that is on but whose page is off shows the warning notice while the switch stays on *(D-954, D-958)*
-- [ ] **BANNER-34**: the image goes browser to Storage through `useSignedUpload` with purpose `cover`, never through the API process, and an upload in flight disables "Salvar banner" *(D-959)*
+- [x] **BANNER-33**: the switch writes on its own request, is disabled with its reason beside it until the saved content is valid, and a banner that is on but whose page is off shows the warning notice while the switch stays on *(D-954, D-958)*
+- [x] **BANNER-34**: the image goes browser to Storage through `useSignedUpload` with purpose `cover`, never through the API process, and an upload in flight disables "Salvar banner" *(D-959)*
 - [ ] **BANNER-35**: every string lives in the pt-BR catalogs, none of the words forbidden by UI-D-937 appears and `scripts/check-ui-literals.sh` passes *(UI-D-937)*
 - [ ] **BANNER-36**: no web plan executes before the owner writes `approved: true` in sketch 030; no database, API or contract plan lists the sketch as a dependency *(D-964)*
 - [ ] **BANNER-37**: `docs/DEPLOY.md` gains a "Phase 12.9 release" section with the order migrations, then API and worker, then web; an older web against the new API changes nothing and a new web against an older API shows no banner *(D-696)*
 - [x] **BANNER-38**: `megaphone` is registered in `ICONS` of `packages/core/ui/nav.ts`, so `iconFor('megaphone')` is not the fallback glyph *(UI-D-944)*
 - [x] **BANNER-39**: the hidden gates of a new table: `010-rls-coverage.sql` lists the table in its vacuous-pass guard list and `move-copy.test.ts` pins the re-measured table count (60 before this phase, 61 after) *(D-946)*
-- [ ] **BANNER-40**: `CoverField` accepts the hook value `explorarBanner` and an option that hides its remove control with the default unchanged for every existing host, and `COVER_SIZES` has the kind `explorarBanner` (1600 × 900, 16:9) *(D-949, UI-D-947)*
+- [x] **BANNER-40**: `CoverField` accepts the hook value `explorarBanner` and an option that hides its remove control with the default unchanged for every existing host, and `COVER_SIZES` has the kind `explorarBanner` (1600 × 900, 16:9) *(D-949, UI-D-947)*
 - [ ] **BANNER-41**: a Playwright spec drives the admin configuring the banner and the member seeing it first in Explorar, registered in the affected map, written and listed but not run (a browser install needs the owner's word) *(D-946)*
 
 ### Database per tenant
@@ -1563,14 +1563,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BANNER-30 | Phase 12.9 (plan 06) | Complete |
 | BANNER-31 | Phase 12.9 (plans 06, 07, 08) | Pending |
 | BANNER-32 | Phase 12.9 (plan 08) | Pending |
-| BANNER-33 | Phase 12.9 (plan 07) | Pending |
-| BANNER-34 | Phase 12.9 (plan 07) | Pending |
+| BANNER-33 | Phase 12.9 (plan 07) | Complete |
+| BANNER-34 | Phase 12.9 (plan 07) | Complete |
 | BANNER-35 | Phase 12.9 (plans 06, 08) | Pending |
 | BANNER-36 | Phase 12.9 (plans 05 to 09) | Pending |
 | BANNER-37 | Phase 12.9 (plan 09) | Pending |
 | BANNER-38 | Phase 12.9 (plan 06) | Complete |
 | BANNER-39 | Phase 12.9 (plans 01, 04) | Complete |
-| BANNER-40 | Phase 12.9 (plan 07) | Pending |
+| BANNER-40 | Phase 12.9 (plan 07) | Complete |
 | BANNER-41 | Phase 12.9 (plan 08) | Pending |
 | DBT-01 | Phase 09.2 (plans 02, 14) | Complete |
 | DBT-02 | Phase 09.2 (plans 03, 14) | Complete |
