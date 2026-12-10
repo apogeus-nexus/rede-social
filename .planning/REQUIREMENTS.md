@@ -697,8 +697,8 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [x] **REDIR-02**: an app-page destination is one of the five keys `loja`, `eventos`, `cursos`, `comunidades`, `reels`; the admin never supplies a path, the stored value is the key and never an href, and the `href` is derived from the shared page table *(D-968)*
 - [x] **REDIR-03**: an external destination is accepted only when `isCheckoutLink` accepts it (https, a host, no userinfo, no whitespace or control character, at most 2048 characters); `http://x`, a script scheme, userinfo, a space, a bare `https://` and a 2049-character link are refused *(D-968, D-974)*
 - [x] **REDIR-04**: the admin creates a post with a complete button, and every read of that post (feed page, detail, Explorar, a community's feed, search) carries `redirect { label, href, external }`, with `external` true for a link and false for a page *(D-968, D-970, D-971)*
-- [ ] **REDIR-05**: a half-filled button (a label only, a destination only, a kind with no value) is refused by the contract and by the table; nothing is stored *(D-968)*
-- [ ] **REDIR-06**: a button never makes an otherwise empty post publishable; an update that would leave a post with no caption and no media is refused with the same `empty_post` *(D-968)*
+- [x] **REDIR-05**: a half-filled button (a label only, a destination only, a kind with no value) is refused by the contract and by the table; nothing is stored *(D-968)*
+- [x] **REDIR-06**: a button never makes an otherwise empty post publishable; an update that would leave a post with no caption and no media is refused with the same `empty_post` *(D-968)*
 - [x] **REDIR-07**: a member's post create that names any button field is refused with 400 `VALIDATION_FAILED` and `details.member = member_no_redirect`; no row is written *(D-965, D-967)*
 - [x] **REDIR-08**: a member's update of their own post that names any button field is refused the same way; the stored button is untouched *(D-965, D-967)*
 - [x] **REDIR-09**: the table refuses the member lane that sets the post button columns: an update of an own post is `42501` (the member update guard is an allow-list that does not name them) and an insert of a `followers` or `community` post with a button is `23514` *(D-967)*
@@ -1620,8 +1620,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-02 | Phase 12.10 (plan 01) | Complete |
 | REDIR-03 | Phase 12.10 (plan 01) | Complete |
 | REDIR-04 | Phase 12.10 (plan 03) | Complete |
-| REDIR-05 | Phase 12.10 (plans 01, 02, 03, 07) | Pending |
-| REDIR-06 | Phase 12.10 (plans 03, 07) | Pending |
+| REDIR-05 | Phase 12.10 (plans 01, 02, 03, 07) | Complete |
+| REDIR-06 | Phase 12.10 (plans 03, 07) | Complete |
 | REDIR-07 | Phase 12.10 (plan 03) | Complete |
 | REDIR-08 | Phase 12.10 (plan 03) | Complete |
 | REDIR-09 | Phase 12.10 (plan 02) | Complete |
