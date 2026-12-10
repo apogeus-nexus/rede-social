@@ -507,7 +507,7 @@ export const explorarBannerAdminAnswerSchema = z
 export type ExplorarBannerAdminAnswer = z.infer<typeof explorarBannerAdminAnswerSchema>;
 
 /**
- * `GET /v1/social/explorar-banner/current` for any member: `{ banner: null }` (nothing to show) or EXACTLY the five
+ * `GET /v1/social/explorar-banner` for any member: `{ banner: null }` (nothing to show) or EXACTLY the five
  * things the card draws. It never carries the page key, the stored destination kind or `enabled`, so the card cannot
  * branch on a stored state (D-961); `href` is a path or an https link and `external` says which.
  */
