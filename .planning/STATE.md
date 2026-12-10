@@ -4,11 +4,11 @@ current_phase: "12.9"
 current_phase_name: Banner configurável no topo do Explorar
 current_plan: 9
 status: verifying
-stopped_at: Phase 12.10 context gathered
-last_updated: "2026-12-10T18:45:22.564Z"
+stopped_at: Phase 12.10 UI-SPEC approved (sketch 031 gate pending the owner)
+last_updated: "2026-12-10T19:31:36.551Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.9 execution started
-state_head: e94b744e33df267d9807494256ff6b5742a8dc73
+state_head: 0c981f206e1a1fb2072c04294002cd671ab18e09
 progress:
   total_phases: 41
   completed_phases: 0
@@ -1446,6 +1446,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T18:45:21.454Z
-Stopped at: Phase 12.10 context gathered
-Resume file: .planning/phases/12.10-botao-de-redirecionamento-em-posts-e-stories/12.10-CONTEXT.md
+Last session: 2026-12-10T19:31:35.444Z
+Stopped at: Phase 12.10 UI-SPEC approved (sketch 031 gate pending the owner)
+Resume file: .planning/phases/12.10-botao-de-redirecionamento-em-posts-e-stories/12.10-UI-SPEC.md
