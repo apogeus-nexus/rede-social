@@ -1,4 +1,6 @@
+import type { ModuleKey } from '@rede-social/contracts';
 import { MEDIA_LIMITS } from '@rede-social/contracts/media';
+import { isCheckoutLink } from '@rede-social/contracts/payments';
 import { z } from 'zod';
 
 /**
@@ -335,21 +337,192 @@ export const socialSettingsAnswerSchema = z
   })
   .strict();
 
-/*
- * 12.9-02 RED STUB (replaced in full by the GREEN commit of the same task): deliberately INERT exports so the
- * failing test of `tests/explorar-banner-contracts.test.ts` fails on its assertions for the planned behavior
- * instead of on a missing import. Nothing imports these names yet.
+/**
+ * 12.9-02 (Phase 12.9, BANNER-20..22): the Explorar banner's shared vocabulary. The API routes, the admin form and the
+ * member card all import these names and repeat no literal, so the limits, the refusal words, the closed page list and
+ * the exact key set of every answer live in ONE place. Nothing here names a count, a view or tap total, a schedule, a
+ * dismiss state, the editor of the banner or a timestamp (D-960, D-961, D-962): the key sets are asserted as literal
+ * arrays in `tests/explorar-banner-contracts.test.ts`, so adding one later is a red unit test.
  */
-export const EXPLORAR_BANNER_TEXT_MAX = 0;
-export const EXPLORAR_BANNER_LABEL_MAX = 0;
-export const EXPLORAR_BANNER_PAGE_KEYS = [] as const;
-export const EXPLORAR_BANNER_PAGES = [] as const;
-export const SOCIAL_BANNER_ISSUES = [] as const;
-export const SOCIAL_BANNER_ISSUE_SET: ReadonlySet<string> = new Set<string>();
-export const normalizeBannerText = (value: string): string => value;
-export const explorarBannerSaveBodySchema = z.object({}).strict();
-export const explorarBannerSwitchBodySchema = z.object({}).strict();
-export const explorarBannerAdminAnswerSchema = z
-  .object({ content: z.object({}).strict() })
+
+/** The longest banner text and action label, in code points after normalisation (D-951; the table CHECKs repeat them). */
+export const EXPLORAR_BANNER_TEXT_MAX = 140;
+export const EXPLORAR_BANNER_LABEL_MAX = 24;
+
+/**
+ * The closed list of app pages a banner may point at (D-953), in the order the admin picker renders them. A key is
+ * lowercase ASCII (`^[a-z]{1,24}$`, the table CHECK `social_explorar_banner_page_key_chk`); `module` is the module
+ * whose flag decides whether the page exists for the tenant; `href` is the member-facing path.
+ *
+ * Each `href` equals that module's manifest `nav` href, with ONE documented exception: `cursos` points at
+ * `/area-membros`, because the manifest's `/cursos` is the ADMIN hub and the member side lives under
+ * `/area-membros`. `apps/api/tests/unit/explorar-banner-pages.test.ts` reads the real module registry and fails the
+ * day this list and a manifest drift (MOD-02: this package cannot import another module, so the equality is proved
+ * in the app tier).
+ */
+export const EXPLORAR_BANNER_PAGE_KEYS = [
+  'loja',
+  'eventos',
+  'cursos',
+  'comunidades',
+  'reels',
+] as const;
+export type ExplorarBannerPageKey = (typeof EXPLORAR_BANNER_PAGE_KEYS)[number];
+
+export interface ExplorarBannerPage {
+  key: ExplorarBannerPageKey;
+  module: ModuleKey;
+  href: string;
+}
+
+export const EXPLORAR_BANNER_PAGES = [
+  { key: 'loja', module: 'store', href: '/loja' },
+  { key: 'eventos', module: 'events', href: '/eventos' },
+  { key: 'cursos', module: 'courses', href: '/area-membros' },
+  { key: 'comunidades', module: 'communities', href: '/comunidades' },
+  { key: 'reels', module: 'reels', href: '/reels' },
+] as const satisfies readonly ExplorarBannerPage[];
+
+/** The closed key list as a Set, for the save body's page-key guard. */
+const EXPLORAR_BANNER_PAGE_KEY_SET: ReadonlySet<string> = new Set(EXPLORAR_BANNER_PAGE_KEYS);
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: folding control characters into a space is the point
+const BANNER_SPACE_RUN = /[\s\u0000-\u001f\u007f]+/gu;
+const BANNER_UNPAIRED_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * One paragraph of plain text: every run of whitespace (CR, LF, tabs, no-break and other Unicode spaces) becomes ONE
+ * space, a control character or an unpaired surrogate (neither can be stored) becomes a space too, then the value is
+ * trimmed and composed to NFC. It runs BEFORE any length count, so a newline folds into a space first and a decomposed
+ * accent counts once. A value with nothing left is the empty string; the save schema stores it as null.
+ */
+export function normalizeBannerText(value: string): string {
+  return value
+    .replace(BANNER_UNPAIRED_SURROGATE, ' ')
+    .replace(BANNER_SPACE_RUN, ' ')
+    .trim()
+    .normalize('NFC');
+}
+
+/**
+ * The closed refusal vocabulary of the banner API, in the order the first-failing-part rule reads it. The route's
+ * `defaultHook` lifts a Zod issue carrying one of these words into `details.banner` and the service throws the same
+ * word, so one vocabulary serves both layers (the `SOCIAL_FOLLOW_ISSUES` shape):
+ *  - `text_required`, `label_required`, `link_required`, `page_required`, `image_required`: a part the switch-on needs
+ *    is missing (a partial draft is allowed while the banner is off, so the save body never says these);
+ *  - `text_too_long`, `label_too_long`: over 140 or 24 code points;
+ *  - `link_invalid`, `page_invalid`, `image_invalid`: a link that is not the single https rule, a page key outside the
+ *    closed list, an image id that is not a media id of the tenant;
+ *  - `page_unavailable`: the chosen page's module is off for this tenant;
+ *  - `incomplete`: the switch was turned on while a part is missing.
+ */
+export const SOCIAL_BANNER_ISSUES = [
+  'text_required',
+  'text_too_long',
+  'label_required',
+  'label_too_long',
+  'link_required',
+  'link_invalid',
+  'page_required',
+  'page_invalid',
+  'page_unavailable',
+  'image_required',
+  'image_invalid',
+  'incomplete',
+] as const;
+export type SocialBannerIssue = (typeof SOCIAL_BANNER_ISSUES)[number];
+export const SOCIAL_BANNER_ISSUE_SET: ReadonlySet<string> = new Set(SOCIAL_BANNER_ISSUES);
+
+/**
+ * A text or label of the save body: a string normalised to one paragraph, refused over its cap with the issue word as
+ * the Zod message (so the router hook can lift it), and stored as null when nothing is left. Null passes as null.
+ */
+const bannerCappedField = (max: number, tooLong: 'text_too_long' | 'label_too_long') =>
+  z
+    .string()
+    .transform(normalizeBannerText)
+    .refine((value) => [...value].length <= max, tooLong)
+    .transform((value) => (value === '' ? null : value))
+    .nullable();
+
+/**
+ * `PUT /v1/social/explorar-banner` (the save): the WHOLE content, never a patch. A partial draft is allowed while the
+ * banner is off (UI-SPEC A-UI-11), so every part is nullable and no refinement depends on the stored row; the switch
+ * body checks completeness when it turns the banner on. The service drops the value of the destination kind that was
+ * not chosen (a link stays out of a page destination and the other way round). `linkUrl` is `isCheckoutLink` of the
+ * payments contract, the one https rule, imported and never copied. `.strict()` so an unknown key is a 400.
+ */
+export const explorarBannerSaveBodySchema = z
+  .object({
+    imageAssetId: z.uuid('image_invalid').nullable(),
+    text: bannerCappedField(EXPLORAR_BANNER_TEXT_MAX, 'text_too_long'),
+    label: bannerCappedField(EXPLORAR_BANNER_LABEL_MAX, 'label_too_long'),
+    destinationKind: z.enum(['page', 'link']).nullable(),
+    pageKey: z
+      .string()
+      .refine((value) => EXPLORAR_BANNER_PAGE_KEY_SET.has(value), 'page_invalid')
+      .nullable(),
+    linkUrl: z
+      .string()
+      .trim()
+      .refine((value) => value === '' || isCheckoutLink(value), 'link_invalid')
+      .transform((value) => (value === '' ? null : value))
+      .nullable(),
+  })
   .strict();
-export const explorarBannerMemberAnswerSchema = z.object({}).strict();
+export type ExplorarBannerSaveBody = z.infer<typeof explorarBannerSaveBodySchema>;
+
+/** `PUT /v1/social/explorar-banner/enabled` (the switch): exactly `{ enabled }`. */
+export const explorarBannerSwitchBodySchema = z.object({ enabled: z.boolean() }).strict();
+export type ExplorarBannerSwitchBody = z.infer<typeof explorarBannerSwitchBodySchema>;
+
+/** The six saved fields, as the admin read answer carries them (the columns of the row, in the body's names). */
+const explorarBannerContentSchema = z
+  .object({
+    imageAssetId: z.uuid().nullable(),
+    text: z.string().nullable(),
+    label: z.string().nullable(),
+    destinationKind: z.enum(['page', 'link']).nullable(),
+    pageKey: z.string().nullable(),
+    linkUrl: z.string().nullable(),
+  })
+  .strict();
+
+/**
+ * `GET /v1/social/explorar-banner` for the tenant admin: the switch, whether the banner is actually SHOWING to members
+ * (`showing`), why not when it is switched on but hidden (`reason` is `page_off` while the chosen page's module is
+ * off, else null), which pages of the closed list exist for this tenant (`pages`, in list order) and the saved content.
+ * No count, no timestamp and no editor identity: nothing is measured or attributed (D-960, D-962).
+ */
+export const explorarBannerAdminAnswerSchema = z
+  .object({
+    enabled: z.boolean(),
+    showing: z.boolean(),
+    reason: z.literal('page_off').nullable(),
+    pages: z.array(z.object({ key: z.string(), available: z.boolean() }).strict()),
+    content: explorarBannerContentSchema,
+  })
+  .strict();
+export type ExplorarBannerAdminAnswer = z.infer<typeof explorarBannerAdminAnswerSchema>;
+
+/**
+ * `GET /v1/social/explorar-banner/current` for any member: `{ banner: null }` (nothing to show) or EXACTLY the five
+ * things the card draws. It never carries the page key, the stored destination kind or `enabled`, so the card cannot
+ * branch on a stored state (D-961); `href` is a path or an https link and `external` says which.
+ */
+export const explorarBannerMemberAnswerSchema = z
+  .object({
+    banner: z
+      .object({
+        imageAssetId: z.uuid(),
+        text: z.string(),
+        label: z.string(),
+        href: z.string(),
+        external: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type ExplorarBannerMemberAnswer = z.infer<typeof explorarBannerMemberAnswerSchema>;
