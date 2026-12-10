@@ -14748,6 +14748,7 @@ describe('phase 12.9 sweep (12.9-03)', () => {
     // | Route                                          | Negative asserted here                                                |
     // |------------------------------------------------|-----------------------------------------------------------------------|
     // | PUT /v1/social/admin/explorar-banner           | B's admin never changes A's row; B has no row before its first write; |
+    // | PUT /v1/social/admin/explorar-banner/enabled   | B's admin switching never changes A's row (and the other way round)  |
     // |                                                | an image of the other tenant is the bare 404; the wrong host is 403   |
     //
     // `social` is ON for BOTH tenants for the case (it is OFF for rede-demo in the seed); both module rows and both
@@ -14858,6 +14859,35 @@ describe('phase 12.9 sweep (12.9-03)', () => {
       expect(labAgain.status).toBe(200);
       expect(await row(tenantIds.lab)).toMatchObject({ text: 'Texto novo do lab' });
       expect(await row(tenantIds.demo)).toEqual(demoRow);
+
+      // The switch (`PUT .../enabled`): the lab admin turning ITS banner on never changes the demo row, and the
+      // demo admin turning ITS own on and off never changes the lab row; a wrong-host session is refused on it too.
+      const enabledPath = `${path}/enabled`;
+      const labOn = await send('PUT', enabledPath, tokens.labAdmin, HOSTS.lab, { enabled: true });
+      expect(labOn.status, await labOn.clone().text()).toBe(200);
+      expect(await row(tenantIds.lab)).toMatchObject({ enabled: true });
+      expect(await row(tenantIds.demo), 'A switching never changed B').toEqual(demoRow);
+      const labOnRow = await row(tenantIds.lab);
+      await expectHostRefused(
+        await send('PUT', enabledPath, tokens.demoAdmin, HOSTS.lab, { enabled: false }),
+        'demo admin on the lab host, switch',
+      );
+      await expectHostRefused(
+        await send('PUT', enabledPath, tokens.labAdmin, HOSTS.demo, { enabled: false }),
+        'lab admin on the demo host, switch',
+      );
+      expect(await row(tenantIds.lab)).toEqual(labOnRow);
+      const demoOn = await send('PUT', enabledPath, tokens.demoAdmin, HOSTS.demo, {
+        enabled: true,
+      });
+      expect(demoOn.status, await demoOn.clone().text()).toBe(200);
+      expect(await row(tenantIds.demo)).toMatchObject({ enabled: true });
+      const demoOff = await send('PUT', enabledPath, tokens.demoAdmin, HOSTS.demo, {
+        enabled: false,
+      });
+      expect(demoOff.status).toBe(200);
+      expect(await row(tenantIds.demo)).toMatchObject({ enabled: false });
+      expect(await row(tenantIds.lab), 'B switching never changed A').toEqual(labOnRow);
     } finally {
       await adminSql`
         delete from public.social_explorar_banner

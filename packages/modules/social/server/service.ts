@@ -687,3 +687,41 @@ export async function saveExplorarBanner(
   );
   return toExplorarBannerAdminView(row, enabledKeys);
 }
+
+/**
+ * `PUT /v1/social/admin/explorar-banner/enabled` (BANNER-10, D-946, D-954, D-958): the switch. Turning ON needs the four
+ * saved parts present and valid by the SAME predicate a save into an ON banner uses; otherwise the single word
+ * `incomplete` and nothing changes, whichever part is missing (a tenant with no row included). Turning OFF always
+ * works and keeps every saved part. Both take effect at once and are idempotent. Turning on a banner whose page is off
+ * is accepted: it is on but not showing, and the view says so. Only `enabled` and `updated_at` are written.
+ */
+export async function setExplorarBannerEnabled(
+  ctx: Ctx,
+  enabled: boolean,
+): Promise<ExplorarBannerAdminAnswer> {
+  const enabledKeys = await moduleFlags.enabledKeys(ctx);
+  const row = await withTenantTx(ctx, async (tx) => {
+    const stored = await lockBanner(tx, ctx);
+    if (enabled && missingBannerPart(contentOf(stored)) !== null) throw bannerRefusal('incomplete');
+    if (stored.enabled === enabled) return stored;
+    const updated = await tx.execute<BannerRow>(sql`
+      update social_explorar_banner
+         set enabled = ${enabled}, updated_at = now()
+       where tenant_id = ${ctx.tenantId}::uuid
+   returning ${BANNER_COLUMNS}`);
+    const result = updated[0];
+    if (!result) throw new ApiError(404, 'MODULE_DISABLED');
+    return result;
+  });
+  log.info(
+    {
+      event: 'social.explorar_banner.switch',
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      requestId: ctx.requestId,
+      enabled,
+    },
+    'explorar banner switched',
+  );
+  return toExplorarBannerAdminView(row, enabledKeys);
+}

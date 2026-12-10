@@ -602,3 +602,148 @@ describe('12.9-03 tracer: the admin saves the banner content', () => {
     expect(await rowCount(tenantIds.lab)).toBe(1);
   });
 });
+
+describe('12.9-03 the switch: PUT /v1/social/admin/explorar-banner/enabled', () => {
+  it('10. on with a complete saved banner is 200 and showing, off keeps every saved part, repeats answer the same', async () => {
+    await clearBanner(tenantIds.lab);
+    const asset = await labCover();
+    const body = full(asset);
+    expect((await save(body)).status).toBe(200);
+    const on = await flip(true);
+    expect(on.headers.get('cache-control')).toBe('no-store');
+    const onRaw = await on.text();
+    expect(on.status, onRaw).toBe(200);
+    const onView = explorarBannerAdminAnswerSchema.parse(JSON.parse(onRaw));
+    expect(onView).toMatchObject({ enabled: true, showing: true, reason: null, content: body });
+    expect((await stored(tenantIds.lab))?.enabled).toBe(true);
+    // Twice answers the same.
+    expect(await (await flip(true)).text()).toBe(onRaw);
+    expect(await rowCount(tenantIds.lab)).toBe(1);
+
+    const off = await flip(false);
+    const offRaw = await off.text();
+    expect(off.status, offRaw).toBe(200);
+    expect(JSON.parse(offRaw)).toMatchObject({ enabled: false, showing: false, content: body });
+    expect(await stored(tenantIds.lab)).toMatchObject({
+      enabled: false,
+      image_asset_id: asset,
+      text: body.text,
+      action_label: body.label,
+      destination_kind: 'page',
+      page_key: 'eventos',
+    });
+    // A second off answers success and the same body.
+    expect(await (await flip(false)).text()).toBe(offRaw);
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('11. on with any single part missing is `incomplete` and the row stays off; a tenant with no row is `incomplete` too', async () => {
+    const asset = await labCover();
+    const good = full(asset);
+    // The positive control first: the complete draft turns on.
+    expect((await save(good)).status).toBe(200);
+    expect((await flip(true)).status).toBe(200);
+    expect((await flip(false)).status).toBe(200);
+    for (const [label, over] of [
+      ['image', { imageAssetId: null }],
+      ['text', { text: null }],
+      ['label', { label: null }],
+      ['destination kind', { destinationKind: null, pageKey: null, linkUrl: null }],
+      // A draft saved with a page kind and no key is stored as a null kind (the stored shape), so it is missing too.
+      ['page kind with no key', { destinationKind: 'page', pageKey: null }],
+      ['link kind with no address', { destinationKind: 'link', pageKey: null, linkUrl: null }],
+    ] as const) {
+      expect((await save({ ...good, ...over })).status, `${label}: draft saved`).toBe(200);
+      const before = await stored(tenantIds.lab);
+      const res = await flip(true);
+      expect(res.status, label).toBe(400);
+      const envelopeBody = await envelope(res);
+      expect(envelopeBody.error.code, label).toBe('VALIDATION_FAILED');
+      expect(envelopeBody.error.details?.banner, label).toBe('incomplete');
+      expect(await stored(tenantIds.lab), `${label}: unchanged`).toEqual(before);
+      expect(before?.enabled, label).toBe(false);
+    }
+    // No row at all: the refusal leaves no shell row behind (the transaction rolls back).
+    await clearBanner(tenantIds.lab);
+    const none = await flip(true);
+    expect(none.status).toBe(400);
+    expect(await bannerWord(none)).toBe('incomplete');
+    expect(await rowCount(tenantIds.lab)).toBe(0);
+    // Turning off with no row answers success.
+    expect((await flip(false)).status).toBe(200);
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('12. on with the page’s module off is accepted: on but not showing, with the reason; it shows again when the module returns', async () => {
+    const asset = await labCover();
+    expect((await save(full(asset))).status).toBe(200);
+    await withLabModule('events', false, async () => {
+      const on = await flip(true);
+      const view = await viewOf(on);
+      expect(view).toMatchObject({ enabled: true, showing: false, reason: 'page_off' });
+      expect(view.pages.find((p) => p.key === 'eventos')?.available).toBe(false);
+      expect((await stored(tenantIds.lab))?.enabled).toBe(true);
+    });
+    const back = await viewOf(await flip(true));
+    expect(back).toMatchObject({ enabled: true, showing: true, reason: null });
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('13. a link destination shows whatever the modules say; the guards of the switch are the guards of the save', async () => {
+    const asset = await labCover();
+    const link = full(asset, {
+      destinationKind: 'link',
+      pageKey: null,
+      linkUrl: 'https://example.com/x',
+    });
+    expect((await save(link)).status).toBe(200);
+    await withLabModule('events', false, async () => {
+      expect(await viewOf(await flip(true))).toMatchObject({
+        enabled: true,
+        showing: true,
+        reason: null,
+      });
+    });
+    expect((await flip(false)).status).toBe(200);
+
+    for (const [label, token] of [
+      ['member', tokens.labMember],
+      ['support', tokens.labSupport],
+    ] as const) {
+      const res = await flip(true, token);
+      expect(res.status, label).toBe(403);
+      expect((await envelope(res)).error.code, label).toBe('FORBIDDEN');
+    }
+    expect((await flip(true, '')).status).toBe(401);
+    await withLabModule('social', false, async () => {
+      const res = await flip(true);
+      expect(res.status).toBe(404);
+      expect((await envelope(res)).error.code).toBe('MODULE_DISABLED');
+    });
+    await withLabModule('feed', false, async () => {
+      const res = await flip(true);
+      expect(res.status).toBe(404);
+      expect((await envelope(res)).error.code).toBe('MODULE_DISABLED');
+    });
+    const wrongHost = await flip(true, tokens.demoAdmin, HOSTS.lab);
+    expect(wrongHost.status).toBe(403);
+    expect((await envelope(wrongHost)).error.code).toBe('TENANT_HOST_MISMATCH');
+    const demoOff = await flip(true, tokens.demoAdmin, HOSTS.demo);
+    expect(demoOff.status).toBe(404);
+    expect((await envelope(demoOff)).error.code).toBe('MODULE_DISABLED');
+    // None of the refused calls switched the banner on; the admin's own 200 is the positive control.
+    expect((await stored(tenantIds.lab))?.enabled).toBe(false);
+    expect((await flip(true)).status).toBe(200);
+    expect((await stored(tenantIds.lab))?.enabled).toBe(true);
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('14. the switch body is exactly { enabled: boolean }', async () => {
+    for (const bad of [{}, { enabled: 'yes' }, { enabled: true, extra: 1 }, { enabled: null }]) {
+      const res = await call('PUT', `${SAVE}/enabled`, tokens.labAdmin, bad);
+      expect(res.status, JSON.stringify(bad)).toBe(400);
+      expect((await envelope(res)).error.code).toBe('VALIDATION_FAILED');
+    }
+    expect(await rowCount(tenantIds.lab)).toBe(0);
+  });
+});

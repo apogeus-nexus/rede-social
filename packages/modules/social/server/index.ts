@@ -11,5 +11,6 @@ export {
   listFollowers,
   listFollowing,
   saveExplorarBanner,
+  setExplorarBannerEnabled,
   unfollowMember,
 } from './service';

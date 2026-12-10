@@ -545,12 +545,13 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
   'GET /v1/social/me/followers': { case: 'phase 09 sweep: social follows' },
   'GET /v1/social/me/following': { case: 'phase 09 sweep: social follows' },
   'GET /v1/social/members/:membershipId': { case: 'phase 09 sweep: social follows' },
-  // 12.9-03 (BANNER-05..10, BANNER-19, T-12.9-11, T-12.9-12): the Explorar banner's admin write. The tenant admin
+  // 12.9-03 (BANNER-05..10, BANNER-19, T-12.9-11, T-12.9-12): the Explorar banner's admin write and its switch. The tenant admin
   // saves its OWN row only: a rede-demo admin saving never changes the rede-lab row, the same text in both
   // tenants is two rows, an image of the other tenant is the bare 404, and a session of either tenant on the
   // other host is refused with 403 TENANT_HOST_MISMATCH, beside each positive control. The pgTAP side (the
   // admin-only insert and update policies, no delete policy) is `246-social-explorar-banner.sql`.
   'PUT /v1/social/admin/explorar-banner': { case: 'phase 12.9 sweep: explorar banner' },
+  'PUT /v1/social/admin/explorar-banner/enabled': { case: 'phase 12.9 sweep: explorar banner' },
   // ── /v1/payments (09.1, the Pagamentos admin API) ────────────────────────────────────────────
   // 09.1-09 (PAY-01, PAY-29, T-09.1-40): the overview names nothing of the other tenant, the preview
   // counts only this tenant's members and a session of the other tenant on this host is refused with

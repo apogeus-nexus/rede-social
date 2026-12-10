@@ -7,6 +7,7 @@ import { requirePermission } from '@rede-social/core/server/rbac/permissions';
 import {
   explorarBannerAdminAnswerSchema,
   explorarBannerSaveBodySchema,
+  explorarBannerSwitchBodySchema,
   followResultSchema,
   followStateBodySchema,
   followStateSchema,
@@ -24,6 +25,7 @@ import {
   listFollowers,
   listFollowing,
   saveExplorarBanner,
+  setExplorarBannerEnabled,
   unfollowMember,
 } from './service';
 
@@ -229,6 +231,30 @@ const putExplorarBannerRoute = createRoute({
   },
 });
 
+const putExplorarBannerEnabledRoute = createRoute({
+  method: 'put',
+  path: '/admin/explorar-banner/enabled',
+  middleware: [requirePermission(SOCIAL_PERMISSIONS.bannerManage)] as const,
+  request: {
+    body: {
+      content: { 'application/json': { schema: explorarBannerSwitchBodySchema } },
+      required: true,
+    },
+  },
+  responses: {
+    200: {
+      description:
+        'The banner after the switch, taking effect at once with no draft step. `{ enabled: false }` always works and keeps every saved part; `{ enabled: true }` works only while the four saved parts are present and valid. Both are idempotent: a repeat answers the same 200. Turning on a banner whose page is off is accepted (it is on but not showing: `showing` false, `reason` `page_off`, D-954).',
+      content: { 'application/json': { schema: explorarBannerAdminAnswerSchema } },
+    },
+    400: {
+      description:
+        '`VALIDATION_FAILED` with `details.banner = incomplete` when `enabled: true` is asked while any part is missing or invalid, whichever it is (a tenant with no saved banner included). Nothing changes. A body that is not exactly `{ enabled: boolean }` is a generic `details.issues` list.',
+    },
+    ...BANNER_ERRORS,
+  },
+});
+
 export const socialRoutes = social
   .openapi(followRoute, async (c) => {
     const result = await followMember(c.get('ctx'), c.req.valid('param').membershipId);
@@ -262,6 +288,11 @@ export const socialRoutes = social
   })
   .openapi(putExplorarBannerRoute, async (c) => {
     const view = await saveExplorarBanner(c.get('ctx'), c.req.valid('json'));
+    c.header('Cache-Control', 'no-store');
+    return c.json(view, 200);
+  })
+  .openapi(putExplorarBannerEnabledRoute, async (c) => {
+    const view = await setExplorarBannerEnabled(c.get('ctx'), c.req.valid('json').enabled);
     c.header('Cache-Control', 'no-store');
     return c.json(view, 200);
   });
