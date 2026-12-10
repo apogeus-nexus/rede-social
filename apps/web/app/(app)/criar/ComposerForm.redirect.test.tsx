@@ -91,8 +91,16 @@ const composer = catalogs.feed.composer as Record<string, unknown>;
 const redirect = composer.redirect as {
   add: string;
   label: string;
-  destination: { linkLabel: string };
-  errors: { linkRequired: string; labelRequired: string };
+  destination: {
+    group: string;
+    page: string;
+    link: string;
+    pageLabel: string;
+    pagePlaceholder: string;
+    linkLabel: string;
+  };
+  preview: { group: string; caption: string };
+  errors: { linkRequired: string; labelRequired: string; pageRequired: string };
 };
 const PUBLISH = composer.publish as string;
 const CAPTION_LABEL = composer.captionLabel as string;
@@ -105,6 +113,10 @@ const publishButton = () => screen.getByRole('button', { name: PUBLISH }) as HTM
 const addRow = () => screen.getByRole('button', { name: redirect.add });
 const labelField = () => screen.getByLabelText(redirect.label) as HTMLInputElement;
 const linkField = () => screen.getByLabelText(redirect.destination.linkLabel) as HTMLInputElement;
+
+/** What the form handed the create action on its first call. */
+const sentBody = () =>
+  (createPost.mock.calls[0]?.[0] ?? {}) as { redirect?: Record<string, unknown> };
 
 function type(field: HTMLElement, value: string) {
   fireEvent.change(field, { target: { value } });
@@ -207,5 +219,159 @@ describe('ComposerForm - the administrator "Botão" block, link kind (REDIR-05, 
     expect(screen.queryByRole('button', { name: redirect.add })).toBeNull();
     expect(screen.queryByLabelText(redirect.label)).toBeNull();
     expect(screen.queryByLabelText(redirect.destination.linkLabel)).toBeNull();
+  });
+});
+
+/** Task 2: the page kind, the segment memory, the picker's list and the inert preview. */
+const PAGES = [
+  { key: 'loja', label: 'Loja', available: true },
+  { key: 'eventos', label: 'Eventos', available: false },
+  { key: 'cursos', label: 'Cursos', available: true },
+];
+
+const segment = (name: string) => screen.getByRole('button', { name });
+const pageSelect = () => screen.getByLabelText(redirect.destination.pageLabel) as HTMLSelectElement;
+const optionTexts = () => Array.from(pageSelect().options).map((option) => option.textContent);
+
+describe('ComposerForm - the page kind and the picker (D-973, A-UI-14)', () => {
+  it('S1: switching the segment keeps the other segment value, and only the chosen kind is sent', async () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" redirectPages={PAGES} />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+
+    // the first segment is the page kind when the tenant has a page on
+    fireEvent.change(pageSelect(), { target: { value: 'loja' } });
+    fireEvent.click(segment(redirect.destination.link));
+    type(linkField(), LINK);
+    fireEvent.click(segment(redirect.destination.page));
+    expect(pageSelect().value).toBe('loja');
+    fireEvent.click(segment(redirect.destination.link));
+    expect(linkField().value).toBe(LINK);
+
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+    expect(sentBody().redirect).toEqual({ label: LABEL, destinationKind: 'link', linkUrl: LINK });
+  });
+
+  it('S2: the options are exactly the available pages, in the supplied order, after the placeholder', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" redirectPages={PAGES} />);
+    fireEvent.click(addRow());
+
+    expect(optionTexts()).toEqual([redirect.destination.pagePlaceholder, 'Loja', 'Cursos']);
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['no list at all', undefined],
+  ])(
+    'S3: with %s the select shows its placeholder only and the link kind still works',
+    async (_name, pages) => {
+      render(
+        <ComposerForm
+          mode="create"
+          tenantName="Rede Demo"
+          {...(pages ? { redirectPages: pages } : {})}
+        />,
+      );
+      typeCaption('Olá, comunidade');
+      fireEvent.click(addRow());
+      fireEvent.click(segment(redirect.destination.page));
+      expect(optionTexts()).toEqual([redirect.destination.pagePlaceholder]);
+
+      fireEvent.click(segment(redirect.destination.link));
+      type(labelField(), LABEL);
+      type(linkField(), LINK);
+      fireEvent.click(publishButton());
+      await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+      expect(sentBody().redirect).toEqual({
+        label: LABEL,
+        destinationKind: 'link',
+        linkUrl: LINK,
+      });
+    },
+  );
+
+  it('S4: a chosen page sends the key and no address', async () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" redirectPages={PAGES} />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+    type(labelField(), 'Ver a loja');
+    fireEvent.change(pageSelect(), { target: { value: 'cursos' } });
+
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+    const redirectBody = sentBody().redirect;
+    expect(redirectBody).toEqual({
+      label: 'Ver a loja',
+      destinationKind: 'page',
+      pageKey: 'cursos',
+    });
+    expect(redirectBody).not.toHaveProperty('linkUrl');
+  });
+
+  it('S5: a label and no page shows the page line at once and disables the submit', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" redirectPages={PAGES} />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+    type(labelField(), 'Ver a loja');
+
+    expect(screen.getByText(redirect.errors.pageRequired).getAttribute('role')).toBe('alert');
+    expect(publishButton().disabled).toBe(true);
+  });
+});
+
+describe('ComposerForm - the inert preview (UI-D-968)', () => {
+  const previewGroup = () => screen.queryByRole('group', { name: redirect.preview.group });
+
+  it('P1: drawn only when the label and a valid destination are both there', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+    expect(previewGroup()).toBeNull();
+
+    type(labelField(), LABEL);
+    expect(previewGroup()).toBeNull();
+
+    type(linkField(), 'http://exemplo.com');
+    expect(previewGroup()).toBeNull();
+
+    type(linkField(), LINK);
+    const group = previewGroup();
+    expect(group).not.toBeNull();
+    expect(group?.textContent).toContain(LABEL);
+    expect(group?.textContent).toContain(redirect.preview.caption);
+  });
+
+  it('P2: the preview is the module row in inert mode: no anchor, no tab stop, hidden from the reader', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+
+    const row = screen.getByTestId('post-redirect-row');
+    expect(row.getAttribute('data-mode')).toBe('preview');
+    expect(row.getAttribute('aria-hidden')).toBe('true');
+    expect(row.tagName).toBe('DIV');
+    expect(previewGroup()?.querySelector('a')).toBeNull();
+    expect(previewGroup()?.querySelector('[tabindex]')).toBeNull();
+  });
+
+  it('P3: typing announces nothing (the polite region stays empty)', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+
+    const polite = document.querySelector('[data-composer-redirect] [aria-live="polite"]');
+    expect(polite?.textContent).toBe('');
+  });
+
+  it('P4: a page button previews with the typed label too', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" redirectPages={PAGES} />);
+    fireEvent.click(addRow());
+    type(labelField(), 'Ver a loja');
+    fireEvent.change(pageSelect(), { target: { value: 'loja' } });
+
+    expect(previewGroup()?.textContent).toContain('Ver a loja');
   });
 });
