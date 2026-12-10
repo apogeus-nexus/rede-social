@@ -248,6 +248,18 @@ export function postCardView(
         ? base.author
         : { ...base.author, adminLabel, ...(adminIcon === null ? {} : { adminIcon }) },
     createdAtAbsolute: absoluteTimeFormatter(timeZone).format(new Date(post.createdAt)),
+    // 12.10-06 (D-971, D-973, REDIR-18/31/32): the admin's button, here ALONE (never in `postCardBase`,
+    // which Reels share), by its three keys only, and only when the wire has one: an older API never sends
+    // it and no key is invented. The author-only `redirectDraft` is NOT carried.
+    ...(post.redirect
+      ? {
+          redirect: {
+            label: post.redirect.label,
+            href: post.redirect.href,
+            external: post.redirect.external,
+          },
+        }
+      : {}),
   };
 }
 

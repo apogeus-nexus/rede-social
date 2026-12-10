@@ -75,8 +75,26 @@ export type PostMediaProps = {
    * the card (the host opens Reels at it). Absent, one tap pauses or plays.
    */
   onOpenVideo?: () => void;
+  /**
+   * 12.10-06 (D-970, REDIR-20): drawn directly under the visual band, BEFORE the attachments and the link
+   * card (the post's redirect row). Never drawn when the post has no band: the card then places the same
+   * node after the caption, so a text-only post's row is not stranded above its own caption.
+   */
+  afterBand?: ReactNode;
   labels: PostMediaLabels;
 };
+
+/**
+ * Whether a post has a VISUAL band (a gallery with at least one image, or a video whose element exists):
+ * exactly the two conditions `PostMedia` renders on, so the card's placement of the redirect row and the
+ * renderer cannot disagree (12.10-06, D-970).
+ */
+export function hasVisualBand(
+  media: Pick<PostMediaProps, 'mediaKind' | 'images' | 'video'>,
+): boolean {
+  if (media.mediaKind === 'video') return media.video !== undefined;
+  return media.mediaKind === 'gallery' && media.images.length > 0;
+}
 
 /**
  * What the post hands its INJECTED player (the Instagram-style feed video, 2026-10-05). The player
@@ -130,6 +148,7 @@ export function PostMedia({
   linkPreview,
   onDoubleTapLike,
   onOpenVideo,
+  afterBand,
   labels,
 }: PostMediaProps): ReactNode {
   const stripRef = useRef<HTMLDivElement | null>(null);
@@ -223,6 +242,7 @@ export function PostMedia({
             {video}
           </PostVideoGesturesContext.Provider>
         </div>
+        {afterBand}
         {attachmentList}
         {linkCard}
       </>
@@ -288,6 +308,7 @@ export function PostMedia({
             {images[Math.min(active, lastIndex)]?.label ?? ''}
           </span>
         </DoubleTapHeart>
+        {afterBand}
         {attachmentList}
         {linkCard}
       </>

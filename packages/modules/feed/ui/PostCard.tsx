@@ -16,7 +16,8 @@ import { buildPostMeta, type CountTemplates, formatCountLabel } from './meta';
 import { PostActions, type PostActionsShow } from './PostActions';
 import { PostCaption } from './PostCaption';
 import { PostHeader } from './PostHeader';
-import { PostMedia, type PostMediaImage, type PostMediaLabels } from './PostMedia';
+import { hasVisualBand, PostMedia, type PostMediaImage, type PostMediaLabels } from './PostMedia';
+import { RedirectRow } from './RedirectRow';
 
 /**
  * One post, ready to render. The module's UI is PRESENTATIONAL: it fetches nothing, formats no date
@@ -148,6 +149,12 @@ export type PostCardView = {
    * the card, when given, wins.
    */
   actions?: PostCardActions;
+  /**
+   * 12.10-06 (D-969..D-973, REDIR-18): the admin's button as the API sent it, copied through by its three
+   * keys and never invented (absent = no button, which is also what an API that predates it sends). The
+   * address is only ever the anchor's `href`, never shown. Absent, the card draws no extra node.
+   */
+  redirect?: { label: string; href: string; external: boolean };
 };
 
 /** The three controls of the card's action row, as booleans (11.1-14, UI-D-888). */
@@ -185,6 +192,11 @@ export type PostCardLabels = {
   comments: CountTemplates;
   edited: string;
   media: PostMediaLabels;
+  /**
+   * 12.10-06 (REDIR-19, REDIR-36): the screen-reader-only suffix of an external redirect row, with its own
+   * leading space. Optional so a host that predates the button needs no edit; absent reads as empty.
+   */
+  redirectNewTab?: string;
 };
 
 export type PostCardProps = {
@@ -377,6 +389,20 @@ export function PostCard({
     editedLabel: post.edited ? labels.edited : null,
   });
 
+  // 12.10-06 (D-969, D-970): ONE row node, built once. With a visual band it rides the band's `afterBand`
+  // slot (under the band, before the attachments, the link card and the caption); with none it follows the
+  // caption with 12 px above it (the sketch's measured addition). Outside `DoubleTapHeart`, and it calls
+  // no handler of the card, so a tap on it never opens, likes or comments (D-982).
+  const redirectRow = post.redirect ? (
+    <RedirectRow
+      label={post.redirect.label}
+      href={post.redirect.href}
+      external={post.redirect.external}
+      newTabLabel={labels.redirectNewTab ?? ''}
+    />
+  ) : null;
+  const rowUnderBand = redirectRow !== null && hasVisualBand(post.media);
+
   return (
     // `role="article"` on the shipped `Card` surface rather than a nested `<article>`: the card IS
     // the post, and one element with an accessible name reads better than a div wrapping a landmark.
@@ -415,6 +441,7 @@ export function PostCard({
         linkPreview={post.media.linkPreview}
         onDoubleTapLike={readOnly || !show.like ? undefined : toggle}
         onOpenVideo={onOpenVideo && !readOnly ? openVideo : undefined}
+        afterBand={rowUnderBand ? redirectRow : undefined}
         labels={labels.media}
       />
       <PostCaption
@@ -423,6 +450,11 @@ export function PostCard({
         moreLabel={labels.more}
         highlight={highlight}
       />
+      {redirectRow !== null && !rowUnderBand ? (
+        <div data-testid="post-redirect-row-wrap" className="pt-3">
+          {redirectRow}
+        </div>
+      ) : null}
 
       {readOnly || rowless ? (
         // UI-D-374: the same row and gutter, no controls at all, the segments as plain text on the
