@@ -718,8 +718,8 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [ ] **REDIR-23**: a member's story publish that names a button is refused with 400 `VALIDATION_FAILED` and `details.story = member_no_redirect`; no row is written, and the story composer has no row for a member *(D-966, D-967)*
 - [x] **REDIR-24**: the table refuses the member lane that sets the story button columns (the update guard is an allow-list and an insert CHECK ties the button to `visibility = 'tenant'`) *(D-967)*
 - [ ] **REDIR-25**: no route and no web action edits a published story: the button is fixed at publish, a wrong link is fixed by deleting the story and publishing again, and the admin's history marks the stories that carry a button *(D-978)*
-- [ ] **REDIR-26**: the story pill is a sibling OUTSIDE the gesture stage; a tap on it neither advances nor goes back, pauses the story and opens the link in a new tab with `rel="noopener noreferrer"`, and the pause is released when the member returns *(D-975, D-976)*
-- [ ] **REDIR-27**: a story saved in a highlight keeps its button: the highlight read and the highlight viewer return the same `redirect` *(D-979)*
+- [x] **REDIR-26**: the story pill is a sibling OUTSIDE the gesture stage; a tap on it neither advances nor goes back, pauses the story and opens the link in a new tab with `rel="noopener noreferrer"`, and the pause is released when the member returns *(D-975, D-976)*
+- [x] **REDIR-27**: a story saved in a highlight keeps its button: the highlight read and the highlight viewer return the same `redirect` *(D-979)*
 - [ ] **REDIR-28**: the "Botão" row and sheet of the story composer and the "Botão" block of the post composer and edit screen are drawn for the administrator only; the block is all or none, a refusal keeps every typed value and names the field, and "Remover botão" is local until the screen's own submit *(D-966, D-967, D-977, D-980)*
 - [x] **REDIR-29**: the Explorar banner's behaviour and tests are unchanged after the shared rule is lifted to the kernel: names, limits, issue words and parse results of the banner are identical *(D-968)*
 - [x] **REDIR-30**: the destination rule has ONE definition (the kernel); `feed`, `stories` and `social` import it from there and no module imports another *(MOD-01..05)*
@@ -1641,8 +1641,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-23 | Phase 12.10 (plans 04, 11, 12) | Pending |
 | REDIR-24 | Phase 12.10 (plan 02) | Complete |
 | REDIR-25 | Phase 12.10 (plans 04, 12) | Pending |
-| REDIR-26 | Phase 12.10 (plan 10) | Pending |
-| REDIR-27 | Phase 12.10 (plans 04, 10) | Pending |
+| REDIR-26 | Phase 12.10 (plan 10) | Complete |
+| REDIR-27 | Phase 12.10 (plans 04, 10) | Complete |
 | REDIR-28 | Phase 12.10 (plans 07, 08, 09, 11, 12) | Pending |
 | REDIR-29 | Phase 12.10 (plan 01) | Complete |
 | REDIR-30 | Phase 12.10 (plan 01) | Complete |

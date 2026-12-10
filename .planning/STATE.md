@@ -4,16 +4,16 @@ current_phase: "12.10"
 current_phase_name: Botão de redirecionamento em posts e stories
 current_plan: 7
 status: executing
-stopped_at: Completed 12.10-06-PLAN.md
-last_updated: "2026-12-10T22:04:00.499Z"
+stopped_at: Completed 12.10-10-PLAN.md
+last_updated: "2026-12-10T22:11:18.385Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.10 execution started
-state_head: 00875690364278f4eef47cb08009d981f285ab0f
+state_head: 11d553833b39644096167e6a33da2d8e8c278ce6
 progress:
   total_phases: 41
   completed_phases: 0
   total_plans: 594
-  completed_plans: 559
+  completed_plans: 560
   percent: 0
 ---
 
@@ -458,6 +458,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.10 P04 | 6 min | 3 tasks | 9 files |
 | Phase 12.10 P05 | 10 min | 3 tasks | 9 files |
 | Phase 12.10 P06 | 22 min | 3 tasks | 13 files |
+| Phase 12.10 P10 | 12 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -1307,6 +1308,7 @@ Recent decisions affecting current work:
 - [Phase 12.10]: 12.10-03: toPost takes the enabled module set as a required parameter, read before every transaction; the wire key redirect is omitted, never null — A missed call site is a typecheck error; a button-less post stays byte-identical so either release order of web and API parses
 - [Phase 12.10]: 12.10-04: a story's redirect button is admin_tenant-only (role check, no permission), refused member_no_redirect before any statement; wire key {label, href} omitted never null; no story edit route
 - [Phase 12.10]: 12.10-06: the post row's in-app anchor is a plain same-tab <a> (module convention, MOD-02), not next/link; no-band row sits in a pt-3 (12 px) wrapper; A-UI-1 text-brand kept with the measured contrast failures named
+- [Phase 12.10]: 12.10-10: story pill = brand buttonClasses md + rounded-full max-w-full h-auto min-h-11 py-2 (sketch addition); one linkPaused source OR-ed into paused, released by visibility, window focus, a skip and unmount; storyViewerItem is the one place the wire redirect enters the viewer — Keeps the pill outside the gesture stage and the button identical on every story surface
 
 ### Pending Todos
 
@@ -1458,6 +1460,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T22:04:00.066Z
-Stopped at: Completed 12.10-06-PLAN.md
+Last session: 2026-12-10T22:11:17.971Z
+Stopped at: Completed 12.10-10-PLAN.md
 Resume file: None
