@@ -100,9 +100,18 @@ const redirect = composer.redirect as {
     linkLabel: string;
   };
   preview: { group: string; caption: string };
-  errors: { linkRequired: string; labelRequired: string; pageRequired: string };
+  remove: string;
+  removed: string;
+  errors: {
+    linkRequired: string;
+    labelRequired: string;
+    labelTooLong: string;
+    pageRequired: string;
+  };
 };
 const PUBLISH = composer.publish as string;
+const CLOSE = composer.close as string;
+const DISCARD_TITLE = (composer.discard as { title: string }).title;
 const CAPTION_LABEL = composer.captionLabel as string;
 
 const LABEL = 'Saiba mais';
@@ -373,5 +382,222 @@ describe('ComposerForm - the inert preview (UI-D-968)', () => {
     fireEvent.change(pageSelect(), { target: { value: 'loja' } });
 
     expect(previewGroup()?.textContent).toContain('Ver a loja');
+  });
+});
+
+/** Task 3: removal, discard, order and focus, the counter and the errors, and the catalog proof. */
+const removeButton = () => screen.getByRole('button', { name: redirect.remove });
+const polite = () => document.querySelector('[data-composer-redirect] [aria-live="polite"]');
+
+describe('ComposerForm - removal (UI-D-969, A-UI-12)', () => {
+  it('X1: "Remover botão" clears the fields, collapses to the add row, announces and returns focus, with no dialog', async () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+
+    fireEvent.click(removeButton());
+
+    expect(screen.queryByLabelText(redirect.label)).toBeNull();
+    expect(screen.queryByLabelText(redirect.destination.linkLabel)).toBeNull();
+    expect(document.activeElement).toBe(addRow());
+    expect(polite()?.textContent).toBe(redirect.removed);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    // the fields are really cleared: reopening shows them empty, and the next submit carries no button
+    fireEvent.click(addRow());
+    expect(labelField().value).toBe('');
+    expect(linkField().value).toBe('');
+    expect(polite()?.textContent).toBe('');
+    fireEvent.click(removeButton());
+
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+    expect(createPost.mock.calls[0]?.[0]).not.toHaveProperty('redirect');
+  });
+});
+
+describe('ComposerForm - dirty and discard (D-969)', () => {
+  it('D1: a typed button and nothing else asks the discard question on close', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+
+    fireEvent.click(screen.getByRole('button', { name: CLOSE }));
+    expect(screen.getByText(DISCARD_TITLE)).toBeTruthy();
+  });
+
+  it('D2: a half-filled button is an edit too', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+
+    fireEvent.click(screen.getByRole('button', { name: CLOSE }));
+    expect(screen.getByText(DISCARD_TITLE)).toBeTruthy();
+  });
+
+  it('D3: the block open and empty does not ask', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+
+    fireEvent.click(screen.getByRole('button', { name: CLOSE }));
+    expect(screen.queryByText(DISCARD_TITLE)).toBeNull();
+  });
+});
+
+describe('ComposerForm - order and focus (EDGE-REDIR-28 ordering)', () => {
+  it('O1: the block follows the Attachments block in document order', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    const attachments = screen.getByTestId('composer-add-file');
+    const block = screen.getByTestId('composer-add-redirect');
+
+    expect(
+      attachments.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('O2: the label error is listed before the destination error', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+    type(labelField(), 'a'.repeat(25));
+
+    const alerts = screen.getAllByRole('alert').map((node) => node.textContent);
+    expect(alerts).toEqual([redirect.errors.labelTooLong, redirect.errors.linkRequired]);
+  });
+});
+
+describe('ComposerForm - the counter and the error wiring (UIC-E3 long-text)', () => {
+  const counter = () => document.getElementById('composer-redirect-label-counter') as HTMLElement;
+
+  it('C1: the counter reads the code point count and the danger ink starts at 24', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+
+    type(labelField(), LABEL);
+    expect(counter().textContent).toBe('10/24');
+    expect(counter().className).not.toContain('text-danger');
+
+    type(labelField(), '😀'.repeat(24));
+    expect(counter().textContent).toBe('24/24');
+    expect(counter().className).toContain('text-danger');
+    // 24 emoji are 24, so no over-the-cap line shows (the over-the-cap case below is the 25th)
+    expect(screen.queryByText(redirect.errors.labelTooLong)).toBeNull();
+  });
+
+  it('C2: the label field has no native length attribute', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+
+    expect(labelField().hasAttribute('maxlength')).toBe(false);
+  });
+
+  it('C3: a 25th code point shows the over-the-cap line, wired by aria-describedby', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+    type(labelField(), '😀'.repeat(25));
+
+    expect(counter().textContent).toBe('25/24');
+    const line = screen.getByText(redirect.errors.labelTooLong);
+    expect(line.getAttribute('role')).toBe('alert');
+    expect(labelField().getAttribute('aria-describedby')).toContain(line.id);
+    expect(labelField().getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('C4: the address line is an alert wired to its field', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+
+    const line = screen.getByText(redirect.errors.linkRequired);
+    expect(line.getAttribute('role')).toBe('alert');
+    expect(linkField().getAttribute('aria-describedby')).toContain(line.id);
+  });
+});
+
+/**
+ * UI-D-959's forbidden words, read from the UI-SPEC into a local constant: an ad, promotion, sponsorship or campaign
+ * word, the call-to-action acronym, a tap or view count, and a dismiss word for the button. Compared whole-word,
+ * case- and accent-insensitively, so a later catalog edit that adds one trips this test.
+ */
+const FORBIDDEN = [
+  /\banunci\w*/,
+  /\bpropaganda\b/,
+  /\bpublicidade\b/,
+  /\bpatrocin\w*/,
+  /\bpromo\w*/,
+  /\bcampanha\w*/,
+  /\bcta\b/,
+  /\btoques?\b/,
+  /\bcliques?\b/,
+  /\bvisualiza\w*/,
+  /\bfech\w*/,
+  /\bdispens\w*/,
+];
+
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+function leaves(node: unknown, path: string): [string, unknown][] {
+  if (node !== null && typeof node === 'object') {
+    return Object.entries(node).flatMap(([key, value]) => leaves(value, `${path}.${key}`));
+  }
+  return [[path, node]];
+}
+
+describe('the composer.redirect catalog (REDIR-36, UI-D-959)', () => {
+  const entries = leaves(composer.redirect, 'composer.redirect');
+
+  it('K1: every leaf is a non-empty string', () => {
+    expect(entries.length).toBeGreaterThanOrEqual(30);
+    for (const [path, value] of entries) {
+      expect([path, typeof value]).toEqual([path, 'string']);
+      expect([path, String(value).trim() === '']).toEqual([path, false]);
+    }
+  });
+
+  it('K2: the ten anchor sentences are the UI-SPEC ones, verbatim', () => {
+    const r = composer.redirect as Record<string, unknown> & {
+      destination: Record<string, string>;
+      preview: Record<string, string>;
+      errors: Record<string, string>;
+    };
+    expect({
+      add: r.add,
+      remove: r.remove,
+      removed: r.removed,
+      label: r.label,
+      group: r.destination.group,
+      page: r.destination.page,
+      link: r.destination.link,
+      previewGroup: r.preview.group,
+      labelRequired: r.errors.labelRequired,
+      linkNotHttps: r.errors.linkNotHttps,
+    }).toEqual({
+      add: 'Adicionar botão',
+      remove: 'Remover botão',
+      removed: 'Botão removido.',
+      label: 'Texto do botão',
+      group: 'Para onde o botão leva',
+      page: 'Página do app',
+      link: 'Link externo',
+      previewGroup: 'Prévia do botão',
+      labelRequired: 'Escreva o texto do botão.',
+      linkNotHttps: 'O endereço precisa começar com https://.',
+    });
+  });
+
+  it('K3: none of the forbidden words appears in any sentence of the subtree', () => {
+    for (const [path, value] of entries) {
+      const text = fold(String(value));
+      for (const word of FORBIDDEN) {
+        expect([path, word.test(text)]).toEqual([path, false]);
+      }
+    }
   });
 });
