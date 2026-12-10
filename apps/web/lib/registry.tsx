@@ -114,6 +114,7 @@ export function postCardLabels(tf: Translator): PostCardLabels {
     comments: { one: tf.raw('meta.comments.one'), other: tf.raw('meta.comments.other') },
     edited: tf('meta.edited'),
     media: { carousel: tf('gallery.carousel'), attachmentError: tf('errors.generic') },
+    redirectNewTab: tf('card.redirectNewTab'),
   };
 }
 

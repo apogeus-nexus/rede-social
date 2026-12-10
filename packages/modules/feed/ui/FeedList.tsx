@@ -130,6 +130,8 @@ export type FeedListLabels = {
   likes: CountTemplates;
   comments: CountTemplates;
   edited: string;
+  /** 12.10-06 (REDIR-19, REDIR-36): the screen-reader suffix of an external redirect row; optional for older hosts. */
+  redirectNewTab?: string;
   emptyTitle: string;
   /** Shown to a member: the community's posts will appear here. */
   emptyBody: string;
@@ -650,6 +652,9 @@ export function FeedList({
                 comments: labels.comments,
                 edited: labels.edited,
                 media: { carousel: labels.carousel, attachmentError: labels.attachmentError },
+                ...(labels.redirectNewTab === undefined
+                  ? {}
+                  : { redirectNewTab: labels.redirectNewTab }),
               }}
               suppressCommunity={suppressCommunity}
               onLike={onLike}

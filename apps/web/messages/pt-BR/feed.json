@@ -105,6 +105,9 @@
       },
       "edited": "editado"
     },
+    "card": {
+      "redirectNewTab": " (abre em uma nova aba)"
+    },
     "comments": {
       "title": "Comentários",
       "close": "Fechar comentários",
