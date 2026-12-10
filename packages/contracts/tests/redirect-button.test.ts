@@ -1,10 +1,4 @@
 import { describe, expect, it } from 'vitest';
-// The banner's aliases (REDIR-29) are read through the real social contract file, the way the app tier does.
-import {
-  EXPLORAR_BANNER_PAGE_KEYS,
-  EXPLORAR_BANNER_PAGES,
-  normalizeBannerText,
-} from '../../modules/social/contracts';
 import type { ModuleKey } from '../src/modules';
 import {
   normalizeRedirectText,
@@ -415,28 +409,16 @@ describe('the read-time reducers (D-973, D-982; REDIR-05)', () => {
   });
 });
 
-describe('the banner is the same rule (REDIR-29, REDIR-30; EDGE-REDIR-29)', () => {
-  it('normalizeBannerText agrees with normalizeRedirectText on the edge table', () => {
-    const table = [
-      '',
-      '   ',
-      'é',
-      'a\r\nb',
-      'a b',
-      'a\t\t\tb',
-      'a\uD800b',
-      'a\uDC00',
-      'a'.repeat(24),
-      'a'.repeat(25),
-    ];
-    for (const value of table) {
-      expect(normalizeBannerText(value)).toBe(normalizeRedirectText(value));
-    }
-    expect(normalizeBannerText).toBe(normalizeRedirectText);
-  });
-
-  it('shares the same page array and key list with the kernel', () => {
-    expect(EXPLORAR_BANNER_PAGES).toBe(REDIRECT_PAGES);
-    expect(EXPLORAR_BANNER_PAGE_KEYS).toBe(REDIRECT_PAGE_KEYS);
+describe('the one-paragraph normaliser (EDGE-REDIR-01, EDGE-REDIR-29)', () => {
+  it('folds whitespace, controls and unpaired surrogates, then composes to NFC', () => {
+    expect(normalizeRedirectText('')).toBe('');
+    expect(normalizeRedirectText('   ')).toBe('');
+    expect(normalizeRedirectText('é')).toBe('é');
+    expect(normalizeRedirectText('a\r\nb')).toBe('a b');
+    expect(normalizeRedirectText('a b')).toBe('a b');
+    expect(normalizeRedirectText('a\t\t\tb')).toBe('a b');
+    expect(normalizeRedirectText('a\uD800b')).toBe('a b');
+    expect(normalizeRedirectText('a\uDC00')).toBe('a');
+    expect(normalizeRedirectText('\u0000\u0007')).toBe('');
   });
 });
