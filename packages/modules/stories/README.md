@@ -54,6 +54,26 @@ carries another member's user id: `authorUserId` is null unless the caller is th
 author as `author { membershipId, displayName, avatarUrl }` (A7; the web deploys first for this one change). The own
 history is `GET /v1/stories/mine`; the catalog of places a caller may curate is scoped by caller.
 
+**Phase 12.10 (the redirect button on a story, D-966, D-967, D-974, D-978, D-979, D-982).** A story published by the
+organization may carry one optional button: a free label of at most 24 code points and an https link. The rule (the label
+cap, the normaliser, the https test and the refusal vocabulary) lives once in the kernel subpath
+`@rede-social/contracts/redirect-button`, which this module imports and never copies; a story has no app-page picker,
+no kind and no page key.
+- **Write.** `publishStorySchema` takes ONE nested optional key `redirect` (the kernel's `{ label, url }` input, whole or
+  absent, or `null`). Only an `admin_tenant` may name it at all: any other caller that names it, a button or `null`, is
+  refused `400 VALIDATION_FAILED` with `details.story = 'member_no_redirect'` as the first refusal of `publishStory`,
+  before any statement runs (the role is the control; no permission was added, and the table's CHECK is the backstop).
+  A half-filled or invalid button is `details.redirect` with one word of the kernel vocabulary and nothing is stored.
+  `publishStory` writes its row with a hand-written insert, so that statement names `redirect_label` and `redirect_url`.
+- **Read.** Every read of a story (the strip, the story page, the admin's history, the author read, a highlight's story
+  list and the publish answer) goes through `storyProjection` and `toStory`, which add the two columns and answer
+  `redirect: { label, href }` (exactly those two keys). The key is OMITTED, never `null`, when the story has no button, so
+  a button-less story is byte-identical to before and either release order of web and API keeps parsing. No statement or
+  join was added, and the strip budget is unchanged.
+- **Fixed at publish (D-978).** No route edits a published story: a wrong link is fixed by deleting the story and
+  publishing again. A story saved into a highlight, at publish or later, keeps its button there (D-979).
+- **No tap is counted:** nothing stores, accepts or returns a view, click or tap counter, a schedule or an editor.
+
 ## Events emitted
 
 - `story.published`: `tenantId`, `storyId`, `authorUserId`, `mediaKind`, `expiresAt`
@@ -83,6 +103,8 @@ history is `GET /v1/stories/mine`; the catalog of places a caller may curate is 
 
 ## Kernel dependencies
 
+- `@rede-social/contracts/redirect-button` (12.10: the story button's `redirectStoryInputSchema`, `reduceStoryRedirect`
+  and `REDIRECT_ISSUE_SET`; a kernel contracts subpath, never a module)
 - `@rede-social/core/db/community-gate`
 - `@rede-social/core/db/rls`
 - `@rede-social/core/db/schema`

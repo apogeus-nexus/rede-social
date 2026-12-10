@@ -427,6 +427,63 @@ describe('GET /v1/stories — the strip query budget (05-05, Pitfall 11)', () =>
        where query ~ 'story_views' and query !~ 'stories'`;
     expect(separateViewReads?.calls ?? 0).toBe(0);
   });
+
+  /**
+   * 12.10-04 (REDIR-15, D-974): the redirect button rides `storyProjection` as two more columns, so a strip that carries a
+   * story WITH a button costs the same ONE statement. The case makes its own fixture (the seeded stories age out of
+   * their 24 hour window), publishes it through the real route so the hand-written insert is exercised, and measures
+   * the strip with the button present: ceiling AND floor, and the button is on the page (not a vacuous pass).
+   */
+  it(`still costs at most ${STORY_LIST_STATEMENT_BUDGET} statement with a story that carries a button`, async () => {
+    const [owner] = await adminSql<{ id: string }[]>`
+      select u.id from public.users u
+        join public.memberships m on m.user_id = u.id
+       where m.tenant_id = ${tenantId}::uuid and m.role = 'admin_tenant' limit 1`;
+    const assetId = crypto.randomUUID();
+    await adminSql`
+      insert into public.media_assets
+        (id, tenant_id, owner_user_id, kind, purpose, status, provider, mime, bytes, variant_widths)
+      values (${assetId}::uuid, ${tenantId}::uuid, ${owner?.id ?? null}::uuid, 'image', 'story', 'ready',
+              'supabase', 'image/webp', 1024, '{640,1080}'::int[])`;
+    const headers = {
+      'x-tenant-host': HOSTS.demo,
+      'content-type': 'application/json',
+    };
+    try {
+      const published = await api.request('/v1/stories', {
+        method: 'POST',
+        headers: { ...headers, authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({
+          mediaAssetId: assetId,
+          mediaKind: 'image',
+          caption: 'Orcamento de story com botao',
+          redirect: { label: 'Saiba mais', url: 'https://example.com/oferta' },
+        }),
+      });
+      expect(published.status).toBe(201);
+
+      await adminSql`select pg_stat_statements_reset()`;
+      const res = await api.request('/v1/stories?limit=10', {
+        headers: { ...headers, authorization: `Bearer ${token}` },
+      });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        items: { mediaAssetId: string; redirect?: { label: string; href: string } }[];
+      };
+      const carrying = body.items.find((item) => item.mediaAssetId === assetId);
+      expect(carrying?.redirect).toEqual({
+        label: 'Saiba mais',
+        href: 'https://example.com/oferta',
+      });
+
+      const calls = await storyCalls();
+      expect(calls).toBeGreaterThan(0);
+      expect(calls).toBeLessThanOrEqual(STORY_LIST_STATEMENT_BUDGET);
+    } finally {
+      await adminSql`delete from public.stories where media_asset_id = ${assetId}::uuid`;
+      await adminSql`delete from public.media_assets where id = ${assetId}::uuid`;
+    }
+  });
 });
 
 /** Sum of `calls` over the story AND highlight tables since the last reset — filtered, never a total. */
