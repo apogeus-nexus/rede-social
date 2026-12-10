@@ -1681,6 +1681,13 @@
       "when": 1796912101120,
       "tag": "20261210141501_social_explorar_banner_truncate",
       "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1796937679073,
+      "tag": "20261210212119_redirect_button_columns",
+      "breakpoints": true
     }
   ]
 }

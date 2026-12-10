@@ -193,6 +193,19 @@ export const stories = pgTable(
     commentCount: integer('comment_count').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    /**
+     * 12.10 (REDIR-22, D-974): the optional redirect button of a story, stored on the row itself. TWO
+     * nullable text columns with no default: a label of 1 to 24 characters and an https address. A story
+     * has no page picker (D-974), so it has no kind and no page key: they would be dead columns.
+     * Written ONLY by the admin lane of the story service (D-965), never from a member request body; the
+     * member update guard (`app.stories_member_update_guard`) is an allow-list (the counters and
+     * `deleted_at`) and so refuses these columns by omission (42501), and
+     * `stories_redirect_audience_chk` refuses a button on a non-`tenant` row at insert (23514). The
+     * database enforces neither NFC nor the userinfo rule of the link: the kernel contract
+     * (`@rede-social/contracts/redirect-button`) does. No column holds a count, a schedule or an editor (D-982).
+     */
+    redirectLabel: text('redirect_label'),
+    redirectUrl: text('redirect_url'),
   },
   (t) => [
     // The strip's query verbatim, tie-breaker included, so `(expires_at, id)` is a TOTAL order the
@@ -226,6 +239,23 @@ export const stories = pgTable(
     // migration, a psql session) cannot invert the window or publish a story already expired.
     check('stories_expiry_window_chk', sql`${t.expiresAt} > ${t.publishedAt}`),
     check('stories_visibility_chk', sql`${t.visibility} in ('tenant','followers')`),
+    // 12.10 (REDIR-22, D-965, D-974): the story button's backstop; the label and the address are both set or both null.
+    check(
+      'stories_redirect_label_chk',
+      sql`${t.redirectLabel} is null or (char_length(${t.redirectLabel}) between 1 and 24 and strpos(${t.redirectLabel}, chr(10)) = 0 and strpos(${t.redirectLabel}, chr(13)) = 0)`,
+    ),
+    check(
+      'stories_redirect_link_chk',
+      sql`${t.redirectUrl} is null or (${t.redirectUrl} ~ '^https://[^[:space:]]+$' and char_length(${t.redirectUrl}) <= 2048)`,
+    ),
+    check(
+      'stories_redirect_whole_chk',
+      sql`(${t.redirectLabel} is null and ${t.redirectUrl} is null) or (${t.redirectLabel} is not null and ${t.redirectUrl} is not null)`,
+    ),
+    check(
+      'stories_redirect_audience_chk',
+      sql`${t.redirectLabel} is null or ${t.visibility} = 'tenant'`,
+    ),
     tenantIsolationPolicy('stories_tenant_isolation'),
     // 10-04 (D-705, MSTORY-04, D-716, D-718; T-10-09): the story AUDIENCE gate. RESTRICTIVE, so it ANDs with
     // `stories_tenant_isolation` and can only NARROW. An organization story passes for everyone. A member

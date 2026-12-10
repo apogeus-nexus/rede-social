@@ -164,6 +164,24 @@ export const feedPosts = pgTable(
      * author's own pin would raise 42501 while an admin's would work.
      */
     pinnedAt: timestamp('pinned_at', { withTimezone: true }),
+    /**
+     * 12.10 (REDIR-05, D-968): the optional redirect button of a post, stored on the row itself so the
+     * feed list keeps its statement count (D-982: nothing is counted, there is no column or table for a
+     * tap, a view, a schedule or an editor). Four nullable text columns with no default: a label of 1 to
+     * 24 characters, a kind (`page` or `link`), the closed page key of a `page` button and the https
+     * address of a `link` button. Written ONLY by the admin lane of the post service, which stamps
+     * them from the validated input and never from a request body of a member (D-965); the member
+     * update guard (`app.feed_posts_member_update_guard`) is an allow-list that does not name these
+     * columns, so a member's update of them is refused by omission (42501), and
+     * `feed_posts_redirect_audience_chk` refuses a button on a non-`tenant` row at insert (23514). The
+     * database enforces neither NFC nor the userinfo rule of the link: the kernel contract
+     * (`@rede-social/contracts/redirect-button`) does. The page key is a CLASS only here: the closed
+     * list is a contract constant, so adding a page is a contract change, never a migration.
+     */
+    redirectLabel: text('redirect_label'),
+    redirectKind: text('redirect_kind'),
+    redirectPageKey: text('redirect_page_key'),
+    redirectUrl: text('redirect_url'),
   },
   (t) => [
     // FEED-02's list query verbatim, tie-breaker included, so `(created_at, id)` is a TOTAL order the
@@ -286,6 +304,34 @@ export const feedPosts = pgTable(
       .on(t.tenantId, t.createdAt.desc().nullsFirst(), t.id.desc().nullsFirst())
       .where(sql`visibility = 'tenant' and community_id is null`),
     check('feed_posts_media_kind_chk', sql`${t.mediaKind} in ('none','gallery','video')`),
+    // 12.10 (REDIR-05, REDIR-10, REDIR-22; D-965, D-968): the button's backstop. A CHECK passes on NULL, so the
+    // destination and the whole rule are written as EXPLICIT branches, never as a bare `in (...)`.
+    check(
+      'feed_posts_redirect_label_chk',
+      sql`${t.redirectLabel} is null or (char_length(${t.redirectLabel}) between 1 and 24 and strpos(${t.redirectLabel}, chr(10)) = 0 and strpos(${t.redirectLabel}, chr(13)) = 0)`,
+    ),
+    check(
+      'feed_posts_redirect_destination_chk',
+      sql`(${t.redirectKind} is null and ${t.redirectPageKey} is null and ${t.redirectUrl} is null) or (${t.redirectKind} is not null and ${t.redirectKind} = 'page' and ${t.redirectPageKey} is not null and ${t.redirectUrl} is null) or (${t.redirectKind} is not null and ${t.redirectKind} = 'link' and ${t.redirectUrl} is not null and ${t.redirectPageKey} is null)`,
+    ),
+    check(
+      'feed_posts_redirect_whole_chk',
+      sql`(${t.redirectLabel} is null and ${t.redirectKind} is null) or (${t.redirectLabel} is not null and ${t.redirectKind} is not null)`,
+    ),
+    check(
+      'feed_posts_redirect_link_chk',
+      sql`${t.redirectUrl} is null or (${t.redirectUrl} ~ '^https://[^[:space:]]+$' and char_length(${t.redirectUrl}) <= 2048)`,
+    ),
+    check(
+      'feed_posts_redirect_page_key_chk',
+      sql`${t.redirectPageKey} is null or ${t.redirectPageKey} ~ '^[a-z]{1,24}$'`,
+    ),
+    // D-965: the button is the organization's voice only. `feed_posts_social_insert_gate` is NOT edited: its
+    // staff branch writes `visibility = 'tenant'` and its member branches write `followers` or `community`.
+    check(
+      'feed_posts_redirect_audience_chk',
+      sql`${t.redirectLabel} is null or ${t.visibility} = 'tenant'`,
+    ),
     // 09-03 (D-473): the closed vocabulary of the stamped audience, and the SHAPE rule that makes "a
     // followers post has no community" a fact of the database rather than a convention of the API.
     check('feed_posts_visibility_chk', sql`${t.visibility} in ('tenant','followers','community')`),
