@@ -60,6 +60,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 12.7: Fixar publicações no próprio perfil (INSERTED)** - An author pins up to three of their own posts from the post page so that the publications grid of their profile lists them first (most recently pinned first), with a pin glyph on the tile, like the pinned posts of the Instagram profile Phase 12.6 took as its reference; pinning changes only the order of the profile grid
 - [ ] **Phase 12.8: Busca de publicações pela lupa do header (INSERTED)** - A member taps a magnifier in the header beside the notification bell, opens a search page and gets the posts whose legend contains the term (accent- and case-insensitive), in the feed's own card and under the feed's own read rules; the legend is the only searchable text because a post has no title or subtitle
 - [ ] **Phase 12.9: Banner configurável no topo do Explorar (INSERTED)** - The tenant admin sets one banner (image, text, and a button with its own label and link, external or inside the app) that members see at the top of Explorar; off or empty, Explorar is unchanged
+- [ ] **Phase 12.10: Botão de redirecionamento em posts e stories (INSERTED)** - The tenant admin adds a redirect button to a post (own label and a destination, external https link or app page, like the Explorar banner of 12.9) and to a story (text and URL the admin chooses); members tap it and land on the destination; no button, nothing changes
 - [ ] **Phase 13: App nativo iOS e Android por tenant (white-label)** - Post-MVP, additive: each tenant gets its own native iOS and Android app (stage 1: a native shell around the web's own screens), fixed to the tenant's host, with every feature of the web app (member area and tenant admin), native push and links that open the app; the web, the PWA and the API stay as they are for a browser
 
 **MVP scope** (user decision 2026-09-25): the MVP is the pilot going live, closed by the go-live gate (D-344, 2026-10-01: Phase 8 runs the full gate, and the MVP is declared closed at 08.1's exit gate). It covers Phases 1-8 and their decimal insertions (01.1, 05.1, 05.2, 05.3). The "Rede social" module (Phases 9-11) is V2 scope promoted into this milestone; it is post-MVP, runs after Phase 8, and no MVP phase may depend on it.
@@ -2590,6 +2591,17 @@ Plans:
 - [x] 12.9-09-PLAN.md — The local exit gate, the "Phase 12.9 release" notes in `docs/DEPLOY.md` and the owner's ledger `12.9-MANUAL-PROOFS.md`
 
 - Precondition for every task of plans 05, 06, 07 and 08 (D-33, D-365, D-417, D-964): `grep -q '^approved: true' .planning/sketches/030-phase-12.9-designed-screens/README.md` succeeds; if it does not, the executor stops and reports `blocked: sketch 030 not approved`; the guard is the precondition of each task; the database, contract and API plans 01 to 04 never wait for it
+
+### Phase 12.10: Botão de redirecionamento em posts e stories (INSERTED)
+
+**Goal:** O admin do tenant adiciona um botão de redirecionamento a um post e a um story. No post o botão funciona como o do banner do Explorar (12.9): rótulo próprio e destino, link externo https ou página do app. No story o admin escolhe o texto do botão e a URL para onde ele leva. O membro toca no botão e é levado ao destino; post ou story sem botão ficam exatamente como hoje.
+**Requirements**: TBD (new REDIR-*)
+**Depends on:** Phase 12.9 (reaproveita a regra do botão do banner: rótulo, lista fechada de páginas, link https), Phase 05 (posts e stories), Phase 05.2 (stories)
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-discuss-phase 12.10, then /gsd-ui-phase 12.10 and /gsd-plan-phase 12.10 to break down)
 
 ### Phase 13: App nativo iOS e Android por tenant (white-label)
 

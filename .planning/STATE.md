@@ -5,12 +5,12 @@ current_phase_name: Banner configurável no topo do Explorar
 current_plan: 9
 status: verifying
 stopped_at: Completed 12.9-09-PLAN.md
-last_updated: "2026-12-10T16:02:00.508Z"
+last_updated: "2026-12-10T17:56:15.518Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.9 execution started
-state_head: b6296d6d019b4a39baf39ad97c202be0c3efa531
+state_head: 52ec5483361a4ce869ca85c956c259c5f8c25aa1
 progress:
-  total_phases: 40
+  total_phases: 41
   completed_phases: 0
   total_plans: 581
   completed_plans: 553
@@ -1434,6 +1434,7 @@ None yet.
 - Phase 12.7 inserted after Phase 12: Fixar publicações no próprio perfil: o dono fixa e desafixa as próprias publicações na grade do /perfil e as fixadas aparecem no topo da grade (continuação da 12.6)
 - Phase 12.8 inserted after Phase 12.7: Busca de publicações pela lupa do header (legenda do post, página de busca, mesmas regras de leitura do feed); a 'busca da lupa' adiada pelas fases 12.6 e 12.7, decidida em 2026-12-01
 - Phase 12.9 inserted after Phase 12.8: Banner configurável no topo do Explorar: um por tenant, imagem + texto + botão (rótulo e link externo ou interno), pedido do dono em 2026-12-10
+- Phase 12.10 inserted after Phase 12.9: Botão de redirecionamento em posts e stories (post como o banner da 12.9; story com texto e URL escolhidos pelo admin)
 
 ## Deferred Items
 
