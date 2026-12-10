@@ -727,7 +727,7 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [ ] **REDIR-32**: an older web against the new API and a newer web against an older API keep working: the new read keys are optional on parse and a missing key reads as "no button" *(D-982)*
 - [ ] **REDIR-33**: a tenant move carries the button columns with their rows and no other surface (share link, notification, push text, search snippet) carries the button *(D-982)*
 - [ ] **REDIR-34**: the post's button reaches the edit screen only for an `admin_tenant` who can manage the post, as `redirectDraft` on the detail read, stating which saved page is switched off; no member receives it *(D-980)*
-- [ ] **REDIR-35**: `GET /v1/feed/redirect-pages` answers the pages `{ key, available }` in list order to the administrator only (a member or support user is 403), with `Cache-Control: no-store`, has its isolation-inventory entry and case, and feeds the composer's page picker *(D-967, D-973)*
+- [x] **REDIR-35**: `GET /v1/feed/redirect-pages` answers the pages `{ key, available }` in list order to the administrator only (a member or support user is 403), with `Cache-Control: no-store`, has its isolation-inventory entry and case, and feeds the composer's page picker *(D-967, D-973)*
 - [ ] **REDIR-36**: every word of the screens lives in the pt-BR catalogs with the UI-SPEC's sentences, none of the words forbidden by UI-D-959 appears and `scripts/check-ui-literals.sh` passes *(UI-D-959)*
 - [ ] **REDIR-37**: `docs/DEPLOY.md` gains a "Phase 12.10 release" section with the order migrations, then API and worker, then web, stated from the parse sites of the web, and the owner's ledger of manual proofs ships with every row pending *(D-982)*
 - [ ] **REDIR-38**: no web plan executes before the owner's `approved: true` is in sketch 031, and no database, API, contract or kernel plan lists the sketch as a dependency *(D-983)*
@@ -1650,7 +1650,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-32 | Phase 12.10 (plans 03, 04, 06, 08, 09, 10, 12) | Pending |
 | REDIR-33 | Phase 12.10 (plans 02, 13) | Pending |
 | REDIR-34 | Phase 12.10 (plans 05, 09) | Pending |
-| REDIR-35 | Phase 12.10 (plans 05, 08) | Pending |
+| REDIR-35 | Phase 12.10 (plans 05, 08) | Complete |
 | REDIR-36 | Phase 12.10 (plans 06, 07, 08, 09, 10, 11, 12, 13) | Pending |
 | REDIR-37 | Phase 12.10 (plan 13) | Pending |
 | REDIR-38 | Phase 12.10 (plans 07, 08, 09, 10, 11, 12, 13) | Pending |
