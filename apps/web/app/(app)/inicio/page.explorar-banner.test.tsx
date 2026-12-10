@@ -101,10 +101,10 @@ function respond(status: number, body: unknown) {
   mocks.apiFetch.mockImplementation(async () => answer(status, body));
 }
 
-async function tree(aba?: string): Promise<ReactElement> {
+async function tree(aba?: string): Promise<ReactElement<{ children?: unknown }>> {
   return (await InicioPage({
     searchParams: Promise.resolve(aba ? { aba } : {}),
-  })) as ReactElement;
+  })) as ReactElement<{ children?: unknown }>;
 }
 async function render(aba = 'explorar'): Promise<string> {
   return renderToStaticMarkup(await tree(aba));
