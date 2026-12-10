@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.9"
 current_phase_name: Banner configurável no topo do Explorar
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Completed 12.9-04-PLAN.md
-last_updated: "2026-12-10T14:56:11.305Z"
+stopped_at: Completed 12.9-05-PLAN.md
+last_updated: "2026-12-10T15:07:47.604Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.9 execution started
-state_head: 4933d4eed7621bb00b4a4e98ca633f335b0c84cd
+state_head: 0d3186f4b68c107699031c0461855c0925b01c8d
 progress:
   total_phases: 40
   completed_phases: 0
   total_plans: 581
-  completed_plans: 548
+  completed_plans: 549
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.9 (Banner configurável no topo do Explorar) — EXECUTING
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 9
-Plan: 5 of 9
+Plan: 6 of 9
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 12.9 execution started
 
@@ -447,6 +447,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.9 P02 | 8 min | 3 tasks | 7 files |
 | Phase 12.9 P03 | 11 min | 3 tasks | 8 files |
 | Phase 12.9 P04 | 11 min | 3 tasks | 11 files |
+| Phase 12.9 P05 | 14 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -1285,6 +1286,7 @@ Recent decisions affecting current work:
 - [Phase 12.9]: 12.9-03: a chosen destination kind with no value is stored as no kind (null kind, both values null) while the banner is off; the table CHECK is not loosened — A save into an OFF banner can never reach SQLSTATE 23514; the web (12.9-06) sends the same shape
 - [Phase 12.9]: 12.9-03: the service folds U+0085 and U+180E to a space before the shared normaliser — Postgres [[:space:]] counts them, JS \s does not; a lone NEL was a 500. Aligning contracts normalizeBannerText is a follow-up
 - [Phase 12.9]: 12.9-04: the Explorar banner member read is GET /v1/social/explorar-banner (own route, one statement, guard social.participate or moderation.manage); every answer of the four banner routes carries no-store through a path middleware ahead of the guards — Keeps the feed budget and cursor untouched; error answers are built by onError so only a pre-guard middleware reaches them
+- [Phase 12.9]: 12.9-05: the Explorar banner is awaited before the Suspense (no skeleton block; ExplorarSkeleton and ExplorarBody untouched); cost is one API round trip before the first byte of Explorar, owner may overturn (A-UI-4) — UI-SPEC A-UI-4 alternative clause; the plan and the approved sketch win over the UI-SPEC skeleton wording
 
 ### Pending Todos
 
@@ -1435,6 +1437,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T14:56:10.914Z
-Stopped at: Completed 12.9-04-PLAN.md
+Last session: 2026-12-10T15:07:47.209Z
+Stopped at: Completed 12.9-05-PLAN.md
 Resume file: None

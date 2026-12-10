@@ -670,12 +670,12 @@ Added by Phase 12.9 planning (2026-12-10). The tenant admin sets up ONE banner (
 - [x] **BANNER-21**: the caps (140 and 24), the closed page list, the text normaliser, the closed refusal vocabulary and the strict schemas are exported from `@rede-social/module-social/contracts` and the web imports them instead of repeating literals *(D-951)*
 - [x] **BANNER-22**: each page of the closed list names its owning module key and a path equal to that module's navigation href (`cursos` points at `/area-membros`, the member side), pinned by a unit test against the real registry *(D-953)*
 - [x] **BANNER-23**: the social README and manifest document the permission, the four routes, the table and the new kernel imports, and the MOD-05 README test, `pnpm boundaries` and the registry tests stay green *(MOD-01..05)*
-- [ ] **BANNER-24**: `/inicio?aba=explorar` draws the card between the chip row and the stories row for a viewer with Explorar when the API sends a banner, and draws nothing, with markup identical to today's, otherwise *(D-947, D-950, UI-D-938, UI-D-941)*
-- [ ] **BANNER-25**: the card is one anchor around the image, the text and the action row; an app page opens in the same tab through the app's link, an external link has `target="_blank"` and `rel="noopener noreferrer"` and a visually hidden "(abre em uma nova aba)" *(D-952, D-953, UI-D-954)*
-- [ ] **BANNER-26**: the card draws the 16:9 image, the text below it with no clamp, a divider and a 44 px row with the label left and the chevron right, both in the tenant's brand token, on the shared `Card` surface *(D-948)*
-- [ ] **BANNER-27**: when the image fails to load, or no image id exists, the card shows a plain brand-colour area at 16:9 and the text and the row still work as one link *(D-963)*
-- [ ] **BANNER-28**: a failed banner read never makes Explorar error: the loader answers null, logs once by shape, and the chip row, the stories row and the feed render as today *(UI-D-941)*
-- [ ] **BANNER-29**: the Explorar skeleton and body are not edited: the page awaits the read before the `Suspense`, so the card is part of the first paint and a tenant without a banner sees no reserved space (the planner's recommendation, recorded for the owner at the sketch gate) *(UI-D-943, A-UI-4)*
+- [x] **BANNER-24**: `/inicio?aba=explorar` draws the card between the chip row and the stories row for a viewer with Explorar when the API sends a banner, and draws nothing, with markup identical to today's, otherwise *(D-947, D-950, UI-D-938, UI-D-941)*
+- [x] **BANNER-25**: the card is one anchor around the image, the text and the action row; an app page opens in the same tab through the app's link, an external link has `target="_blank"` and `rel="noopener noreferrer"` and a visually hidden "(abre em uma nova aba)" *(D-952, D-953, UI-D-954)*
+- [x] **BANNER-26**: the card draws the 16:9 image, the text below it with no clamp, a divider and a 44 px row with the label left and the chevron right, both in the tenant's brand token, on the shared `Card` surface *(D-948)*
+- [x] **BANNER-27**: when the image fails to load, or no image id exists, the card shows a plain brand-colour area at 16:9 and the text and the row still work as one link *(D-963)*
+- [x] **BANNER-28**: a failed banner read never makes Explorar error: the loader answers null, logs once by shape, and the chip row, the stories row and the feed render as today *(UI-D-941)*
+- [x] **BANNER-29**: the Explorar skeleton and body are not edited: the page awaits the read before the `Suspense`, so the card is part of the first paint and a tenant without a banner sees no reserved space (the planner's recommendation, recorded for the owner at the sketch gate) *(UI-D-943, A-UI-4)*
 - [ ] **BANNER-30**: Configurações shows "Banner do Explorar" in Administração after "Regras da comunidade" only for a viewer holding `social.banner.manage` with `social` in the bootstrap modules; the route answers `notFound()` for anyone else and on the platform host; the row is never rendered disabled *(D-955, D-956)*
 - [ ] **BANNER-31**: the admin screen offers the switch, the notice, the Prévia, the image field with "Medida ideal: 1600 × 900 px (16:9)", the text and label fields with `n/140` and `n/24` counters, the page picker or external link and "Salvar banner", with loading and error states *(UI-D-945..UI-D-953)*
 - [ ] **BANNER-32**: the Prévia and the member card are the same component, the Prévia inert (no link, no focus stop) and fed from the unsaved draft *(D-957, UI-D-942)*
@@ -1554,12 +1554,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BANNER-21 | Phase 12.9 (plan 02) | Complete |
 | BANNER-22 | Phase 12.9 (plan 02) | Complete |
 | BANNER-23 | Phase 12.9 (plan 04) | Complete |
-| BANNER-24 | Phase 12.9 (plan 05) | Pending |
-| BANNER-25 | Phase 12.9 (plan 05) | Pending |
-| BANNER-26 | Phase 12.9 (plan 05) | Pending |
-| BANNER-27 | Phase 12.9 (plan 05) | Pending |
-| BANNER-28 | Phase 12.9 (plan 05) | Pending |
-| BANNER-29 | Phase 12.9 (plan 05) | Pending |
+| BANNER-24 | Phase 12.9 (plan 05) | Complete |
+| BANNER-25 | Phase 12.9 (plan 05) | Complete |
+| BANNER-26 | Phase 12.9 (plan 05) | Complete |
+| BANNER-27 | Phase 12.9 (plan 05) | Complete |
+| BANNER-28 | Phase 12.9 (plan 05) | Complete |
+| BANNER-29 | Phase 12.9 (plan 05) | Complete |
 | BANNER-30 | Phase 12.9 (plan 06) | Pending |
 | BANNER-31 | Phase 12.9 (plans 06, 07, 08) | Pending |
 | BANNER-32 | Phase 12.9 (plan 08) | Pending |
