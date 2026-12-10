@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+// The banner's aliases (REDIR-29) are read through the real social contract file, the way the app tier does.
+import {
+  EXPLORAR_BANNER_PAGE_KEYS,
+  EXPLORAR_BANNER_PAGES,
+  normalizeBannerText,
+} from '../../modules/social/contracts';
 import type { ModuleKey } from '../src/modules';
 import {
   normalizeRedirectText,
@@ -16,13 +22,6 @@ import {
   reduceStoryRedirect,
   resolveRedirectHref,
 } from '../src/redirect-button';
-
-// The banner's aliases (REDIR-29) are read through the real social contract file, the way the app tier does.
-import {
-  EXPLORAR_BANNER_PAGE_KEYS,
-  EXPLORAR_BANNER_PAGES,
-  normalizeBannerText,
-} from '../../modules/social/contracts';
 
 const issueOf = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
   result.error?.issues[0]?.message;
@@ -96,9 +95,9 @@ describe('the label (REDIR-01, REDIR-22; EDGE-REDIR-01)', () => {
     const ok = redirectPostInputSchema.safeParse(pageBody({ label: decomposed }));
     expect(ok.success).toBe(true);
     expect([...(ok.data?.label ?? '')].length).toBe(24);
-    expect(redirectPostInputSchema.safeParse(pageBody({ label: '\u{1F600}'.repeat(24) })).success).toBe(
-      true,
-    );
+    expect(
+      redirectPostInputSchema.safeParse(pageBody({ label: '\u{1F600}'.repeat(24) })).success,
+    ).toBe(true);
     expect(
       issueOf(redirectPostInputSchema.safeParse(pageBody({ label: '\u{1F600}'.repeat(25) }))),
     ).toBe('label_too_long');
@@ -106,10 +105,12 @@ describe('the label (REDIR-01, REDIR-22; EDGE-REDIR-01)', () => {
 
   it('refuses empty, whitespace-only and control-only labels as label_required', () => {
     for (const label of ['', '   ', '\n\t ', '\u0000\u0007\u001f']) {
-      expect(issueOf(redirectPostInputSchema.safeParse(pageBody({ label })))).toBe('label_required');
-      expect(issueOf(redirectStoryInputSchema.safeParse({ label, url: 'https://example.com' }))).toBe(
+      expect(issueOf(redirectPostInputSchema.safeParse(pageBody({ label })))).toBe(
         'label_required',
       );
+      expect(
+        issueOf(redirectStoryInputSchema.safeParse({ label, url: 'https://example.com' })),
+      ).toBe('label_required');
     }
   });
 
@@ -188,7 +189,9 @@ describe('the post input (REDIR-01, REDIR-02, REDIR-05; D-968)', () => {
       'page_required',
     );
     for (const pageKey of ['admin', '/eventos', 'Eventos', 'eventos ', 'https://evil.example']) {
-      expect(issueOf(redirectPostInputSchema.safeParse(pageBody({ pageKey })))).toBe('page_invalid');
+      expect(issueOf(redirectPostInputSchema.safeParse(pageBody({ pageKey })))).toBe(
+        'page_invalid',
+      );
     }
   });
 
@@ -212,7 +215,9 @@ describe('the https link rule (REDIR-03; EDGE-REDIR-03)', () => {
 
   it('refuses every bad address as link_invalid on the post and the story', () => {
     for (const linkUrl of bad) {
-      expect(issueOf(redirectPostInputSchema.safeParse(linkBody({ linkUrl })))).toBe('link_invalid');
+      expect(issueOf(redirectPostInputSchema.safeParse(linkBody({ linkUrl })))).toBe(
+        'link_invalid',
+      );
       expect(issueOf(redirectStoryInputSchema.safeParse({ label: 'Ver', url: linkUrl }))).toBe(
         'link_invalid',
       );
@@ -230,7 +235,9 @@ describe('the https link rule (REDIR-03; EDGE-REDIR-03)', () => {
 
   it('calls an empty or whitespace address link_required, never link_invalid', () => {
     for (const linkUrl of [null, '', '   ']) {
-      expect(issueOf(redirectPostInputSchema.safeParse(linkBody({ linkUrl })))).toBe('link_required');
+      expect(issueOf(redirectPostInputSchema.safeParse(linkBody({ linkUrl })))).toBe(
+        'link_required',
+      );
     }
     expect(issueOf(redirectStoryInputSchema.safeParse({ label: 'Ver', url: '  ' }))).toBe(
       'link_required',
@@ -263,8 +270,11 @@ describe('the story input (REDIR-22; D-974)', () => {
       }).success,
     ).toBe(false);
     expect(
-      redirectStoryInputSchema.safeParse({ label: 'Ver', url: 'https://example.com', pageKey: 'loja' })
-        .success,
+      redirectStoryInputSchema.safeParse({
+        label: 'Ver',
+        url: 'https://example.com',
+        pageKey: 'loja',
+      }).success,
     ).toBe(false);
   });
 
@@ -321,8 +331,12 @@ describe('the read-time reducers (D-973, D-982; REDIR-05)', () => {
   });
 
   it('re-checks a stored link with the https rule at read time', () => {
-    expect(reducePostRedirect(linkRow({ redirect_url: 'javascript:alert(1)' }), enabledOf())).toBeNull();
-    expect(reducePostRedirect(linkRow({ redirect_url: 'http://example.com' }), enabledOf())).toBeNull();
+    expect(
+      reducePostRedirect(linkRow({ redirect_url: 'javascript:alert(1)' }), enabledOf()),
+    ).toBeNull();
+    expect(
+      reducePostRedirect(linkRow({ redirect_url: 'http://example.com' }), enabledOf()),
+    ).toBeNull();
   });
 
   it('answers null for a partial or unknown-kind row', () => {
@@ -330,8 +344,12 @@ describe('the read-time reducers (D-973, D-982; REDIR-05)', () => {
     expect(reducePostRedirect(pageRow({ redirect_label: '' }), enabledOf('events'))).toBeNull();
     expect(reducePostRedirect(pageRow({ redirect_kind: null }), enabledOf('events'))).toBeNull();
     expect(reducePostRedirect(pageRow({ redirect_kind: 'sms' }), enabledOf('events'))).toBeNull();
-    expect(reducePostRedirect(pageRow({ redirect_page_key: null }), enabledOf('events'))).toBeNull();
-    expect(reducePostRedirect(pageRow({ redirect_page_key: 'admin' }), enabledOf('events'))).toBeNull();
+    expect(
+      reducePostRedirect(pageRow({ redirect_page_key: null }), enabledOf('events')),
+    ).toBeNull();
+    expect(
+      reducePostRedirect(pageRow({ redirect_page_key: 'admin' }), enabledOf('events')),
+    ).toBeNull();
     expect(reducePostRedirect(linkRow({ redirect_url: null }), enabledOf())).toBeNull();
     expect(reducePostRedirect({}, enabledOf('events'))).toBeNull();
   });
@@ -351,7 +369,9 @@ describe('the read-time reducers (D-973, D-982; REDIR-05)', () => {
     expect(answer).toEqual({ label: 'Saiba mais', href: 'https://example.com/oferta' });
     expect(Object.keys(answer ?? {}).sort()).toEqual(['href', 'label']);
     expect(reduceStoryRedirect({ redirect_label: 'Saiba mais', redirect_url: null })).toBeNull();
-    expect(reduceStoryRedirect({ redirect_label: null, redirect_url: 'https://example.com' })).toBeNull();
+    expect(
+      reduceStoryRedirect({ redirect_label: null, redirect_url: 'https://example.com' }),
+    ).toBeNull();
     expect(
       reduceStoryRedirect({ redirect_label: 'Ver', redirect_url: 'http://example.com' }),
     ).toBeNull();
