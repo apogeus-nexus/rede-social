@@ -651,12 +651,12 @@ Added by Phase 12.9 planning (2026-12-10). The tenant admin sets up ONE banner (
 - [x] **BANNER-02**: row level security is on; the select policy lets a tenant lane read its own tenant's row only when `enabled` is true or the claim is `admin_tenant`; insert and update require the `admin_tenant` claim of that same tenant; no delete policy exists; `truncate` is revoked from `authenticated` by a second, hand-written migration *(D-956)*
 - [x] **BANNER-03**: CHECK constraints repeat the API rules: text null or 1..140 characters with no line break and not blank; label null or 1..24; destination kind null or `page` or `link` with the matching key or link present and the other null; the link `^https://[^[:space:]]+$` and at most 2048 characters; the page key a lowercase class of at most 24 characters; and `enabled` implies image, text, label and destination kind all present *(D-946, D-951, D-953)*
 - [x] **BANNER-04**: pgTAP proves the cross-tenant negatives (the admin of B cannot read, insert or update A's row; a member and a support user of A cannot write; a member cannot read a row that is off; nobody can delete), each beside its positive control in the same block *(D-956)*
-- [ ] **BANNER-05**: `PUT /v1/social/admin/explorar-banner` saves the whole content idempotently on a `.strict()` body, normalising the text and the label to one paragraph (trim, NFC, line breaks and runs of spaces to one space) before counting, storing an empty result as null and dropping the value of the unchosen destination kind *(D-946, D-951)*
-- [ ] **BANNER-06**: the API refuses a text over 140 or a label over 24 code points with 400 `VALIDATION_FAILED` and `details.banner` `text_too_long` or `label_too_long`; while the banner is off a partly filled draft is accepted (a destination kind chosen with no value is stored as no kind, both value columns null, so the table's CHECKs are never reached), while it is on a missing part is refused with the first failing word in the order image, text, label, destination; two concurrent saves serialise on a row lock and leave one whole body *(D-951, D-958)*
-- [ ] **BANNER-07**: an external destination is stored only when `isCheckoutLink` accepts it (https, no userinfo, no whitespace or control character, at most 2048 characters); anything else is `details.banner = link_invalid` and nothing is written *(D-953)*
-- [ ] **BANNER-08**: an app-page destination is a key of the closed list; an unknown key is `page_invalid`; a key newly chosen or changed whose module is off for the tenant is `page_unavailable` (re-saving the stored key passes); no free app path is ever accepted or stored *(D-953, D-954)*
-- [ ] **BANNER-09**: the image must be a `ready` `cover` image of the caller's tenant: an unknown, another tenant's or removed asset is the bare 404 (one body for all three), any other asset is `details.banner = image_invalid`; replacing the image leaves the old asset untouched *(D-959)*
-- [ ] **BANNER-10**: `PUT /v1/social/admin/explorar-banner/enabled` turns the banner on only when all four saved parts are present and valid (`details.banner = incomplete` otherwise); turning it off keeps the content; both take effect at once with no draft step and are idempotent *(D-946, D-958)*
+- [x] **BANNER-05**: `PUT /v1/social/admin/explorar-banner` saves the whole content idempotently on a `.strict()` body, normalising the text and the label to one paragraph (trim, NFC, line breaks and runs of spaces to one space) before counting, storing an empty result as null and dropping the value of the unchosen destination kind *(D-946, D-951)*
+- [x] **BANNER-06**: the API refuses a text over 140 or a label over 24 code points with 400 `VALIDATION_FAILED` and `details.banner` `text_too_long` or `label_too_long`; while the banner is off a partly filled draft is accepted (a destination kind chosen with no value is stored as no kind, both value columns null, so the table's CHECKs are never reached), while it is on a missing part is refused with the first failing word in the order image, text, label, destination; two concurrent saves serialise on a row lock and leave one whole body *(D-951, D-958)*
+- [x] **BANNER-07**: an external destination is stored only when `isCheckoutLink` accepts it (https, no userinfo, no whitespace or control character, at most 2048 characters); anything else is `details.banner = link_invalid` and nothing is written *(D-953)*
+- [x] **BANNER-08**: an app-page destination is a key of the closed list; an unknown key is `page_invalid`; a key newly chosen or changed whose module is off for the tenant is `page_unavailable` (re-saving the stored key passes); no free app path is ever accepted or stored *(D-953, D-954)*
+- [x] **BANNER-09**: the image must be a `ready` `cover` image of the caller's tenant: an unknown, another tenant's or removed asset is the bare 404 (one body for all three), any other asset is `details.banner = image_invalid`; replacing the image leaves the old asset untouched *(D-959)*
+- [x] **BANNER-10**: `PUT /v1/social/admin/explorar-banner/enabled` turns the banner on only when all four saved parts are present and valid (`details.banner = incomplete` otherwise); turning it off keeps the content; both take effect at once with no draft step and are idempotent *(D-946, D-958)*
 - [x] **BANNER-11**: a new permission `social.banner.manage` is composed for `admin_tenant` only, only while `social` and `feed` are effective, never for `member` or `support_tenant`, and `social.participate` stays member-only; the admin routes chain `requireAuth`, `requireModule('feed')`, `requireModule('social')` and `requirePermission`: a member or `support_tenant` is 403 `FORBIDDEN`, a module off is 404 `MODULE_DISABLED` *(D-956, D-947)*
 - [ ] **BANNER-12**: `GET /v1/social/admin/explorar-banner` answers the saved content, `enabled`, `showing`, the reason (`page_off` or null) and the pages `{ key, available }` in list order, to the admin only, and an empty view for a tenant with no row *(D-954, D-955)*
 - [ ] **BANNER-13**: `GET /v1/social/explorar-banner` answers `{ banner: null }` or `{ banner: { imageAssetId, text, label, href, external } }`: whole or nothing, never the page key, the stored kind, `enabled` or a partial banner; "nothing" is a 200, never a 404 *(D-946, UI-D-941)*
@@ -1535,12 +1535,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BANNER-02 | Phase 12.9 (plan 01) | Complete |
 | BANNER-03 | Phase 12.9 (plan 01) | Complete |
 | BANNER-04 | Phase 12.9 (plan 01) | Complete |
-| BANNER-05 | Phase 12.9 (plan 03) | Pending |
-| BANNER-06 | Phase 12.9 (plan 03) | Pending |
-| BANNER-07 | Phase 12.9 (plan 03) | Pending |
-| BANNER-08 | Phase 12.9 (plan 03) | Pending |
-| BANNER-09 | Phase 12.9 (plan 03) | Pending |
-| BANNER-10 | Phase 12.9 (plan 03) | Pending |
+| BANNER-05 | Phase 12.9 (plan 03) | Complete |
+| BANNER-06 | Phase 12.9 (plan 03) | Complete |
+| BANNER-07 | Phase 12.9 (plan 03) | Complete |
+| BANNER-08 | Phase 12.9 (plan 03) | Complete |
+| BANNER-09 | Phase 12.9 (plan 03) | Complete |
+| BANNER-10 | Phase 12.9 (plan 03) | Complete |
 | BANNER-11 | Phase 12.9 (plan 02) | Complete |
 | BANNER-12 | Phase 12.9 (plan 04) | Pending |
 | BANNER-13 | Phase 12.9 (plan 04) | Pending |
