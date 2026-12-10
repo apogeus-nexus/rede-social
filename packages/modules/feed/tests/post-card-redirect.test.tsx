@@ -115,6 +115,9 @@ const SHAPES: Record<string, { media: Media; band: boolean; selector: string }> 
   },
 };
 
+const SINGLE_PHOTO: Media = { mediaKind: 'gallery', images: [IMAGE(1)], attachments: [] };
+const TEXT_ONLY: Media = { mediaKind: 'none', images: [], attachments: [] };
+
 function post(overrides: Partial<PostCardView> = {}): PostCardView {
   return {
     id: '00000000-0000-4000-8000-000000000001',
@@ -132,7 +135,7 @@ function post(overrides: Partial<PostCardView> = {}): PostCardView {
     commentCount: 3,
     viewerLiked: false,
     ariaLabel: 'post-aria',
-    media: SHAPES['single photo'].media,
+    media: SINGLE_PHOTO,
     ...overrides,
   };
 }
@@ -235,7 +238,7 @@ describe('PostCard without a button (REDIR-31, D-973)', () => {
   });
 
   it('8. a no-band card without a button gains no node either', () => {
-    const { article } = renderCard({ post: post({ media: SHAPES['text only'].media }) });
+    const { article } = renderCard({ post: post({ media: TEXT_ONLY }) });
     expect(article.querySelector('[data-testid="post-redirect-row-wrap"]')).toBeNull();
     expect(article.querySelector('.border-y')).toBeNull();
   });
