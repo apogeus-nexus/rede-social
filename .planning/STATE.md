@@ -4,11 +4,11 @@ current_phase: "12.8"
 current_phase_name: Busca de publicações pela lupa do header
 current_plan: 13
 status: verifying
-stopped_at: Phase 12.9 context gathered
-last_updated: "2026-12-10T11:28:33.643Z"
+stopped_at: Phase 12.9 UI-SPEC approved
+last_updated: "2026-12-10T11:54:16.754Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 12.8 execution started
-state_head: 4d3db01b4eed364e8ebcf33b56a255c78876fd44
+state_head: 8b6d72406ffe1325a41d191ef82ffc972aa7df23
 progress:
   total_phases: 40
   completed_phases: 0
@@ -1426,6 +1426,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T11:28:32.616Z
-Stopped at: Phase 12.9 context gathered
-Resume file: .planning/phases/12.9-banner-configuravel-no-topo-do-explorar/12.9-CONTEXT.md
+Last session: 2026-12-10T11:54:15.726Z
+Stopped at: Phase 12.9 UI-SPEC approved
+Resume file: .planning/phases/12.9-banner-configuravel-no-topo-do-explorar/12.9-UI-SPEC.md
