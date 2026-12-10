@@ -705,10 +705,10 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [x] **REDIR-10**: no post whose audience is not `tenant` can carry a button (a CHECK ties the button columns to `visibility = 'tenant'`), and the audience is never read from the request body *(D-965, D-967)*
 - [ ] **REDIR-11**: on a post update an ABSENT button key leaves the stored button unchanged and an explicit null removes it; a change or a removal writes `edited_at` so the post shows "editado" *(D-980)*
 - [ ] **REDIR-12**: removing a button clears the button columns and nothing else; likes, comments, caption and media stay *(D-981)*
-- [ ] **REDIR-13**: when the page a post button points to has its module off for the tenant, members get the post WITHOUT `redirect` while the stored columns are untouched, and the button returns when the module returns *(D-973)*
-- [ ] **REDIR-14**: an external-link button is never dropped by a module flag *(D-973)*
-- [ ] **REDIR-15**: the button adds no statement to any read: the feed list stays at one statement, the post detail at three, the stories strip at one and a highlight row as it is *(D-968)*
-- [ ] **REDIR-16**: a member never receives the destination in any form other than the anchor's own `href`: no page key, no destination kind, no raw path outside `href`, no editor, no timestamp, no counter; the key sets are pinned as literals (`external`, `href`, `label` for a post, `href`, `label` for a story) *(D-982)*
+- [x] **REDIR-13**: when the page a post button points to has its module off for the tenant, members get the post WITHOUT `redirect` while the stored columns are untouched, and the button returns when the module returns *(D-973)*
+- [x] **REDIR-14**: an external-link button is never dropped by a module flag *(D-973)*
+- [x] **REDIR-15**: the button adds no statement to any read: the feed list stays at one statement, the post detail at three, the stories strip at one and a highlight row as it is *(D-968)*
+- [x] **REDIR-16**: a member never receives the destination in any form other than the anchor's own `href`: no page key, no destination kind, no raw path outside `href`, no editor, no timestamp, no counter; the key sets are pinned as literals (`external`, `href`, `label` for a post, `href`, `label` for a story) *(D-982)*
 - [ ] **REDIR-17**: no tap, view or click counter exists for either button: no table, column, route or event is added for taps, and the migration adds exactly the six button columns *(D-982)*
 - [ ] **REDIR-18**: the post card renders the row on Início, Explorar, a community's feed, the post page and the search results, and does not render it on the profile publications grid tile or on Reels *(D-971)*
 - [ ] **REDIR-19**: the row is its own single anchor; a tap on it never also opens the post; an app page opens in the same tab and an external link has `target="_blank"`, `rel="noopener noreferrer"` and a visually hidden new-tab suffix *(D-970, D-972)*
@@ -1628,10 +1628,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-10 | Phase 12.10 (plans 02, 03) | Complete |
 | REDIR-11 | Phase 12.10 (plans 03, 09) | Pending |
 | REDIR-12 | Phase 12.10 (plans 03, 09) | Pending |
-| REDIR-13 | Phase 12.10 (plan 05) | Pending |
-| REDIR-14 | Phase 12.10 (plan 05) | Pending |
-| REDIR-15 | Phase 12.10 (plans 04, 05) | Pending |
-| REDIR-16 | Phase 12.10 (plans 03, 04, 05) | Pending |
+| REDIR-13 | Phase 12.10 (plan 05) | Complete |
+| REDIR-14 | Phase 12.10 (plan 05) | Complete |
+| REDIR-15 | Phase 12.10 (plans 04, 05) | Complete |
+| REDIR-16 | Phase 12.10 (plans 03, 04, 05) | Complete |
 | REDIR-17 | Phase 12.10 (plans 02, 13) | Pending |
 | REDIR-18 | Phase 12.10 (plan 06) | Pending |
 | REDIR-19 | Phase 12.10 (plan 06) | Pending |
