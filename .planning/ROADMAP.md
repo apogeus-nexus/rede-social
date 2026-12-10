@@ -2595,13 +2595,51 @@ Plans:
 ### Phase 12.10: Botão de redirecionamento em posts e stories (INSERTED)
 
 **Goal:** O admin do tenant adiciona um botão de redirecionamento a um post e a um story. No post o botão funciona como o do banner do Explorar (12.9): rótulo próprio e destino, link externo https ou página do app. No story o admin escolhe o texto do botão e a URL para onde ele leva. O membro toca no botão e é levado ao destino; post ou story sem botão ficam exatamente como hoje.
-**Requirements**: TBD (new REDIR-*)
+**Requirements**: REDIR-01..REDIR-39 (the shared destination rule, the six button columns and the member-lane backstops, the admin-only write on posts and stories, the omit-not-null reads, the post card row, the story pill and composer sheet, the composer blocks and the history marker, the release notes, the sketch gate and the e2e spec)
 **Depends on:** Phase 12.9 (reaproveita a regra do botão do banner: rótulo, lista fechada de páginas, link https), Phase 05 (posts e stories), Phase 05.2 (stories)
-**Plans:** 0 plans
+**Plans:** 0/13 plans executed
 
 Plans:
 
-- [ ] TBD (run /gsd-discuss-phase 12.10, then /gsd-ui-phase 12.10 and /gsd-plan-phase 12.10 to break down)
+**Wave 1**
+
+- [ ] 12.10-01-PLAN.md — The shared destination rule in the kernel contracts (client-safe subpath) and the Explorar banner's names as aliases to it
+- [ ] 12.10-02-PLAN.md — The six nullable button columns on `feed_posts` and `stories`, their CHECKs (NOT VALID then VALIDATE), the Drizzle schemas, the local apply and pgTAP 247
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 12.10-03-PLAN.md — The feed API: admin-only write, omit-not-null read, the member refusal and the update semantics
+- [ ] 12.10-04-PLAN.md — The stories API: write (including the raw insert), read, history, highlights and the member refusal
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 12.10-05-PLAN.md — The admin page list read, the `redirectDraft` on the detail read, the live-flag availability and the statement budgets
+- [ ] 12.10-06-PLAN.md — The post card row (live and inert preview) and its placement in `PostCard`
+- [ ] 12.10-10-PLAN.md — The story pill in the viewer: pause, release, keyboard, screen reader and inert preview
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 12.10-07-PLAN.md — The post composer block and the shared redirect form fields
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 12.10-08-PLAN.md — The `/criar` page wiring: page list loader, actions and refusal words
+- [ ] 12.10-11-PLAN.md — The story composer, part 1: the evaluator, the sheet, the row and the all-or-none rule
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 12.10-09-PLAN.md — The post edit screen: draft pre-fill, update, removal and the page-off note
+- [ ] 12.10-12-PLAN.md — The story composer, part 2: the refusal UI and the history marker
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 12.10-13-PLAN.md — The end-to-end spec (written, listed, not run), the release notes in `docs/DEPLOY.md`, the owner's ledger and the local exit gate
+
+**Cross-cutting constraints:**
+
+- Assumption delta decision: `no-change`
+- D-983 and REDIR-38 (the sketch gate, WEB plan): this plan does not start until the owner's `approved: true` exists in `.planning/sketches/031-phase-12.10-designed-screens/README.md` (it does, recorded provisionally on 2026-12-10); every task carries that precondition, the executor never writes, creates or edits anything under `.planning/sketches/` and never edits the UI-SPEC
+- Spec-less probe: this plan adds no new probe item; the 76 applicable items are accounted for by plans 01 to 12 and the REDIR-28 items by plans 07 and 11
 
 ### Phase 13: App nativo iOS e Android por tenant (white-label)
 
