@@ -7,6 +7,7 @@ import {
   mediaAcceptFor,
   PURPOSE_WIDTHS,
 } from '@rede-social/contracts/media';
+import { REDIRECT_LABEL_MAX } from '@rede-social/contracts/redirect-button';
 import { type CommunityPickerRow, CommunityPickerSheet } from '@rede-social/module-communities/ui';
 import {
   createPostSchema,
@@ -23,6 +24,7 @@ import {
   FileDropZone,
   IconButton,
   PageHeader,
+  SectionTitle,
   Textarea,
   useToast,
 } from '@rede-social/ui';
@@ -33,6 +35,7 @@ import {
   FileText,
   Images,
   Link2,
+  Link as LinkGlyph,
   Paperclip,
   Users,
   Video,
@@ -40,7 +43,16 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { type ChangeEvent, useCallback, useMemo, useRef, useState, useTransition } from 'react';
+import {
+  type ChangeEvent,
+  type Ref,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { createPostAction } from '@/app/(app)/criar/actions';
 // The SAME action the card's overflow menu drives, imported from where it lives: a `'use server'`
 // module cannot re-export another one (Turbopack drops the re-export), so the import is direct.
@@ -50,8 +62,16 @@ import { MediaImage } from '@/components/media/MediaImage';
 import { useAssetReadiness } from '@/components/media/useAssetReadiness';
 import { formatMediaLimit, useSignedUpload } from '@/components/media/useSignedUpload';
 import { VideoPlayer } from '@/components/media/VideoPlayer';
+import { RedirectLabelField, RedirectLinkField } from '@/components/redirect-button/RedirectFields';
 import type { ComposerDraft } from '@/lib/feed-view';
 import { leaveForm, replaceFormWith, returnAfterSave } from '@/lib/form-exit';
+import {
+  EMPTY_REDIRECT_FORM,
+  evaluateRedirect,
+  type RedirectFormState,
+  type RedirectOutcome,
+  redirectLabelCount,
+} from '@/lib/redirect-form';
 
 /**
  * THE composer (FEED-01 / FEED-03, D-57, UI-SPEC §Composer contract) — one form component, two
@@ -268,6 +288,22 @@ export function ComposerForm({
   const [discarding, setDiscarding] = useState(false);
   const [pending, startTransition] = useTransition();
 
+  /**
+   * 12.10-07 (D-965, D-967, UI-D-967): the post's redirect button, authored by the ADMINISTRATOR only (the block
+   * is absent from the DOM of the member variant, the Attachments block's rule; the API refuses a member's
+   * `redirect` either way). It is offered on the CREATE screen only: the edit screen's block, its pre-fill and its
+   * patch semantics are plan 09's, and an edit block whose value was never sent would be a lie.
+   */
+  const redirectBlock = !member && mode === 'create';
+  const [redirectOpen, setRedirectOpen] = useState(false);
+  const [redirectForm, setRedirectForm] = useState<RedirectFormState>(EMPTY_REDIRECT_FORM);
+  /** The polite announcement of "Botão removido."; empty otherwise (the preview is never announced). */
+  const [redirectAnnouncement, setRedirectAnnouncement] = useState('');
+  const redirectLabelInput = useRef<HTMLInputElement>(null);
+  const redirectAddRow = useRef<HTMLButtonElement>(null);
+  /** Where focus goes after the block opens or collapses; consumed by the effect below. */
+  const redirectFocus = useRef(false);
+
   const imageInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -398,6 +434,38 @@ export function ComposerForm({
     trimmedCaption.length > 0 || galleryChosen || videoChosen || attachments.length > 0;
 
   /**
+   * The button's outcome (D-968): `none` (nothing sent, no error), `complete` (the nested `redirect`) or `invalid`
+   * (a half-filled button: its missing part's line shows at once and the submit stays disabled). It never changes
+   * `publishable`: a complete button does not make an empty post publishable.
+   */
+  const redirectOutcome = useMemo<RedirectOutcome>(
+    () => (redirectBlock && redirectOpen ? evaluateRedirect(redirectForm) : { status: 'none' }),
+    [redirectBlock, redirectOpen, redirectForm],
+  );
+  const redirectInvalid = redirectOutcome.status === 'invalid';
+
+  // Focus follows the block: the label field when it opens, the "Adicionar botão" row when it collapses.
+  useEffect(() => {
+    if (!redirectFocus.current) return;
+    redirectFocus.current = false;
+    (redirectOpen ? redirectLabelInput : redirectAddRow).current?.focus();
+  }, [redirectOpen]);
+
+  const openRedirect = () => {
+    setRedirectAnnouncement('');
+    redirectFocus.current = true;
+    setRedirectOpen(true);
+  };
+
+  /** Local until the screen's own submit: clears the fields, collapses, announces, returns focus. No dialog. */
+  const removeRedirect = () => {
+    setRedirectForm(EMPTY_REDIRECT_FORM);
+    setRedirectAnnouncement(t('composer.redirect.removed'));
+    redirectFocus.current = true;
+    setRedirectOpen(false);
+  };
+
+  /**
    * The destination's NAME, resolved in three steps that are not interchangeable:
    *   1. edit mode reads the POST's own community, because it may since have been archived and an
    *      archived container is deliberately absent from `destinations`;
@@ -432,8 +500,9 @@ export function ComposerForm({
     if (attachments.some((file, index) => file.assetId !== initial.attachments[index]?.assetId)) {
       return true;
     }
-    return linkRemoved;
-  }, [caption, images, video, attachments, linkRemoved, initial]);
+    // A typed button (even half-filled) is an edit: the discard dialog guards leaving with it.
+    return linkRemoved || redirectOutcome.status !== 'none';
+  }, [caption, images, video, attachments, linkRemoved, redirectOutcome, initial]);
 
   /** Several files, one hook: `pick` resolves before the next call, so the queue runs in order. */
   const pickImages = useCallback(
@@ -536,7 +605,7 @@ export function ComposerForm({
   const submit = () => {
     // The disabled button already says so; this guards an Enter-key submit of the form itself. A refused
     // pinned composer never sends again: a retry would only be refused the same way.
-    if (videoBlocksSubmit || refused) return;
+    if (videoBlocksSubmit || refused || redirectInvalid) return;
     clearErrors();
     startTransition(async () => {
       const imageAssetIds = images.map((image) => image.assetId);
@@ -568,6 +637,8 @@ export function ComposerForm({
               // as an optional uuid — "no destination" is the absence, not a value. A member names
               // one only inside their own community (10-14, D-706); the API re-decides it either way.
               ...(communityId && (!member || memberCommunity) ? { communityId } : {}),
+              // 12.10-07 (D-968): the button, whole or absent; only a complete one is named.
+              ...(redirectOutcome.status === 'complete' ? { redirect: redirectOutcome.value } : {}),
             });
 
       if (!body.success) {
@@ -580,7 +651,13 @@ export function ComposerForm({
       const result =
         mode === 'edit' && postId
           ? await updatePostAction(postId, body.data)
-          : await createPostAction(body.data);
+          : await createPostAction(
+              // The parse's OUTPUT carries the redirect in its stored shape (`kind`); the action parses again,
+              // and the API's input rule is strict on `destinationKind`, so the button goes as it was typed.
+              redirectOutcome.status === 'complete'
+                ? { ...body.data, redirect: redirectOutcome.value }
+                : body.data,
+            );
 
       if (result.ok) {
         const done = {
@@ -635,10 +712,12 @@ export function ComposerForm({
     onPick: () => void,
     disabled: boolean,
     testId: string,
+    ref?: Ref<HTMLButtonElement>,
   ) => {
     const Icon = icon;
     return (
       <button
+        ref={ref}
         type="button"
         data-testid={testId}
         onClick={onPick}
@@ -674,7 +753,7 @@ export function ComposerForm({
             type="submit"
             variant="brand"
             size="sm"
-            disabled={!publishable || busy || videoBlocksSubmit || refused}
+            disabled={!publishable || busy || videoBlocksSubmit || refused || redirectInvalid}
             loading={busy}
             aria-busy={busy || undefined}
           >
@@ -1155,6 +1234,68 @@ export function ComposerForm({
             </p>
           </div>
         )}
+
+        {/* ── 12.10-07 (UI-D-967..969): the redirect button's block, administrator + create only ── */}
+        {redirectBlock ? (
+          <div data-composer-redirect className="flex flex-col gap-2">
+            {redirectOpen ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <SectionTitle variant="group">{t('composer.redirect.title')}</SectionTitle>
+                  <Button type="button" variant="ghost" size="sm" onClick={removeRedirect}>
+                    {t('composer.redirect.remove')}
+                  </Button>
+                </div>
+                <p className="text-xs font-normal text-text-tertiary">
+                  {t('composer.redirect.helper')}
+                </p>
+                <RedirectLabelField
+                  id="composer-redirect-label"
+                  label={t('composer.redirect.label')}
+                  placeholder={t('composer.redirect.placeholder')}
+                  value={redirectForm.label}
+                  onChange={(label) => setRedirectForm((previous) => ({ ...previous, label }))}
+                  counterText={t('composer.redirect.counter', {
+                    count: redirectLabelCount(redirectForm.label),
+                    max: REDIRECT_LABEL_MAX,
+                  })}
+                  atCap={redirectLabelCount(redirectForm.label) >= REDIRECT_LABEL_MAX}
+                  error={
+                    redirectOutcome.status === 'invalid' && redirectOutcome.labelIssue
+                      ? t(`composer.redirect.errors.${redirectOutcome.labelIssue}`)
+                      : undefined
+                  }
+                  inputRef={redirectLabelInput}
+                />
+                <RedirectLinkField
+                  id="composer-redirect-link"
+                  label={t('composer.redirect.destination.linkLabel')}
+                  placeholder={t('composer.redirect.destination.linkPlaceholder')}
+                  helper={t('composer.redirect.destination.linkHelper')}
+                  value={redirectForm.linkUrl}
+                  onChange={(linkUrl) => setRedirectForm((previous) => ({ ...previous, linkUrl }))}
+                  error={
+                    redirectOutcome.status === 'invalid' && redirectOutcome.destinationIssue
+                      ? t(`composer.redirect.errors.${redirectOutcome.destinationIssue}`)
+                      : undefined
+                  }
+                />
+              </div>
+            ) : (
+              pickerRow(
+                LinkGlyph,
+                t('composer.redirect.add'),
+                openRedirect,
+                pending,
+                'composer-add-redirect',
+                redirectAddRow,
+              )
+            )}
+            <p role="status" aria-live="polite" className="sr-only">
+              {redirectAnnouncement}
+            </p>
+          </div>
+        ) : null}
       </div>
 
       {/* UI-D-45's sheet. "Feed principal" is the `leadingRow`, so the list is NEVER empty: a
