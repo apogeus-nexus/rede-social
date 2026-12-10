@@ -120,8 +120,29 @@ The order rule (D-918, D-921): page 1 of `GET /v1/feed?authorId=` lists the auth
 
 Contract keys the search added (12.8): the optional `q` query key of `feedQuerySchema`, `FEED_SEARCH_MIN_CHARS` (3) and `FEED_SEARCH_MAX_CHARS` (80), the pure `normaliseSearchTerm`, `foldedLength` and `searchTermIssue`, which the web imports instead of repeating literals. `GET /v1/feed?q=` returns the posts whose LEGEND (`feed_posts.caption`, and nothing else: never the link preview, the comments or the author's name) contains the term ignoring case and accents, newest first on the feed's own `(created_at, id)` keyset and opaque cursor, in the unchanged `feedPageSchema` (no total, no score, no match position, never a `pinned` key). A term of 3 to 80 characters after trimming is accepted (the minimum counts code points after the accents are folded away, the maximum UTF-16 units); a shorter or longer one is a 400 `VALIDATION_FAILED` with the issue `{ path: 'q', message: 'q_too_short' | 'q_too_long' }`, and `q` together with `communityId`, `media`, `scope` or `authorId` is a 400 `search_conflict`, both decided before any feed table is read. The term is a filter, never an authorisation: `searchPredicate` is composed only of the fragments the post page already uses (`NOT_LOCKED` while `communities` is on, `p.community_id is null` while it is off, `memberPostVisible(canModerate, true)`, the ready-video rule with the author's own unfinished video staying findable by its author, a non-empty legend) over the shared page base, so a viewer never finds what `GET /v1/feed/posts/{postId}` refuses them. Every role that sees the feed can search (no `social.participate`). The read is ONE statement in the ids-first shape (a `with page as materialized` CTE of ids and keys, then the projection joined to those ids), the fold is `app.imm_unaccent(lower(x))` on both sides in SQL with the percent sign, underscore and backslash of the term made literal by `likeEscape` and one bound parameter, and the transaction opens with `set local statement_timeout = '5s'`. There is NO index, NO column, NO function and NO migration behind it (D-930, amended). The revisit trigger is a rare term above about 500 ms p95 on a hosted project (about 250,000 posts in one tenant), which opens its own phase with a security review. The service logs the shape only (event `feed.search`), never the term, the folded term or a caption.
 
+**Phase 12.10 (the redirect button on a post, D-965..D-982).** A post may carry one optional button the organization
+chose: a label of at most 24 code points and a destination, either an app page from the kernel's closed list or an https
+link. The destination rule (the page table, the label cap, the normaliser, the https test and the refusal vocabulary)
+lives once in the kernel subpath `@rede-social/contracts/redirect-button`, which this module imports and never copies.
+- **Write.** `createPostSchema` and `updatePostSchema` take ONE nested optional key `redirect` (the kernel's whole or
+  absent input, or `null`). On update an absent key leaves the stored button unchanged, `null` removes it and nothing
+  else (caption, media, counts and comments stay), an object replaces it, and any button write sets `editedAt`. Only an
+  `admin_tenant` may name the key: any other caller (a member, a support user) that names it at all, a button or `null`,
+  is refused `400 VALIDATION_FAILED` with `details.member = 'member_no_redirect'` before any statement runs. The role is
+  the control; no permission was added. A half-filled or invalid button is `details.redirect` with one word of the kernel
+  vocabulary, and `page_unavailable` is a page whose module is off for the tenant (on update, only when the patch
+  changes the saved page; re-saving the stored page passes). The audience is never read from the body.
+- **Read.** Every read of a post reaches the wire through `postProjection` and `toPost`, which add the four `redirect_*`
+  columns and answer `redirect: { label, href, external }` (exactly those three keys, no page key, kind, editor or
+  timestamp). The key is OMITTED, never `null`, when the post has no button or its page is off for the tenant (the module
+  set is read before the transaction from the flags cache), so a button-less post is byte-identical to before and either
+  release order of web and API keeps parsing. A link button is never dropped by a module flag.
+- **No tap is counted:** nothing stores, accepts or returns a view, click or tap counter, a schedule or an editor.
+
 ## Kernel dependencies
 
+- `@rede-social/contracts/redirect-button` (12.10: the destination rule of the post button, `redirectPostInputSchema`,
+  `reducePostRedirect`, `resolveRedirectHref` and `REDIRECT_ISSUE_SET`; a kernel contracts subpath, never a module)
 - `@rede-social/core/db/community-gate` (08.2: `LOCKED_COMMUNITY_IDS`, the kernel gate seam behind
   the restrictive `feed_posts_community_gate` policy and the community page's sample-only read;
   11.1-08: `deniedCommunityIds`, the communities where a buyer's product grants lack `like` or
