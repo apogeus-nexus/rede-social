@@ -1,0 +1,211 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MotionGlobalConfig } from 'motion/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * Phase 12.10 plan 07 (REDIR-05, REDIR-06, REDIR-28, REDIR-36; D-965, D-967, D-968, D-969): the
+ * administrator-only "Botão" block of the post composer. The harness is `ComposerForm.test.tsx`'s:
+ * the REAL pt-BR catalogs (so every sentence is asserted as the admin reads it), the upload hook, the
+ * readiness poll and the two server actions stubbed at their seams. The create action is mocked and its
+ * argument inspected: it is exactly what the form hands the server.
+ */
+
+const { catalogs, toast, createPost, updatePost } = await vi.hoisted(async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const read = (name: string) =>
+    JSON.parse(readFileSync(join(process.cwd(), 'messages', 'pt-BR', `${name}.json`), 'utf8'));
+  return {
+    catalogs: {
+      feed: read('feed').feed as Record<string, unknown>,
+      media: read('media').media as Record<string, unknown>,
+      communities: read('communities').communities as Record<string, unknown>,
+    },
+    toast: { show: vi.fn(), dismiss: vi.fn() },
+    createPost: vi.fn(),
+    updatePost: vi.fn(),
+  };
+});
+
+MotionGlobalConfig.skipAnimations = true;
+
+const lookup = (tree: Record<string, unknown>, key: string, values?: Record<string, unknown>) => {
+  const raw = key
+    .split('.')
+    .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], tree);
+  return String(raw ?? key).replace(/\{(\w+)\}/g, (_, name: string) =>
+    String(values?.[name] ?? ''),
+  );
+};
+
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace?: string) => (key: string, values?: Record<string, unknown>) =>
+    lookup(
+      namespace === 'media'
+        ? catalogs.media
+        : namespace === 'communities'
+          ? catalogs.communities
+          : catalogs.feed,
+      key,
+      values,
+    ),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+
+vi.mock('@rede-social/ui', async (orig) => ({
+  ...(await orig<typeof import('@rede-social/ui')>()),
+  useToast: () => toast,
+}));
+
+vi.mock('@/app/(app)/criar/actions', () => ({ createPostAction: createPost }));
+vi.mock('@/app/(app)/inicio/feed-actions', () => ({ updatePostAction: updatePost }));
+
+vi.mock('@/components/media/useSignedUpload', () => ({
+  formatMediaLimit: (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`,
+  useSignedUpload: () => ({
+    state: 'idle',
+    progress: 0,
+    error: null,
+    pick: vi.fn(),
+    reject: vi.fn(),
+    cancel: vi.fn(),
+    reset: vi.fn(),
+  }),
+}));
+
+vi.mock('@/components/media/VideoPlayer', () => ({
+  VideoPlayer: () => <div data-testid="video-player-stub" />,
+}));
+
+vi.mock('@/components/media/useAssetReadiness', () => ({
+  useAssetReadiness: () => ({ phase: 'idle' }),
+}));
+
+const { ComposerForm } = await import('./ComposerForm');
+
+const composer = catalogs.feed.composer as Record<string, unknown>;
+const redirect = composer.redirect as {
+  add: string;
+  label: string;
+  destination: { linkLabel: string };
+  errors: { linkRequired: string; labelRequired: string };
+};
+const PUBLISH = composer.publish as string;
+const CAPTION_LABEL = composer.captionLabel as string;
+
+const LABEL = 'Saiba mais';
+const LINK = 'https://exemplo.com/oferta';
+
+const form = () => document.querySelector('form[data-composer]') as HTMLFormElement;
+const publishButton = () => screen.getByRole('button', { name: PUBLISH }) as HTMLButtonElement;
+const addRow = () => screen.getByRole('button', { name: redirect.add });
+const labelField = () => screen.getByLabelText(redirect.label) as HTMLInputElement;
+const linkField = () => screen.getByLabelText(redirect.destination.linkLabel) as HTMLInputElement;
+
+function type(field: HTMLElement, value: string) {
+  fireEvent.change(field, { target: { value } });
+}
+
+function typeCaption(value: string) {
+  type(screen.getByLabelText(CAPTION_LABEL), value);
+}
+
+const MEMBER_LIMITS = {
+  photoMaxBytes: 1024 * 1024,
+  photosPerPost: 4,
+  video: { enabled: false, maxDurationSeconds: 60, maxBytes: 100 * 1024 * 1024 },
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  createPost.mockResolvedValue({ ok: true, postId: 'POST_NEW' });
+  updatePost.mockResolvedValue({ ok: true, postId: 'OLD_POST' });
+});
+afterEach(cleanup);
+
+describe('ComposerForm - the administrator "Botão" block, link kind (REDIR-05, D-965, D-967)', () => {
+  it('R1: the collapsed "Adicionar botão" row opens the block and focuses the label field', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+
+    expect(screen.queryByLabelText(redirect.label)).toBeNull();
+    fireEvent.click(addRow());
+
+    expect(document.activeElement).toBe(labelField());
+    expect(screen.queryByRole('button', { name: redirect.add })).toBeNull();
+  });
+
+  it('R2: a complete link button reaches the create action as the single nested `redirect`', async () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+
+    expect(publishButton().disabled).toBe(false);
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+
+    const body = createPost.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(body.redirect).toEqual({ label: LABEL, destinationKind: 'link', linkUrl: LINK });
+    expect(body.redirect).not.toHaveProperty('pageKey');
+  });
+
+  it('R3: a caption and nothing typed in the block sends no `redirect` key', async () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+
+    // both parts empty with the block open is the same as no button: no error, nothing sent
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(publishButton().disabled).toBe(false);
+
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+    expect(createPost.mock.calls[0]?.[0]).not.toHaveProperty('redirect');
+  });
+
+  it('R4: a label only shows the address-required line at once and disables the submit', async () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+
+    expect(screen.getByText(redirect.errors.linkRequired).getAttribute('role')).toBe('alert');
+    expect(publishButton().disabled).toBe(true);
+
+    fireEvent.submit(form());
+    await act(async () => {});
+    expect(createPost).not.toHaveBeenCalled();
+  });
+
+  it('R5: an address only shows the label-required line and disables the submit', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+    type(linkField(), LINK);
+
+    expect(screen.getByText(redirect.errors.labelRequired).getAttribute('role')).toBe('alert');
+    expect(publishButton().disabled).toBe(true);
+  });
+
+  it('R6: a complete button never makes an empty post publishable', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" />);
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+
+    expect(publishButton().disabled).toBe(true);
+  });
+
+  it('R7: the member variant has neither the row nor any field in the DOM', () => {
+    render(<ComposerForm mode="create" tenantName="Rede Lab" memberLimits={MEMBER_LIMITS} />);
+
+    expect(screen.queryByRole('button', { name: redirect.add })).toBeNull();
+    expect(screen.queryByLabelText(redirect.label)).toBeNull();
+    expect(screen.queryByLabelText(redirect.destination.linkLabel)).toBeNull();
+  });
+});

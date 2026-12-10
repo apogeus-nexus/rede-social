@@ -249,6 +249,44 @@
         "errors": {
           "communityForbidden": "Você não pode publicar nesta comunidade."
         }
+      },
+      "redirect": {
+        "add": "Adicionar botão",
+        "title": "Botão",
+        "helper": "Aparece embaixo da foto ou do vídeo. Sem mídia, aparece embaixo do texto.",
+        "remove": "Remover botão",
+        "removed": "Botão removido.",
+        "label": "Texto do botão",
+        "placeholder": "Saiba mais",
+        "counter": "{count}/{max}",
+        "destination": {
+          "group": "Para onde o botão leva",
+          "page": "Página do app",
+          "link": "Link externo",
+          "pageLabel": "Página",
+          "pagePlaceholder": "Escolha uma página",
+          "pageHelper": "Só aparecem as páginas que a sua comunidade tem ligadas.",
+          "pageOff": "{page} (desligada)",
+          "linkLabel": "Endereço do link",
+          "linkPlaceholder": "https://",
+          "linkHelper": "O link abre em uma nova aba. Use um endereço que comece com https://."
+        },
+        "pageOffNote": "A página “{page}” está desligada na sua comunidade. O botão não aparece para os membros enquanto ela estiver desligada.",
+        "preview": {
+          "group": "Prévia do botão",
+          "caption": "Assim aparece embaixo da mídia."
+        },
+        "errors": {
+          "labelRequired": "Escreva o texto do botão.",
+          "labelTooLong": "O texto do botão pode ter até 24 caracteres.",
+          "pageRequired": "Escolha uma página.",
+          "pageUnavailable": "Essa página não está ligada na sua comunidade.",
+          "linkRequired": "Informe o endereço do link.",
+          "linkNotHttps": "O endereço precisa começar com https://.",
+          "linkInvalid": "Esse endereço não é válido. Confira e tente de novo.",
+          "refused": "Não foi possível usar o botão. Confira o texto e o destino e tente de novo.",
+          "forbidden": "Você não pode adicionar um botão a esta publicação."
+        }
       }
     }
   }
