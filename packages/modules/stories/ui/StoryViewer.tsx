@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { STORY_DURATION_MS } from '../contracts/index';
 import { StoryProgressBars } from './StoryProgressBars';
+import { StoryRedirectPill } from './StoryRedirectPill';
 import { useStoryClock } from './useStoryClock';
 
 /**
@@ -133,6 +134,12 @@ export interface StoryViewerItem {
    * inside the user gesture iOS requires. An effect after the fact would be one task too late.
    */
   onRequestPlay?: () => void;
+  /**
+   * 12.10 (D-975, D-979): the admin's button, `{ label, href }` and nothing else, absent for a story without
+   * one. The pill draws it above the caption for the CURRENT story only; the address is an external `https://`
+   * link (anything else draws nothing).
+   */
+  redirect?: { label: string; href: string };
 }
 
 /**
@@ -170,6 +177,11 @@ export interface StoryViewerLabels {
    * beyond the group's own name (long-text/E04).
    */
   position: (group: string, current: number, total: number) => string;
+  /**
+   * 12.10 (UI-D-973): the screen-reader-only suffix after the pill's label (the host's catalog, with its leading
+   * space). Absent: the pill's name is the label alone.
+   */
+  redirectNewTab?: string;
 }
 
 export interface StoryViewerProps {
@@ -1041,6 +1053,18 @@ export function StoryViewer({
         className="absolute right-0 left-0 z-[3] px-4"
         style={{ bottom: 'calc(var(--safe-bottom) + 12px)' }}
       >
+        {current?.redirect ? (
+          // 12.10 (UI-D-963/964): FIRST in the block, above the caption and the action row, in flow so it
+          // cannot overlap the caption, and a sibling of the stage so a touch on it is never a tap zone
+          // or a hold. It follows the CURRENT story only, whatever the media's state.
+          <div className="mb-2 flex justify-center">
+            <StoryRedirectPill
+              label={current.redirect.label}
+              href={current.redirect.href}
+              newTabLabel={labels.redirectNewTab}
+            />
+          </div>
+        ) : null}
         {current && current.caption !== '' ? (
           // Collapsed it is three lines; expanded it scrolls INSIDE its own block, so a long
           // caption can never push the action row off the screen (UI overflow/E05).

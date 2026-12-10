@@ -807,6 +807,8 @@ export function StoryViewerHost({
             header
           ),
         onRequestPlay: () => playRefs.current[segment]?.(),
+        // 12.10 (D-979): the admin's button, when the story has one.
+        ...(item.redirect ? { redirect: item.redirect } : {}),
         media: (controls: StoryMediaControls) =>
           item.mediaKind === 'video' ? (
             <StoryVideo
@@ -1113,6 +1115,7 @@ export function StoryViewerHost({
           groupError: labels.groupError,
           position: (group, current, total) =>
             fill(labels.positionGroup, { group, current, total }),
+          redirectNewTab: labels.redirectNewTab,
         }}
       />
     </StoryInteractionsContext.Provider>

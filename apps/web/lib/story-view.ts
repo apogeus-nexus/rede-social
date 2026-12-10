@@ -72,6 +72,11 @@ export type StoryViewerItemView = {
    * and the name the `Bloquear {nome}` row wears. Null or absent for an organization story.
    */
   author?: { membershipId: string; displayName: string } | null;
+  /**
+   * 12.10 (D-979, REDIR-21): the admin's button, copied from the wire story by its two keys only and omitted
+   * when the story has none (an older API, a button-less story), so such a story is the plain object it was.
+   */
+  redirect?: { label: string; href: string };
 };
 
 /**
@@ -102,6 +107,8 @@ export type StoryViewerLabelsView = {
   commentsOne: string;
   commentsOther: string;
   genericError: string;
+  /** 12.10 (UI-D-973): the pill's screen-reader-only suffix, with its leading space (`viewer.redirectNewTab`). */
+  redirectNewTab?: string;
 };
 
 /**
@@ -139,6 +146,11 @@ export function storyViewerItem(story: StorySummary, now: number): StoryViewerIt
             displayName: story.author.displayName,
           },
         }
+      : {}),
+    // 12.10 (D-979): the ONE place a story's button crosses into a viewer item, so every surface (the strip, the
+    // story page, a highlight, the author's group) draws the same pill. The key set is exactly label and href.
+    ...(story.redirect
+      ? { redirect: { label: story.redirect.label, href: story.redirect.href } }
       : {}),
   };
 }

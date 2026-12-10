@@ -248,9 +248,8 @@ vi.mock('next-intl', () => ({
     namespace === 'safety' ? safetyTranslate : namespace === 'feed' ? feedTranslate : translate,
 }));
 
-const { highlightGroupView, inicioGroups, inicioRow, storyViewerLabels } = await import(
-  '@/lib/story-view'
-);
+const { highlightGroupView, inicioGroups, inicioRow, storyViewerItem, storyViewerLabels } =
+  await import('@/lib/story-view');
 const { StoryViewerHost } = await import('./StoryViewerHost');
 const { StoriesSurface } = await import('./StoriesSurface');
 
@@ -2969,5 +2968,74 @@ describe('StoryViewerHost — the story comment menu (11-24, CHAT-07, MODER-05, 
     const sheet = await openComments();
     expect(within(sheet).queryByRole('button', { name: 'Mais ações do comentário' })).toBeNull();
     expect(within(sheet).getByRole('button', { name: 'Excluir comentário' })).toBeTruthy();
+  });
+});
+
+/**
+ * 12.10-10 (REDIR-21, REDIR-27, D-975, D-979): the admin's button on a story, from the wire object through
+ * `storyViewerItem` and the host into the viewer. The new-tab sentence is a sentinel handed through the labels
+ * the host already takes; the real catalog sentence has its own case in `story-view.test.ts`.
+ */
+const REDIRECT_WIRE: import('@rede-social/module-stories/contracts').StorySummary = {
+  id: '0d000000-0000-4000-8000-0000000000f1',
+  authorUserId: '0d000000-0000-4000-8000-0000000000f2',
+  mediaAssetId: ASSET,
+  mediaKind: 'image',
+  mediaVariantWidths: [640, 1080],
+  mediaStatus: 'ready',
+  mediaFailureReason: null,
+  caption: 'Bastidores do encontro de hoje.',
+  publishedAt: '2026-12-10T12:00:00.000Z',
+  expiresAt: '2026-12-11T12:00:00.000Z',
+  isActive: true,
+  durationSeconds: null,
+  likeCount: 0,
+  commentCount: 0,
+  viewerLiked: false,
+  highlightCount: 0,
+  viewerSeen: false,
+  authorAvatarUrl: null,
+  author: null,
+};
+const REDIRECT_NOW = Date.parse('2026-12-10T13:00:00.000Z');
+const NEW_TAB = ' (sentinel-new-tab)';
+
+describe('StoryViewerHost — the story redirect pill, wire to DOM (12.10-10, REDIR-21)', () => {
+  it('shows one link as the FIRST child of the bottom block, outside the stage, opening in a new tab safely', () => {
+    const wire = {
+      ...REDIRECT_WIRE,
+      redirect: { label: 'Ver oferta', href: 'https://loja.example.com/oferta' },
+    };
+    host({
+      items: [storyViewerItem(wire, REDIRECT_NOW)],
+      labels: { ...LABELS, redirectNewTab: NEW_TAB },
+    });
+
+    const dialog = screen.getByRole('dialog');
+    const links = within(dialog).getAllByRole('link', { name: /^Ver oferta/ });
+    expect(links).toHaveLength(1);
+    const link = links[0] as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('https://loja.example.com/oferta');
+    expect(link.getAttribute('target')).toBe('_blank');
+    const rel = (link.getAttribute('rel') ?? '').split(/\s+/);
+    expect(rel).toContain('noopener');
+    expect(rel).toContain('noreferrer');
+    expect(link.textContent).toBe(`Ver oferta${NEW_TAB}`);
+
+    // The first child of the z-[3] bottom block, above the caption, a sibling of the stage.
+    const block = screen.getByTestId('story-caption').parentElement as HTMLElement;
+    expect(block.firstElementChild?.contains(link)).toBe(true);
+    expect(screen.getByTestId('story-stage').contains(link)).toBe(false);
+  });
+
+  it('a story with no button renders no such link and the bottom block starts at the caption', () => {
+    host({
+      items: [storyViewerItem(REDIRECT_WIRE, REDIRECT_NOW)],
+      labels: { ...LABELS, redirectNewTab: NEW_TAB },
+    });
+
+    expect(within(screen.getByRole('dialog')).queryByTestId('story-redirect-pill')).toBeNull();
+    const block = screen.getByTestId('story-caption').parentElement as HTMLElement;
+    expect(block.firstElementChild).toBe(screen.getByTestId('story-caption'));
   });
 });
