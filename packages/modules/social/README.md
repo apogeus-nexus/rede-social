@@ -23,7 +23,7 @@ The package's `exports` map is the whole public surface; nothing else may be imp
 | `./module` | `socialModule`, the manifest |
 | `./contracts` | `SOCIAL_MODULE_KEY`, `SOCIAL_PERMISSIONS` (`social.participate`, `social.banner.manage`), `SOCIAL_FOLLOW_ISSUES`, `SOCIAL_BANNER_ISSUES` (the twelve refusal words of the Explorar banner, 12.9-02), `EXPLORAR_BANNER_TEXT_MAX` / `EXPLORAR_BANNER_LABEL_MAX` (140 and 24), `EXPLORAR_BANNER_PAGES` (the closed page list), `normalizeBannerText`, the four strict banner schemas (`explorarBannerSaveBodySchema`, `explorarBannerSwitchBodySchema`, `explorarBannerAdminAnswerSchema`, `explorarBannerMemberAnswerSchema`), `SOCIAL_NOTIFICATION_KINDS` (`social.followed`, 11-11), `followResultSchema`, the list, batch state and social profile schemas, and the member media settings: `socialSettingsSchema` (tolerant read), `socialSettingsPatchSchema` (strict), `socialSettingsAnswerSchema`, `SOCIAL_SETTINGS_DEFAULTS` and the four caps taken from the admin limits |
 | `./server` | `socialRoutes` (`PUT` and `DELETE /v1/social/follows/{membershipId}`, `POST /v1/social/follows/state`, `GET /v1/social/me/followers`, `GET /v1/social/me/following`, `GET /v1/social/members/{membershipId}`), the Explorar banner's routes (the member read `GET /v1/social/explorar-banner` and the admin read `GET /v1/social/admin/explorar-banner`, 12.9-04, and the admin write `PUT /v1/social/admin/explorar-banner` and `PUT /v1/social/admin/explorar-banner/enabled`, 12.9-03), the service functions behind them and `socialNotificationSources` (11-11) |
-| `./db` | `socialFollows`, the follow table with its own-row policies |
+| `./db` | `socialFollows`, the follow table with its own-row policies, and `socialExplorarBanner` (12.9-01), the tenant's ONE Explorar banner row (`tenant_id` is the key; the admin writes it, a member's read sees only an ON row; the parts the switch-on needs are checked by the table's own CHECKs) |
 | `./ui` | `FollowButton`, `FollowCounts`, `FollowListRow`, `LockedPost`: props-only Seguir / Seguindo button, counts row and person row (09-10) and the "Siga para ver" card (09-11); no words, no route, no fetch, the host owns the optimistic state, the refresh and the actions |
 
 **The Explorar banner's write path (12.9-03).** The tenant admin saves the banner through `PUT
@@ -83,6 +83,13 @@ The member authoring permissions `feed.post.create` and `feed.post.manage` are c
 permission, the database by the member role. `social.banner.manage` (12.9-02, D-956) is the mirrored admin-only
 key of the Explorar banner: composed for `admin_tenant` only, never for `member` or `support_tenant`, and only while
 `social` and `feed` are effective.
+
+**The Explorar banner's table and reads at a glance (12.9).** Table: `social_explorar_banner`, one row per tenant,
+moved with the tenant by the project move (the move test pins the table count). Permission: `social.banner.manage` for
+the admin write and the admin read; the member read takes `social.participate` or `moderation.manage`. Routes: `GET
+/v1/social/explorar-banner` (members), `GET /v1/social/admin/explorar-banner` (admin view), `PUT
+/v1/social/admin/explorar-banner` (save) and `PUT /v1/social/admin/explorar-banner/enabled` (switch). All four answer
+`Cache-Control: no-store` on every status and keep no cross-request cache of the banner.
 
 ## Events emitted
 
@@ -152,7 +159,10 @@ module; this module mounts the same way). A host app must provide: `setPermissio
 kernel grants plus `defaultRolePermissions` (`member`: `social.participate`; `admin_tenant`: `social.banner.manage`); the registry branch that
 grants `feed.post.create` and `feed.post.manage` to role `member` while `social` and `feed` are both
 enabled; and the member media policy, filled from this module's settings blob only while `social` is
-effective. The module needs the `feed` module to be mounted, and the database needs the kernel's
+effective. The Explorar banner reuses the payments contract's single https rule (`isCheckoutLink` from
+`@rede-social/contracts/payments`, imported and never copied; the save and the member read both apply it) and a closed
+list of app pages (`EXPLORAR_BANNER_PAGES`, each page tied to the module whose flag decides it, the member read dropping
+a page whose module is off); a host that mounts this module needs the modules named in that list only to link to them. The module needs the `feed` module to be mounted, and the database needs the kernel's
 gate seam migration before this module's functions. Its router chains BOTH `requireModule('feed')`
 and `requireModule('social')`, because `requires` is enforced by the permission composition and the
 bootstrap, not by `requireModule`.

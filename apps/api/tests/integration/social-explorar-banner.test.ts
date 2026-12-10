@@ -1451,3 +1451,33 @@ describe('12.9-04 the admin read and the cross-cutting proofs', () => {
     await clearBanner(tenantIds.lab);
   });
 });
+
+describe('12.9-04 the module’s own OpenAPI document (BANNER-39)', () => {
+  it('33. documents the four banner paths and methods with their 403 and 404 (and 400 on the writes) answers', async () => {
+    const { socialRoutes } = await import('@rede-social/module-social/server');
+    const doc = socialRoutes.getOpenAPIDocument({
+      openapi: '3.0.0',
+      info: { title: 'social', version: '1' },
+    });
+    const paths = doc.paths as Record<
+      string,
+      Record<string, { responses: Record<string, unknown> }>
+    >;
+    const want: [string, string, string[]][] = [
+      ['/explorar-banner', 'get', ['200', '403', '404']],
+      ['/admin/explorar-banner', 'get', ['200', '403', '404']],
+      ['/admin/explorar-banner', 'put', ['200', '400', '403', '404']],
+      ['/admin/explorar-banner/enabled', 'put', ['200', '400', '403', '404']],
+    ];
+    for (const [path, method, statuses] of want) {
+      const operation = paths[path]?.[method];
+      expect(operation, `${method.toUpperCase()} ${path} is documented`).toBeDefined();
+      for (const status of statuses) {
+        expect(
+          operation?.responses[status],
+          `${method.toUpperCase()} ${path} ${status}`,
+        ).toBeDefined();
+      }
+    }
+  });
+});

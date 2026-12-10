@@ -329,8 +329,10 @@ describe('the tracer: a seeded tenant is copied into a bootstrapped second datab
     // blocks work, which had left this number behind; 12.2-12: 55 to 56, the `profile_form_branches` table;
     // 12.3: 56 to 58, store_categories and store_front; 12.4-01: 58 to 60, `chat_case_counters` and
     // `chat_case_events`, which carry `tenant_id` and so ride the copy with user triggers silenced: the counter
-    // row travels with the tenant and no case number is ever reassigned).
-    expect(plan.tables.length).toBe(60);
+    // row travels with the tenant and no case number is ever reassigned; 12.9-04: 60 to 61, `social_explorar_banner`,
+    // the tenant's one Explorar banner row, which carries `tenant_id` and so rides the copy like any tenant table).
+    expect(plan.tables.length).toBe(61);
+    expect(plan.tables.map((t) => t.name)).toContain('social_explorar_banner');
     expect(plan.tables.map((t) => t.name)).toContain('chat_case_counters');
     expect(plan.tables.map((t) => t.name)).toContain('chat_case_events');
     expect(plan.order.indexOf('chat_conversations')).toBeLessThan(
