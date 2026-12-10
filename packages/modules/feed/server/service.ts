@@ -386,6 +386,15 @@ const redirectOf = (
   return redirect === null ? {} : { redirect };
 };
 
+/** 12.10 (D-980): the admin author's pre-fill as the wire key, or nothing (omitted, never null, no button, no key). */
+const redirectDraftKeyOf = (
+  row: FeedRow,
+  enabled: RedirectEnabledModules,
+): { redirectDraft?: NonNullable<ReturnType<typeof redirectDraftOf>> } => {
+  const redirectDraft = redirectDraftOf(row, enabled);
+  return redirectDraft === null ? {} : { redirectDraft };
+};
+
 /**
  * 12.10 (D-973, D-982): `enabled` is the tenant's module set, read by the CALLER before its transaction (the 30 s flags
  * cache), and is REQUIRED on purpose: a call site that forgets it is a typecheck error, never a silently unavailable
@@ -397,6 +406,7 @@ const toPost = (
   canModerate: boolean,
   viewerIsMember: boolean,
   enabled: RedirectEnabledModules,
+  wantsRedirectDraft = false,
 ): FeedPost => ({
   id: row.id,
   createdAt: row.created_at,
@@ -440,6 +450,12 @@ const toPost = (
   // 12.10 (D-982, REDIR-31): OMITTED, never null, when the post has no button or its page is off, so a button-less post
   // is byte-identical to today's. The reducer builds the three-key answer; the page key and the kind never leave here.
   ...redirectOf(row, enabled),
+  // 12.10 (D-980, REDIR-34): the admin author's pre-fill, wanted by `getPost` alone (`wantsRedirectDraft` defaults to
+  // false, so every list, search, Explorar, create and update answer omits it by construction) and then only for the
+  // post's own author, so no other viewer ever receives the kind, the page key or the raw address.
+  ...(wantsRedirectDraft && row.author_user_id === viewerUserId
+    ? redirectDraftKeyOf(row, enabled)
+    : {}),
   // 09-03 (D-471): emitted ONLY for a member post, so an older web never meets a new key while
   // `social` is off for every tenant. Absent means the organization's voice.
   // 10-05 (D-709): the third value, `'community'`, rides the same optional key.
@@ -1537,6 +1553,8 @@ export async function getPost(
       opts.canModerate,
       ctx.role === 'member',
       enabledModules,
+      // 12.10 (D-980): the edit screen's pre-fill, asked only for an `admin_tenant`; `toPost` also demands authorship.
+      ctx.role === 'admin_tenant',
     );
     // The sample of a locked community: readable, marked, never interactive (D-356).
     return found.row.locked ? { ...post, access: SAMPLE } : post;
