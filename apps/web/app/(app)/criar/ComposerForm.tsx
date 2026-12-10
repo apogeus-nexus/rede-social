@@ -7,7 +7,7 @@ import {
   mediaAcceptFor,
   PURPOSE_WIDTHS,
 } from '@rede-social/contracts/media';
-import { REDIRECT_LABEL_MAX } from '@rede-social/contracts/redirect-button';
+import { REDIRECT_LABEL_MAX, type RedirectIssue } from '@rede-social/contracts/redirect-button';
 import { type CommunityPickerRow, CommunityPickerSheet } from '@rede-social/module-communities/ui';
 import {
   createPostSchema,
@@ -128,6 +128,26 @@ export type ComposerDestination = {
   name: string;
   coverAssetId: string | null;
   coverVariantWidths: number[];
+};
+
+/**
+ * 12.10-08 (REDIR-28, UI-D-969): where a refusal word of the button lands, and the `composer.redirect.errors` catalog
+ * key that says it. KEYS only: no sentence is written here, and the screen chooses from this closed table, never
+ * from server text. `page_invalid` reads as the page line's "choose a page"; `incomplete` has no field to name, so
+ * it goes to the composer's alert card (`refused`).
+ */
+const REDIRECT_REFUSAL: Record<
+  RedirectIssue,
+  { line: 'label' | 'destination' | 'card'; key: string }
+> = {
+  label_required: { line: 'label', key: 'labelRequired' },
+  label_too_long: { line: 'label', key: 'labelTooLong' },
+  page_required: { line: 'destination', key: 'pageRequired' },
+  page_invalid: { line: 'destination', key: 'pageRequired' },
+  page_unavailable: { line: 'destination', key: 'pageUnavailable' },
+  link_required: { line: 'destination', key: 'linkRequired' },
+  link_invalid: { line: 'destination', key: 'linkInvalid' },
+  incomplete: { line: 'card', key: 'refused' },
 };
 
 /**
@@ -326,6 +346,11 @@ export function ComposerForm({
     kind: availablePages.length > 0 ? 'page' : 'link',
   };
   const [redirectForm, setRedirectForm] = useState<RedirectFormState>(initialRedirectForm);
+  /**
+   * 12.10-08 (D-968, UI-D-969): the closed word the server refused the button with, kept until the field it names is
+   * edited (or the next submit). It only ever holds a member of the kernel's closed set.
+   */
+  const [redirectRefusal, setRedirectRefusal] = useState<RedirectIssue | null>(null);
   /** The polite announcement of "Botão removido."; empty otherwise (the preview is never announced). */
   const [redirectAnnouncement, setRedirectAnnouncement] = useState('');
   const redirectLabelInput = useRef<HTMLInputElement>(null);
@@ -472,10 +497,29 @@ export function ComposerForm({
     [redirectBlock, redirectOpen, redirectForm],
   );
   const redirectInvalid = redirectOutcome.status === 'invalid';
+  // The screen's own line (a half-filled part) comes first; a refusal word of the server fills the same line when
+  // the screen found nothing wrong, so the wiring and the `role="alert"` stay one implementation.
+  const refusalLine = redirectRefusal ? REDIRECT_REFUSAL[redirectRefusal] : null;
+  const refusalSentence = refusalLine
+    ? t(`composer.redirect.errors.${refusalLine.key}`)
+    : undefined;
+  const labelError =
+    redirectOutcome.status === 'invalid' && redirectOutcome.labelIssue
+      ? t(`composer.redirect.errors.${redirectOutcome.labelIssue}`)
+      : refusalLine?.line === 'label'
+        ? refusalSentence
+        : undefined;
   const destinationError =
     redirectOutcome.status === 'invalid' && redirectOutcome.destinationIssue
       ? t(`composer.redirect.errors.${redirectOutcome.destinationIssue}`)
-      : undefined;
+      : refusalLine?.line === 'destination'
+        ? refusalSentence
+        : undefined;
+  /** Editing a field clears the refusal line that names it; a line for another field stands. */
+  const clearRefusalOf = (line: 'label' | 'destination') =>
+    setRedirectRefusal((previous) =>
+      previous && REDIRECT_REFUSAL[previous].line === line ? null : previous,
+    );
 
   // Focus follows the block: the label field when it opens, the "Adicionar botão" row when it collapses.
   useEffect(() => {
@@ -492,6 +536,7 @@ export function ComposerForm({
 
   /** Local until the screen's own submit: clears the fields, collapses, announces, returns focus. No dialog. */
   const removeRedirect = () => {
+    setRedirectRefusal(null);
     setRedirectForm(initialRedirectForm);
     setRedirectAnnouncement(t('composer.redirect.removed'));
     redirectFocus.current = true;
@@ -624,6 +669,9 @@ export function ComposerForm({
       // happen; they read as the generic publish error (the `default` below) rather than a new sentence.
       case 'member_video_off':
         return t('errors.memberVideoOff');
+      // 12.10-08 (D-967, UI-D-969): the role refusal of the button, in the card (it names no field).
+      case 'member_no_redirect':
+        return t('composer.redirect.errors.forbidden');
       // COMM-04 / UI-SPEC E14/error: the destination was archived between this form rendering and
       // this submit. The copy lives in the COMMUNITIES namespace because it is a fact about a
       // community, and the typed caption is deliberately left untouched — the admin re-picks a
@@ -640,6 +688,7 @@ export function ComposerForm({
     // pinned composer never sends again: a retry would only be refused the same way.
     if (videoBlocksSubmit || refused || redirectInvalid) return;
     clearErrors();
+    setRedirectRefusal(null);
     startTransition(async () => {
       const imageAssetIds = images.map((image) => image.assetId);
       // D-473: a member's post has no attachment and no community, so neither key is ever sent.
@@ -712,6 +761,15 @@ export function ComposerForm({
       // are not re-sent anywhere else, and the screen branches only on the word, never on a reason.
       if (result.code === 'refused' && memberCommunity) {
         setRefused(true);
+        return;
+      }
+
+      // 12.10-08 (D-968, UI-D-969): a refusal of the button is named on its own line when it names a field, in the
+      // card otherwise, and is NOT also the generic publish sentence. Typed values stay (the form holds them).
+      if (result.code === 'redirect') {
+        const line = REDIRECT_REFUSAL[result.redirect];
+        if (line.line === 'card') setFormError(t(`composer.redirect.errors.${line.key}`));
+        else setRedirectRefusal(result.redirect);
         return;
       }
 
@@ -1287,17 +1345,16 @@ export function ComposerForm({
                   label={t('composer.redirect.label')}
                   placeholder={t('composer.redirect.placeholder')}
                   value={redirectForm.label}
-                  onChange={(label) => setRedirectForm((previous) => ({ ...previous, label }))}
+                  onChange={(label) => {
+                    clearRefusalOf('label');
+                    setRedirectForm((previous) => ({ ...previous, label }));
+                  }}
                   counterText={t('composer.redirect.counter', {
                     count: redirectLabelCount(redirectForm.label),
                     max: REDIRECT_LABEL_MAX,
                   })}
                   atCap={redirectLabelCount(redirectForm.label) >= REDIRECT_LABEL_MAX}
-                  error={
-                    redirectOutcome.status === 'invalid' && redirectOutcome.labelIssue
-                      ? t(`composer.redirect.errors.${redirectOutcome.labelIssue}`)
-                      : undefined
-                  }
+                  error={labelError}
                   inputRef={redirectLabelInput}
                 />
                 {/* A-UI-14: each segment keeps its own value in state; only the chosen kind is read. */}
@@ -1309,12 +1366,13 @@ export function ComposerForm({
                     { value: 'link', label: t('composer.redirect.destination.link') },
                   ]}
                   value={redirectForm.kind}
-                  onChange={(value) =>
+                  onChange={(value) => {
+                    clearRefusalOf('destination');
                     setRedirectForm((previous) => ({
                       ...previous,
                       kind: value === 'page' ? 'page' : 'link',
-                    }))
-                  }
+                    }));
+                  }}
                 />
                 {redirectForm.kind === 'page' ? (
                   <RedirectPageField
@@ -1323,9 +1381,10 @@ export function ComposerForm({
                     placeholder={t('composer.redirect.destination.pagePlaceholder')}
                     helper={t('composer.redirect.destination.pageHelper')}
                     value={redirectForm.pageKey}
-                    onChange={(pageKey) =>
-                      setRedirectForm((previous) => ({ ...previous, pageKey }))
-                    }
+                    onChange={(pageKey) => {
+                      clearRefusalOf('destination');
+                      setRedirectForm((previous) => ({ ...previous, pageKey }));
+                    }}
                     options={availablePages.map((page) => ({ key: page.key, text: page.label }))}
                     error={destinationError}
                   />
@@ -1336,9 +1395,10 @@ export function ComposerForm({
                     placeholder={t('composer.redirect.destination.linkPlaceholder')}
                     helper={t('composer.redirect.destination.linkHelper')}
                     value={redirectForm.linkUrl}
-                    onChange={(linkUrl) =>
-                      setRedirectForm((previous) => ({ ...previous, linkUrl }))
-                    }
+                    onChange={(linkUrl) => {
+                      clearRefusalOf('destination');
+                      setRedirectForm((previous) => ({ ...previous, linkUrl }));
+                    }}
                     error={destinationError}
                   />
                 )}
