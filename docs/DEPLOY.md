@@ -6858,3 +6858,192 @@ and `https://comunidade.<cliente>/entrar` renders the tenant brand; (6) record t
 token scope needed, whether Cloud Run egress needed anything, and whether a fresh domain showed a
 TXT step (A2). Detach the test host afterwards (panel → Remover) and confirm the allow-list entry
 is gone.
+
+## Phase 12.9 release (post Explorar banner)
+
+**Every step below is run by the developer, by hand, in this order.** No plan has run any of them: an agent pushed,
+deployed and applied nothing of Phase 12.9 to a hosted project, and no agent touches homolog or production. No command
+here prints a secret. Phase 12.9 ships ON TOP of the Phase 12.8 release (post search) and of every release above it. It
+is **expand-only**: two migrations, one that creates ONE new table (`social_explorar_banner`) and one that removes one
+privilege from that new table; nothing that exists is altered, dropped, renamed or rewritten. The proofs only the owner
+can run (the sketch 030 approval record and the defaults A-UI-1 to A-UI-12, the label and chevron contrast under every
+brand preset, a real phone, the measured line counts of a 140-character text, the screen-reader names, the single-spec
+Playwright run, the whole pgTAP suite and the touched integration files on a clean and correctly seeded local database,
+every hosted release step and the first-day checks, the planner's decisions you may overturn, and the full
+`pnpm verify`) are in the ledger
+`.planning/phases/12.9-banner-configuravel-no-topo-do-explorar/12.9-MANUAL-PROOFS.md`; it ships with every row
+`pending`, and a row becomes `passed` only with the evidence you paste and your own date.
+
+**No tenant sees any change on the day of the release.** The table starts empty, so every member's read of the banner
+answers "nothing to show" and Explorar draws exactly what it draws today. A banner appears only after an administrator
+of a tenant, in "Configurações" then "Banner do Explorar", chooses an image, a text, a button label and a destination,
+saves, and switches "Mostrar no Explorar" on.
+
+**The design gate.** Every web plan of this phase (plans 05 to 08) refused to run until sketch 030
+(`.planning/sketches/030-phase-12.9-designed-screens/`) carried `approved: true`. No plan of this phase wrote that line
+and none touched `.planning/sketches/`: it carries your provisional approval of 2026-12-10 (commit 4aa72045), the same
+kind as sketches 028 and 029. It is not a hands-on approval of the shipped screens, and the ledger holds your record of
+it.
+
+### What ships
+
+- **Two migrations, applied in timestamp order** (both are in `supabase/migrations`, the TENANT set, applied to every
+  tenant project; neither is in the central set and the central project holds no table of this phase). Both are
+  expand-only: the first creates a table, the second revokes a privilege on that table. Each applies on an EMPTY tenant
+  project and on an existing one, and no row of any existing table is read or written.
+  1. `20261210141437_social_explorar_banner.sql` (generated): the table `social_explorar_banner` (one row per tenant,
+     `tenant_id` is the primary key, nine columns), six CHECK constraints that repeat the API's rules, row level
+     security on and THREE policies: a select policy that shows the row to every lane of the tenant only while it is on
+     and to the `admin_tenant` claim always, an insert policy and an update policy for the `admin_tenant` claim only.
+     There is no delete policy.
+  2. `20261210141501_social_explorar_banner_truncate.sql` (hand-written): `revoke truncate on
+     public.social_explorar_banner from authenticated`, the statement every table the app creates is followed by.
+- **The API and the worker (one image, deployed together).** The permission `social.banner.manage`, composed for
+  `admin_tenant` only and only while the `social` and `feed` modules are effective; four routes under `/v1/social`: the
+  member read `GET /v1/social/explorar-banner` (the whole banner or `{ banner: null }`), the admin read
+  `GET /v1/social/admin/explorar-banner`, the save `PUT /v1/social/admin/explorar-banner` and the switch
+  `PUT /v1/social/admin/explorar-banner/enabled`. Every answer of the four routes carries `Cache-Control: no-store`.
+  No new queue, job name, push hint, Realtime topic, package, credential or environment variable. The worker has no
+  source change of its own in this phase (`git diff --stat 62b986c5..HEAD -- apps/worker` prints nothing); it is rebuilt
+  from the same image build so the two never differ.
+- **The web.** The banner card between the chip row and the stories of `/inicio?aba=explorar` (one whole link: an app
+  page opens in the same tab, an https link in a new tab), the "Banner do Explorar" row in "Configurações" (administrator
+  with the permission only) and its screen at `/configuracoes/banner-do-explorar` (the switch, the Prévia of the card
+  fed from the unsaved draft, the 16:9 image field, the text, the button label, the destination and the save row), the
+  `megaphone` glyph in the icon map, and the catalog strings `admin.explorarBanner.*`, `settings.rows.explorarBanner` and
+  `social.explore.banner.newTab`.
+- **The module is `social`.** There is no new module key and no platform toggle: the banner is available to every tenant
+  that already has the `social` module (and `feed`) on, and a tenant with either off has no row, no screen and an
+  answer of 404 `MODULE_DISABLED` on the four routes.
+- **The expand-only grep prints NOTHING** (this phase has no allowed destructive statement):
+  `grep -inE 'drop (table|column)|rename|set not null|alter column .* type' supabase/migrations/*social_explorar_banner*.sql`.
+  The `NOT NULL` of the table's own columns is declared inside the `CREATE TABLE`, which the pattern does not match.
+- **Local checks that need no project** (62b986c5 is the last commit before the phase's plans):
+  `git log --diff-filter=ACMR --name-only --format= 62b986c5..HEAD -- supabase/migrations` lists exactly the two files above
+  plus their two snapshots and the journal; `pnpm db:generate` and `pnpm db:generate:central` print
+  `No schema changes`; `pnpm db:migrate-all -- --dry-run` lists the pending versions per project and writes nothing.
+  Every local command of this phase carried `--local`: a `supabase` command without it would reach the hosted project the
+  CLI is linked to.
+
+### Read-only check on EVERY hosted project (run before anything else)
+
+Run these on each hosted tenant project, **including the one that holds several tenants (project 0)**, in the Supabase
+SQL editor or with `psql` and a read-only role. They only read. Paste the shapes and counts in the ledger; never a project
+reference, a tenant name or a member's e-mail.
+
+```sql
+-- A. Is any of this release already on the project? (expected before the release: no row)
+select table_name from information_schema.tables
+ where table_schema = 'public' and table_name = 'social_explorar_banner';
+-- B. Which of this release's versions are already recorded? (expected before the release: no row)
+select version from supabase_migrations.schema_migrations
+ where version in ('20261210141437', '20261210141501') order by version;
+```
+
+If query A returns a row (a project that already took the migrations), run queries C to E of "After the migration"
+first. The central project needs no check.
+
+### Order
+
+1. **Migrations** on every tenant database first (project 0 included), through the ledgered fan-out (the Phase 09.2
+   Cloud Run Job `migrateAll`, databases before the services); the two files apply in the order of their names, the
+   runner is serialised per database and idempotent, so a re-run is safe and reports nothing pending. **The whole set
+   runs in one sitting through `pnpm db:migrate-all`, one project at a time, and never two runs at once.**
+2. **API and worker** second, together, from the same image build, once every project is current.
+3. **Web** last, once the new API answers.
+
+**Why the web goes last.** The new web calls routes that only the new API has: the member read on every visit to
+Explorar and, for an administrator, the admin read and the two writes. A web that ships BEFORE the API makes those
+calls against an API that answers 404; the member read fails silently into "no banner" (window 3), so members are
+safe, but the administrator's screen, if reached, would open on its load-error screen. The API goes after the migrations
+because the new code reads and writes the new table (window 4).
+
+**How this maps onto the shipped pipeline.** One push to `master` starts the Vercel production build of the web and the
+API workflow (`.github/workflows/deploy-api.yml`) side by side; the workflow, once it passes `checks` and the single
+`production` approval, runs the migrations, then the migrate Job, then the API, then the worker. **Web last is NOT
+guaranteed by the pipeline**: Vercel builds on the push without waiting for your approval, so the web is normally live
+first. That is window 3 below, which is harmless: members see today's Explorar and no administrator is offered the new
+row. Give the `production` approval without delay, and do the old-web check of the smoke list only if you can hold the
+web back.
+
+### What each window does
+
+| Window | What happens | Failing part |
+|--------|--------------|--------------|
+| Window 1: migrations applied, old API and old web | Nothing changes. Nothing in the old API or the old web names the new table, route or permission, so an older API against the migrated database ignores the table. | None. |
+| Window 2: new API, old web | Nothing changes on screen: the old web names none of the new routes and holds no row for the new permission. Only a hand-made call reaches the four routes, and it meets the same guards as in the code. | None visible. |
+| Window 3: new web, old API | A member's Explorar shows no banner: the member read answers 404, the web's loader turns every failure into "no banner" and logs one line with a status and a code only, so the page is today's page. No "Banner do Explorar" row appears in "Configurações", because the old API does not compose `social.banner.manage` and the row is shown only with it. A hand-typed `/configuracoes/banner-do-explorar` opens the route's load-error screen (the old API has no such route). | None visible. |
+| Window 4: new API against an UNMIGRATED database | The new code reads the new table; the schema gate holds that project out `updating` instead of letting a member meet the error. | Everything of that tenant. **Never release the API before the migrations reach every project.** |
+| Window 5: both live | The banner and the screen work for every tenant with `social` and `feed` on. | None. |
+| Window 6: the API rolled back while the web stays | Window 3 again: no banner, no row, no error. The stored banner stays in the database untouched. | None visible. |
+
+- **A project that is down while the others are migrated** catches up on its next migrate run: the two files are
+  expand-only and independent of the code, applied once per project by the Supabase history, and a second run applies
+  nothing.
+- **Two runs of `db:migrate-all` must never overlap** (the same rule as every migration release above).
+
+### Per-tenant effect
+
+- **With `social` or `feed` off** a tenant has no banner on Explorar, no row and no screen; the four routes answer 404
+  `MODULE_DISABLED`. The saved banner is kept as it is and returns when the modules are switched back on.
+- **A banner whose destination page's module is off** is not drawn for members (they get the same "no banner" answer, so
+  they learn nothing about the module state), the administrator's screen says it is on but not showing and why, and the
+  banner returns the moment the page's module is switched on. The five pages are the Loja, Eventos, Cursos
+  (`/area-membros`), Comunidades and Reels pages.
+- **The platform shell** (the `super_admin` panel) has no banner and no screen.
+- **Other tenants never see it:** the table carries `tenant_id` as its key, row level security repeats the rule, and the
+  member read takes its row from the claim of the session.
+- **One operational note:** the first image must be prepared at **1600 by 900 pixels** (16:9); the field shows the
+  ideal size, accepts a drop, a paste and the phone's file picker, and the image is processed by the worker like any
+  cover, so the worker must be running for the Prévia of the stored image to appear.
+
+### Rollback limit
+
+- **Migrations are never rolled back** (forward-only; there is no down migration). A fix is a new migration.
+- **Rolling the API back below this phase** leaves the table and its rows in place and unread (window 6). Rolling the web
+  back is safe: the old web names none of the new routes.
+- **The replaced image of a banner is left in Storage** when an administrator picks another one (the same as every
+  cover of the app); nothing of this phase deletes a file.
+
+### After the migration: read-only checks (every project)
+
+```sql
+-- C. The table exists with row level security on. Expected: one row, relrowsecurity t.
+select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public' and c.relname = 'social_explorar_banner';
+-- D. Exactly three policies: select, insert and update (no delete policy). Expected: three rows.
+select policyname, cmd from pg_policies
+ where schemaname = 'public' and tablename = 'social_explorar_banner' order by policyname;
+-- E. The tenant role holds no TRUNCATE on it. Expected: f (and the table holds no row at release: count 0).
+select has_table_privilege('authenticated', 'public.social_explorar_banner', 'truncate') as authenticated_truncate,
+       (select count(*) from public.social_explorar_banner) as banner_rows;
+```
+
+None of these prints a secret, a member's e-mail or a project reference.
+
+### After the release: first-day checks
+
+Do these on a hosted tenant with `social` and `feed` on, once all three steps are live, as an observation each:
+
+1. The table exists with row level security and three policies and no truncate privilege for the tenant role (queries C
+   to E).
+2. As the tenant's administrator, "Configurações" lists "Banner do Explorar" and a member's "Configurações" does not.
+3. Saving an image, a text, a label and a destination, then switching "Mostrar no Explorar" on, shows the card first in
+   Explorar, above the stories, for a member of that tenant.
+4. Turning the destination page's module off hides the card for members and the screen says why; turning it on brings
+   the card back.
+5. Every answer of the four routes carries `Cache-Control: no-store` (read one in the browser's network panel: shape
+   only, never a signed link).
+6. A member of ANOTHER tenant sees no banner.
+7. A card for an https link opens in a new tab, and a card for an app page opens in the same tab, on a real phone (the
+   ledger row).
+
+### Smoke checks (on the homolog host once it serves this release)
+
+On a homolog tenant with `social` and `feed` on, one administrator and one member, on a phone and on a desktop browser
+(the real-device walks are ledger rows). If you can hold the web back, do the old-web check between the API step and the
+web step: load Explorar as a member on the web of the previous release; it must be today's page.
+
+### Manual proofs (hosted)
+
+See the ledger named at the top. A row becomes `passed` only with the evidence you paste and your own date.
