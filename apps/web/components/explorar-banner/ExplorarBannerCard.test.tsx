@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ExplorarBannerCard } from './ExplorarBannerCard';
 
@@ -103,5 +103,179 @@ describe('ExplorarBannerCard: the live card for an app page (BANNER-25, BANNER-2
     expect(
       container.querySelector('h1, h2, h3, h4, h5, h6, [role="banner"], [role="region"]'),
     ).toBeNull();
+  });
+});
+
+const EXTERNAL = { ...VIEW, href: 'https://exemplo.com/oferta', external: true };
+
+describe('ExplorarBannerCard: the external link (UI-D-939, UI-D-954, T-12.9-24)', () => {
+  it('1. is the same card with target _blank, rel noopener noreferrer, the same chevron and a hidden suffix after the label', () => {
+    const { container } = render(<ExplorarBannerCard view={EXTERNAL} mode="live" {...WORDS} />);
+
+    const anchors = container.querySelectorAll('a');
+    expect(anchors).toHaveLength(1);
+    const link = anchors[0] as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('https://exemplo.com/oferta');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
+    const suffix = link.querySelector('.sr-only:last-child, span.sr-only:last-of-type');
+    expect(suffix?.textContent?.trim()).toBe('(abre em uma nova aba)');
+    // After the label, in reading order, and appended ONCE.
+    const text = link.textContent ?? '';
+    expect(text.indexOf('Saiba mais')).toBeLessThan(text.indexOf('(abre em uma nova aba)'));
+    expect(text.split('(abre em uma nova aba)')).toHaveLength(2);
+    expect(
+      screen.getByRole('link', {
+        name: /^Novidade na loja ?, ?Saiba mais \(abre em uma nova aba\)$/,
+      }),
+    ).toBe(link);
+  });
+
+  it('2. an app page has no suffix, no target and no rel, and the same classes as the external card', () => {
+    const internal = render(<ExplorarBannerCard view={VIEW} mode="live" {...WORDS} />).container;
+    const link = internal.querySelector('a') as HTMLAnchorElement;
+    expect(link.getAttribute('target')).toBeNull();
+    expect(link.getAttribute('rel')).toBeNull();
+    expect(link.textContent).not.toContain('abre em uma nova aba');
+    cleanup();
+
+    const external = render(
+      <ExplorarBannerCard view={EXTERNAL} mode="live" {...WORDS} />,
+    ).container;
+    expect((external.querySelector('a') as HTMLAnchorElement).className).toBe(link.className);
+  });
+});
+
+describe('ExplorarBannerCard: the image states (UI-D-940, D-963)', () => {
+  it('3. while decoding the 16:9 box is bg-bg-tertiary at its final size and decorative', () => {
+    const { container } = render(<ExplorarBannerCard view={VIEW} mode="live" {...WORDS} />);
+
+    const box = container.querySelector('.aspect-video') as HTMLElement;
+    expect(box.className).toContain('bg-bg-tertiary');
+    expect(box.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(container.querySelector('img')).not.toBeNull();
+  });
+
+  it('4. a failed image becomes a plain bg-brand 16:9 area with no glyph and no text; the text and the row still render in the same link', () => {
+    const { container } = render(<ExplorarBannerCard view={VIEW} mode="live" {...WORDS} />);
+
+    fireEvent.error(container.querySelector('img') as HTMLImageElement);
+
+    expect(container.querySelector('img')).toBeNull();
+    const box = container.querySelector('.aspect-video') as HTMLElement;
+    expect(box.className).toContain('bg-brand');
+    expect(box.className).not.toContain('bg-bg-tertiary');
+    expect(box.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(box.textContent).toBe('');
+    expect(box.querySelector('svg, img')).toBeNull();
+    const link = container.querySelector('a') as HTMLAnchorElement;
+    expect(link.contains(box)).toBe(true);
+    expect(link.textContent).toContain('Novidade na loja');
+    expect(link.textContent).toContain('Saiba mais');
+    expect(link.querySelectorAll('svg')).toHaveLength(1);
+  });
+
+  it('5. no image id draws the same brand area at once, never an empty box of no height', () => {
+    const { container } = render(
+      <ExplorarBannerCard view={{ ...VIEW, imageAssetId: null }} mode="live" {...WORDS} />,
+    );
+
+    const box = container.querySelector('.aspect-video') as HTMLElement;
+    expect(box.className).toContain('bg-brand');
+    expect(container.querySelector('img')).toBeNull();
+  });
+});
+
+describe('ExplorarBannerCard: the admin preview is the same card, inert (UI-D-942, UI-D-950)', () => {
+  it('6. preview is a plain div: no anchor, no href, nothing focusable, no hover class', () => {
+    const { container } = render(<ExplorarBannerCard view={VIEW} mode="preview" {...WORDS} />);
+
+    expect(container.querySelector('a, [href], button, [tabindex]')).toBeNull();
+    expect(container.innerHTML).not.toContain('hover:');
+    expect(container.textContent).toContain('Novidade na loja');
+    expect(container.textContent).toContain('Saiba mais');
+  });
+
+  it('7. a null text and a null label draw their placeholders in tertiary ink, the chevron too', () => {
+    const { container } = render(
+      <ExplorarBannerCard view={{ ...VIEW, text: null, label: null }} mode="preview" {...WORDS} />,
+    );
+
+    const text = screen.getByText('O texto do banner aparece aqui.');
+    expect(text.className).toContain('text-text-tertiary');
+    expect(text.className).not.toContain('text-text ');
+    const label = screen.getByText('Texto do botão');
+    expect(label.className).toContain('text-text-tertiary');
+    expect(label.className).not.toContain('text-brand');
+    expect(container.querySelector('svg')?.getAttribute('class')).toContain('text-text-tertiary');
+    expect(container.querySelector('svg')?.getAttribute('class')).not.toContain('text-brand');
+  });
+
+  it('8. a null image draws the brand area in preview', () => {
+    const { container } = render(
+      <ExplorarBannerCard view={{ ...VIEW, imageAssetId: null }} mode="preview" {...WORDS} />,
+    );
+
+    expect((container.querySelector('.aspect-video') as HTMLElement).className).toContain(
+      'bg-brand',
+    );
+  });
+
+  it('9. a whole view in preview draws the filled ink (text, brand label), not the placeholders', () => {
+    render(<ExplorarBannerCard view={VIEW} mode="preview" {...WORDS} />);
+
+    expect(screen.getByText('Saiba mais').className).toContain('text-brand');
+    expect(screen.queryByText('Texto do botão')).toBeNull();
+    expect(screen.queryByText('O texto do banner aparece aqui.')).toBeNull();
+  });
+});
+
+describe('ExplorarBannerCard: long and hostile strings (EDGE-BANNER-25, 26)', () => {
+  it('10. exactly 140 code points and a 24-character label render whole, with no clamp anywhere', () => {
+    const text = `${'á'.repeat(139)}!`;
+    const label = 'W'.repeat(24);
+    const { container } = render(
+      <ExplorarBannerCard view={{ ...VIEW, text, label }} mode="live" {...WORDS} />,
+    );
+
+    expect([...text]).toHaveLength(140);
+    expect(container.textContent).toContain(text);
+    expect(container.textContent).toContain(label);
+    expect(container.innerHTML).not.toContain('line-clamp');
+  });
+
+  it('11. the text and the label break words and the chevron keeps its place', () => {
+    const { container } = render(
+      <ExplorarBannerCard
+        view={{ ...VIEW, text: 'x'.repeat(140), label: 'W'.repeat(24) }}
+        mode="live"
+        {...WORDS}
+      />,
+    );
+
+    const text = container.querySelector('p') as HTMLElement;
+    expect(text.className).toContain('break-words');
+    const label = screen.getByText('W'.repeat(24));
+    expect(label.className).toContain('min-w-0');
+    expect(label.className).toContain('break-words');
+    expect(container.querySelector('svg')?.getAttribute('class')).toContain('shrink-0');
+    expect(container.innerHTML).toContain('min-h-11');
+    expect(container.innerHTML).toContain('border-t');
+  });
+
+  it('12. HTML, entities, emoji and right-to-left letters appear literally as text and create no element', () => {
+    const hostile = '<script>alert(1)</script> &amp; 🎉 مرحبا';
+    const { container } = render(
+      <ExplorarBannerCard
+        view={{ ...VIEW, text: hostile, label: '<b>x</b>' }}
+        mode="live"
+        {...WORDS}
+      />,
+    );
+
+    expect(container.textContent).toContain(hostile);
+    expect(container.textContent).toContain('<b>x</b>');
+    expect(container.querySelector('script, b')).toBeNull();
   });
 });
