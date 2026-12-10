@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.9"
 current_phase_name: Banner configurável no topo do Explorar
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Completed 12.9-07-PLAN.md
-last_updated: "2026-12-10T15:34:33.578Z"
+stopped_at: Completed 12.9-08-PLAN.md
+last_updated: "2026-12-10T15:48:31.841Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.9 execution started
-state_head: 01e66f8cc5546f4894c3491bd852fafde4dee08e
+state_head: 13b874c04497d802bb115c9a7d1c321d348aeb6f
 progress:
   total_phases: 40
   completed_phases: 0
   total_plans: 581
-  completed_plans: 551
+  completed_plans: 552
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.9 (Banner configurável no topo do Explorar) — EXECUTING
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 9
-Plan: 8 of 9
+Plan: 9 of 9
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 12.9 execution started
 
@@ -450,6 +450,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.9 P05 | 14 min | 3 tasks | 7 files |
 | Phase 12.9 P06 | 13 min | 3 tasks | 14 files |
 | Phase 12.9 P07 | 10 min | 2 tasks | 10 files |
+| Phase 12.9 P08 | 10 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -1291,6 +1292,7 @@ Recent decisions affecting current work:
 - [Phase 12.9]: 12.9-05: the Explorar banner is awaited before the Suspense (no skeleton block; ExplorarSkeleton and ExplorarBody untouched); cost is one API round trip before the first byte of Explorar, owner may overturn (A-UI-4) — UI-SPEC A-UI-4 alternative clause; the plan and the approved sketch win over the UI-SPEC skeleton wording
 - [Phase 12.9]: 12.9-06: an all-empty banner body is never sent; image and incomplete refusal words toast the generic save error until plan 07 adds the image field
 - [Phase 12.9]: 12.9-07: CoverField takes an optional onRemove (absent draws no remove control) and the explorarBanner hook; the banner switch is a controlled view of the saved flag and the API's incomplete answer decides; image_required is not mapped to the image field
+- [Phase 12.9]: 12.9-08: the Previa shows the empty state only when the draft is empty and nothing is saved; no px-4 wrapper around it (the admin cards carry none); affected-map gets an explorar-banner group plus the feed-web entry
 
 ### Pending Todos
 
@@ -1441,6 +1443,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T15:34:33.180Z
-Stopped at: Completed 12.9-07-PLAN.md
+Last session: 2026-12-10T15:48:31.430Z
+Stopped at: Completed 12.9-08-PLAN.md
 Resume file: None
