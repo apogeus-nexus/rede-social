@@ -107,8 +107,13 @@ const redirect = composer.redirect as {
     labelRequired: string;
     labelTooLong: string;
     pageRequired: string;
+    pageUnavailable: string;
+    linkInvalid: string;
+    refused: string;
+    forbidden: string;
   };
 };
+const PUBLISH_ERROR = (composer.errors as { publish: string }).publish;
 const PUBLISH = composer.publish as string;
 const CLOSE = composer.close as string;
 const DISCARD_TITLE = (composer.discard as { title: string }).title;
@@ -599,5 +604,153 @@ describe('the composer.redirect catalog (REDIR-36, UI-D-959)', () => {
         expect([path, word.test(text)]).toEqual([path, false]);
       }
     }
+  });
+});
+
+/**
+ * 12.10-08 (REDIR-28, REDIR-36; D-967, D-968, UI-D-969): a refusal of the button reaches the screen as a closed
+ * word. A word that names a field lands in THAT field's own line (an alert wired to the field) and nowhere else;
+ * `incomplete` and the role refusal land in the composer's alert card; in every case the typed values stay, the
+ * generic publish sentence is NOT also shown, and the submit is enabled again. Editing the field clears its line.
+ */
+describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
+  const refuse = (word: string) =>
+    createPost.mockResolvedValueOnce({ ok: false, code: 'redirect', redirect: word });
+
+  async function submitLink() {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" redirectPages={PAGES} />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+    fireEvent.click(segment(redirect.destination.link));
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+  }
+
+  async function submitPage() {
+    render(<ComposerForm mode="create" tenantName="Rede Demo" redirectPages={PAGES} />);
+    typeCaption('Olá, comunidade');
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    fireEvent.change(pageSelect(), { target: { value: 'loja' } });
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+  }
+
+  const caption = () => screen.getByLabelText(CAPTION_LABEL) as HTMLTextAreaElement;
+
+  it.each([
+    ['label_required', 'label', () => redirect.errors.labelRequired],
+    ['label_too_long', 'label', () => redirect.errors.labelTooLong],
+    ['link_required', 'link', () => redirect.errors.linkRequired],
+    ['link_invalid', 'link', () => redirect.errors.linkInvalid],
+  ] as const)(
+    'E1. %s lands in the %s field line, with every typed value kept',
+    async (word, field, sentence) => {
+      refuse(word);
+      await submitLink();
+
+      const line = await screen.findByText(sentence());
+      expect(line.getAttribute('role')).toBe('alert');
+      const input = field === 'label' ? labelField() : linkField();
+      expect(input.getAttribute('aria-describedby')).toContain(line.id);
+      // the line is the ONLY alert: no card, and the generic publish sentence is not shown
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.queryByText(PUBLISH_ERROR)).toBeNull();
+      // everything typed is still there and the submit is enabled again
+      expect(labelField().value).toBe(LABEL);
+      expect(linkField().value).toBe(LINK);
+      expect(caption().value).toBe('Olá, comunidade');
+      expect(publishButton().disabled).toBe(false);
+    },
+  );
+
+  it.each([
+    ['page_required', () => redirect.errors.pageRequired],
+    ['page_invalid', () => redirect.errors.pageRequired],
+    ['page_unavailable', () => redirect.errors.pageUnavailable],
+  ] as const)(
+    'E1. %s lands in the page line, with the typed label, page and caption kept',
+    async (word, sentence) => {
+      refuse(word);
+      await submitPage();
+
+      const line = await screen.findByText(sentence());
+      expect(line.getAttribute('role')).toBe('alert');
+      expect(pageSelect().getAttribute('aria-describedby')).toContain(line.id);
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.queryByText(PUBLISH_ERROR)).toBeNull();
+      expect(labelField().value).toBe(LABEL);
+      expect(pageSelect().value).toBe('loja');
+      expect(caption().value).toBe('Olá, comunidade');
+      expect(publishButton().disabled).toBe(false);
+    },
+  );
+
+  it('E2. `incomplete` lands in the composer alert card with the catalog sentence, values kept', async () => {
+    refuse('incomplete');
+    await submitLink();
+
+    const card = await screen.findByText(redirect.errors.refused);
+    expect(card.closest('[role="alert"]')).not.toBeNull();
+    expect(screen.queryByText(PUBLISH_ERROR)).toBeNull();
+    expect(labelField().value).toBe(LABEL);
+    expect(linkField().value).toBe(LINK);
+    expect(caption().value).toBe('Olá, comunidade');
+    expect(publishButton().disabled).toBe(false);
+  });
+
+  it('E2. `member_no_redirect` lands in the alert card with the role sentence, values kept', async () => {
+    createPost.mockResolvedValueOnce({ ok: false, code: 'member_no_redirect' });
+    await submitLink();
+
+    const card = await screen.findByText(redirect.errors.forbidden);
+    expect(card.closest('[role="alert"]')).not.toBeNull();
+    expect(screen.queryByText(PUBLISH_ERROR)).toBeNull();
+    expect(labelField().value).toBe(LABEL);
+    expect(linkField().value).toBe(LINK);
+    expect(publishButton().disabled).toBe(false);
+  });
+
+  it('E3. editing the field a line names clears that line, and the next submit sends the edited value', async () => {
+    refuse('link_invalid');
+    await submitLink();
+    await screen.findByText(redirect.errors.linkInvalid);
+
+    type(linkField(), 'https://exemplo.com.br/outra');
+    expect(screen.queryByText(redirect.errors.linkInvalid)).toBeNull();
+
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(2));
+    const second = (createPost.mock.calls[1]?.[0] ?? {}) as { redirect?: Record<string, unknown> };
+    expect(second.redirect).toEqual({
+      label: LABEL,
+      destinationKind: 'link',
+      linkUrl: 'https://exemplo.com.br/outra',
+    });
+  });
+
+  it('E3. editing a different field leaves the line standing; editing the label clears a label line', async () => {
+    refuse('label_required');
+    await submitLink();
+    await screen.findByText(redirect.errors.labelRequired);
+
+    type(linkField(), 'https://exemplo.com.br/outra');
+    expect(screen.getByText(redirect.errors.labelRequired)).toBeTruthy();
+
+    type(labelField(), 'Ver a oferta');
+    expect(screen.queryByText(redirect.errors.labelRequired)).toBeNull();
+  });
+
+  it('E3. a new submit starts clean: a second refusal replaces the first line', async () => {
+    refuse('link_invalid');
+    await submitLink();
+    await screen.findByText(redirect.errors.linkInvalid);
+
+    refuse('label_too_long');
+    fireEvent.click(publishButton());
+    await screen.findByText(redirect.errors.labelTooLong);
+    expect(screen.queryByText(redirect.errors.linkInvalid)).toBeNull();
   });
 });
