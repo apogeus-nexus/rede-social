@@ -59,6 +59,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 12.6: Grade de publicações no perfil (INSERTED)** - A person's profile shows the posts they published as a three-per-row square grid, like the Instagram profile in the reference print, honouring the feed's visibility rules (completed 2026-11-27)
 - [ ] **Phase 12.7: Fixar publicações no próprio perfil (INSERTED)** - An author pins up to three of their own posts from the post page so that the publications grid of their profile lists them first (most recently pinned first), with a pin glyph on the tile, like the pinned posts of the Instagram profile Phase 12.6 took as its reference; pinning changes only the order of the profile grid
 - [ ] **Phase 12.8: Busca de publicações pela lupa do header (INSERTED)** - A member taps a magnifier in the header beside the notification bell, opens a search page and gets the posts whose legend contains the term (accent- and case-insensitive), in the feed's own card and under the feed's own read rules; the legend is the only searchable text because a post has no title or subtitle
+- [ ] **Phase 12.9: Banner configurável no topo do Explorar (INSERTED)** - The tenant admin sets one banner (image, text, and a button with its own label and link, external or inside the app) that members see at the top of Explorar; off or empty, Explorar is unchanged
 - [ ] **Phase 13: App nativo iOS e Android por tenant (white-label)** - Post-MVP, additive: each tenant gets its own native iOS and Android app (stage 1: a native shell around the web's own screens), fixed to the tenant's host, with every feature of the web app (member area and tenant admin), native push and links that open the app; the web, the PWA and the API stay as they are for a browser
 
 **MVP scope** (user decision 2026-09-25): the MVP is the pilot going live, closed by the go-live gate (D-344, 2026-10-01: Phase 8 runs the full gate, and the MVP is declared closed at 08.1's exit gate). It covers Phases 1-8 and their decimal insertions (01.1, 05.1, 05.2, 05.3). The "Rede social" module (Phases 9-11) is V2 scope promoted into this milestone; it is post-MVP, runs after Phase 8, and no MVP phase may depend on it.
@@ -2540,6 +2541,56 @@ Plans:
 - Precondition for every task of plans 07, 08, 09, 10, 11 and 12 (D-33, D-365, D-417): `grep -q '^approved: true' .planning/sketches/029-phase-12.8-designed-screens/README.md` succeeds; if it does not, the executor stops and reports `blocked: sketch 029 not approved`; the guard is the first clause of each task's verify command; the API plans 01 to 05 and the web data layer 06 never wait for it
 - Nothing is pushed, deployed, applied to a hosted project or run against production by an agent; every `supabase` command carries `--local`; this phase creates no migration (D-930 as amended)
 
+### Phase 12.9: Banner configurável no topo do Explorar (INSERTED)
+
+**Goal:** The tenant admin sets up one banner that every member sees at the top of Explorar: an image, a text and a button with its own label and link, in the shape of the ad card the owner showed on 2026-12-10 (image on top, a full-width action row under it with the label on the left and a chevron on the right). The admin edits it from a new row in Configurações and can turn it off; with no banner configured, or turned off, Explorar is exactly today's.
+**Scope**: Post-MVP, additive. Requested on 2026-12-10 by the owner, who first asked whether it already existed: it does not (Explorar has the stories row, the feed and its empty states; the closest thing is the store's "Destaque da loja", a product pick, not an image with a text and a button). Decided on 2026-12-10: ONE banner per tenant (no carousel); the button may lead to an external https link or to a page of the app itself.
+**Depends on:** Phase 12.8 (order only; the banner reads nothing from search). Explorar itself belongs to Phase 9's `social` module, so the banner is shown only where Explorar is (`social` effective); whether it is owned by `social` or is its own piece is for the discussion to settle.
+**Requirements**: BANNER-01..BANNER-41 (new `### Explorar banner (Phase 12.9)` group added by Phase 12.9 planning, 2026-12-10; BANNER-39..41 are the hidden gates of a new table, the two small shared-component deltas and the e2e spec written and not run)
+**UI hint**: yes - the banner card at the top of Explorar (above or below the stories row, to be settled) and the admin's configuration screen with its preview.
+**Open points for `/gsd-discuss-phase 12.9`**: image upload through the existing media pipeline and its ratio and crop; text length; whether the whole card is clickable or only the button; which permission edits it; how a link is validated (https only, internal paths from an allow-list, `rel` and new-tab rules); whether it has a start and end date; whether to count clicks; what a member sees while the image loads or fails; tenant isolation proofs.
+**Plans:** 9 plans
+
+Plans:
+
+**Wave 1**
+
+- [ ] 12.9-01-PLAN.md — The table `social_explorar_banner` in Drizzle with its CHECKs and three policies, the generated and the hand-written (truncate revoke) migrations applied to the local stack, and pgTAP 246 with the coverage guard entry
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 12.9-02-PLAN.md — The permission `social.banner.manage` composed for the tenant admin, the shared contracts (caps, closed page list, normaliser, refusal vocabulary, strict schemas) and the page-list drift test
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 12.9-03-PLAN.md — The write routes: save the whole content and the switch, the row-lock service with every validation, the admin view, the integration tests and the isolation inventory entries
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 12.9-04-PLAN.md — The read routes: the member read (whole or nothing, one statement, dropped when its page is off), the admin read, no-store, the tenant-move pin and the finished README
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 12.9-05-PLAN.md — The member card in Explorar: the silent loader, the one-anchor card with its image fallback and the page wiring between the chip row and the stories row (gated on sketch 030)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 12.9-06-PLAN.md — The admin entry: the Configurações row and its icon, the gated route, the save action, the text and label fields and the destination picker, with the pt-BR catalog (gated)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 12.9-07-PLAN.md — The image field with the 16:9 size line (two small `CoverField` deltas), the "Mostrar no Explorar" switch and the page-off notice (gated)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 12.9-08-PLAN.md — The Prévia (the member's card in preview mode), the screen's loading and error states, the strings test and the Playwright spec written and not run (gated)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 12.9-09-PLAN.md — The local exit gate, the "Phase 12.9 release" notes in `docs/DEPLOY.md` and the owner's ledger `12.9-MANUAL-PROOFS.md`
+
+- Precondition for every task of plans 05, 06, 07 and 08 (D-33, D-365, D-417, D-964): `grep -q '^approved: true' .planning/sketches/030-phase-12.9-designed-screens/README.md` succeeds; if it does not, the executor stops and reports `blocked: sketch 030 not approved`; the guard is the precondition of each task; the database, contract and API plans 01 to 04 never wait for it
+
 ### Phase 13: App nativo iOS e Android por tenant (white-label)
 
 **Goal**: Each tenant gets its own native iOS and Android app (own store listing, name, icon and bundle id), built from one codebase and fixed to that tenant's host. Stage 1 (this phase) is a native shell that opens the tenant's existing web screens and adds the native layer around them. Members and the tenant's staff find in it every feature of the web app, against the same API, with native push. Stage 2 (screens rebuilt 100% natively) is a later phase.
@@ -2668,6 +2719,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.6. Grade de publicações no perfil (INSERTED) | 11/11 | Complete    | 2026-11-27 |
 | 12.7. Fixar publicações no próprio perfil (INSERTED) | 9/9 | In Progress|  |
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
+| 12.9. Banner configurável no topo do Explorar (INSERTED) | 0/9 | Not started |  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---
