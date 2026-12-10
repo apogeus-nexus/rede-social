@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   createPostSchema,
   FEED_MEMBER_ISSUES,
+  feedPostRedirectDraftSchema,
   feedPostRedirectSchema,
   feedPostSchema,
+  feedRedirectPagesAnswerSchema,
   updatePostSchema,
 } from '../contracts/index';
 
@@ -193,7 +195,7 @@ describe('feedPostSchema.redirect (REDIR-16, REDIR-31, REDIR-32; D-982)', () => 
     expect(feedPostSchema.safeParse({ ...POST, redirect: null }).success).toBe(false);
   });
 
-  it('16. a button-less post keeps the old keys: the shape holds the old keys plus the one optional redirect', () => {
+  it("16. a button-less post keeps the old keys: the shape holds the old keys plus the optional redirect and the admin author's redirectDraft", () => {
     expect(Object.keys(feedPostSchema.shape).sort()).toEqual(
       [
         'access',
@@ -216,6 +218,7 @@ describe('feedPostSchema.redirect (REDIR-16, REDIR-31, REDIR-32; D-982)', () => 
         'mediaKind',
         'pinned',
         'redirect',
+        'redirectDraft',
         'removal',
         'viewerLiked',
       ].sort(),
@@ -230,5 +233,43 @@ describe('feedPostSchema.redirect (REDIR-16, REDIR-31, REDIR-32; D-982)', () => 
     // The newer web reads a missing key as no button.
     const newer = feedPostSchema.safeParse(POST);
     expect(newer.success && newer.data.redirect).toBeUndefined();
+  });
+});
+
+describe('feedPostRedirectDraftSchema and the redirect-pages answer (REDIR-16, REDIR-34, REDIR-35; D-980, D-982)', () => {
+  it('17. the admin draft has exactly the keys destinationKind, label, linkUrl, pageAvailable and pageKey, as a literal list', () => {
+    expect(Object.keys(feedPostRedirectDraftSchema.shape).sort()).toEqual([
+      'destinationKind',
+      'label',
+      'linkUrl',
+      'pageAvailable',
+      'pageKey',
+    ]);
+  });
+
+  it('18. the redirect-pages answer is { pages } and each entry is { available, key }, as literal lists', () => {
+    expect(Object.keys(feedRedirectPagesAnswerSchema.shape)).toEqual(['pages']);
+    const entry = feedRedirectPagesAnswerSchema.shape.pages.element;
+    expect(Object.keys(entry.shape).sort()).toEqual(['available', 'key']);
+  });
+
+  it('19. a post parses with the optional redirectDraft and without it, and a surprise draft key is refused', () => {
+    const draft = {
+      label: 'Ver eventos',
+      destinationKind: 'page',
+      pageKey: 'eventos',
+      linkUrl: null,
+      pageAvailable: true,
+    };
+    const withDraft = feedPostSchema.safeParse({ ...POST, redirectDraft: draft });
+    expect(withDraft.success).toBe(true);
+    expect(feedPostSchema.safeParse(POST).success).toBe(true);
+    expect(
+      feedPostSchema.safeParse({ ...POST, redirectDraft: { ...draft, editedBy: 'x' } }).success,
+    ).toBe(false);
+    expect(
+      feedPostSchema.safeParse({ ...POST, redirectDraft: { ...draft, destinationKind: 'other' } })
+        .success,
+    ).toBe(false);
   });
 });

@@ -158,13 +158,20 @@ beforeAll(async () => {
   // show up rather than one or two.
   const base = Date.now();
   for (let i = 0; i < 12; i++) {
+    // 12.10-05 (REDIR-15): every even fixture carries a link button (the detail post, `created[0]`, among them), so the
+    // list and detail budgets below are measured with a button present. A link needs no module flag, so the button is
+    // returned whatever the demo tenant has on.
+    const withButton = i % 2 === 0;
     const rows = await adminSql<{ id: string }[]>`
-      insert into public.feed_posts (tenant_id, caption, author_user_id, created_at)
+      insert into public.feed_posts (tenant_id, caption, author_user_id, created_at, redirect_label, redirect_kind, redirect_url)
       values (
         ${tenantId}::uuid,
         ${`Orcamento de consultas ${i}`},
         ${author?.id ?? null}::uuid,
-        ${new Date(base - (12 - i) * 60_000).toISOString()}::timestamptz
+        ${new Date(base - (12 - i) * 60_000).toISOString()}::timestamptz,
+        ${withButton ? 'Saiba mais' : null}::text,
+        ${withButton ? 'link' : null}::text,
+        ${withButton ? 'https://exemplo.com.br/oferta' : null}::text
       )
       returning id`;
     const id = rows[0]?.id;
@@ -225,6 +232,10 @@ describe('GET /v1/feed — the CI query budget (criterion 4)', () => {
     const body = (await res.json()) as { items: unknown[] };
     // Guard against the budget passing vacuously on an empty feed.
     expect(body.items.length).toBe(10);
+    // 12.10-05 (REDIR-15): ... and on a page that carries no button, the thing the extra columns could have made dearer.
+    expect(
+      (body.items as { redirect?: unknown }[]).some((item) => item.redirect !== undefined),
+    ).toBe(true);
 
     const [measured] = await adminSql<{ calls: number }[]>`
       select coalesce(sum(calls), 0)::int as calls
@@ -526,6 +537,8 @@ describe('the post page — the detail query budget (04-03, criterion 4)', () =>
     const headers = { authorization: `Bearer ${token}`, 'x-tenant-host': HOSTS.demo };
     const post = await api.request(`/v1/feed/posts/${detailPostId}`, { headers });
     expect(post.status).toBe(200);
+    // 12.10-05 (REDIR-15): the post under measurement carries a button.
+    expect(((await post.json()) as { redirect?: unknown }).redirect).toBeDefined();
     const list = await api.request(`/v1/feed/posts/${detailPostId}/comments?limit=10`, { headers });
     expect(list.status).toBe(200);
 
@@ -1406,5 +1419,84 @@ describe('GET /v1/feed?q= — the search list query budget (12.8)', () => {
     const open = await searchAs(TERM, token, '&limit=10');
     expect(open.status).toBe(200);
     expect(await feedCalls()).toBe(FEED_LIST_STATEMENT_BUDGET);
+  });
+});
+
+describe('12.10-05 (REDIR-15): the statement budgets hold whatever number of posts carry a button', () => {
+  /** Puts a link button on exactly the fixtures at `indexes` (and clears every other fixture's), through the owner. */
+  async function buttonsOn(indexes: number[]): Promise<void> {
+    await adminSql`
+      update public.feed_posts
+         set redirect_label = null, redirect_kind = null, redirect_page_key = null, redirect_url = null
+       where id = any(${created}::uuid[])`;
+    const ids = indexes.map((index) => created[index] ?? '');
+    if (ids.length > 0) {
+      await adminSql`
+        update public.feed_posts
+           set redirect_label = 'Saiba mais', redirect_kind = 'link', redirect_url = 'https://exemplo.com.br/oferta'
+         where id = any(${ids}::uuid[])`;
+    }
+  }
+
+  /** One `GET /v1/feed?limit=10` as the member: the page's ids, its cursor, how many carry a button, and the feed cost. */
+  async function measuredPage(): Promise<{
+    ids: string[];
+    cursor: string | null;
+    buttons: number;
+    calls: number;
+  }> {
+    await adminSql`select pg_stat_statements_reset()`;
+    const res = await api.request('/v1/feed?limit=10', {
+      headers: { authorization: `Bearer ${token}`, 'x-tenant-host': HOSTS.demo },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      items: { id: string; redirect?: unknown }[];
+      nextCursor: string | null;
+    };
+    expect(body.items.length).toBe(10);
+    return {
+      ids: body.items.map((item) => item.id),
+      cursor: body.nextCursor,
+      buttons: body.items.filter((item) => item.redirect !== undefined).length,
+      calls: await feedCalls(),
+    };
+  }
+
+  it(`a page with no button, with one and with every post carrying a button each cost one statement (ceiling ${FEED_LIST_STATEMENT_BUDGET}), and the order and the cursor do not move`, async () => {
+    await buttonsOn([]);
+    const none = await measuredPage();
+    await buttonsOn([11]);
+    const one = await measuredPage();
+    await buttonsOn([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    const every = await measuredPage();
+
+    // Not vacuous: the three pages really carried zero, one and ten buttons.
+    expect([none.buttons, one.buttons, every.buttons]).toEqual([0, 1, 10]);
+    for (const page of [none, one, every]) {
+      // BIDIRECTIONAL: the floor keeps the measurement attached to real statements.
+      expect(page.calls).toBeGreaterThan(0);
+      expect(page.calls).toBeLessThanOrEqual(FEED_LIST_STATEMENT_BUDGET);
+    }
+    expect(one.calls).toBe(none.calls);
+    expect(every.calls).toBe(none.calls);
+    expect(one.ids).toEqual(none.ids);
+    expect(every.ids).toEqual(none.ids);
+    expect(one.cursor).toBe(none.cursor);
+    expect(every.cursor).toBe(none.cursor);
+  });
+
+  it(`the post detail plus its comments still costs at most ${FEED_DETAIL_STATEMENT_BUDGET} statements while every post carries a button`, async () => {
+    await buttonsOn([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    await adminSql`select pg_stat_statements_reset()`;
+    const headers = { authorization: `Bearer ${token}`, 'x-tenant-host': HOSTS.demo };
+    const post = await api.request(`/v1/feed/posts/${detailPostId}`, { headers });
+    expect(post.status).toBe(200);
+    expect(((await post.json()) as { redirect?: unknown }).redirect).toBeDefined();
+    const list = await api.request(`/v1/feed/posts/${detailPostId}/comments?limit=10`, { headers });
+    expect(list.status).toBe(200);
+    const calls = await feedCalls();
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(FEED_DETAIL_STATEMENT_BUDGET);
   });
 });

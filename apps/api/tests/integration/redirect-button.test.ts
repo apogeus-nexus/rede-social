@@ -18,6 +18,8 @@ import { adminSql, api, HOSTS, SEED_PASSWORD, signInAs, withSocialEnabled } from
 type Envelope = { error: { code: string; message?: string; details?: Record<string, unknown> } };
 
 const PREFIX = 'Teste 12.10-03 ';
+/** 12.10-05's own posts (the admin reads half); `afterAll` sweeps both prefixes. */
+const PREFIX05 = 'Teste 12.10-05 ';
 const tokens = { labAdmin: '', labSupport: '', labMember: '' };
 const created: string[] = [];
 let tenantLab = '';
@@ -188,6 +190,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await adminSql`delete from public.feed_posts where caption like ${`${PREFIX}%`}`;
+  await adminSql`delete from public.feed_posts where caption like ${`${PREFIX05}%`}`;
   moduleFlags.invalidate(tenantLab);
   await restoreSocial();
   await adminSql.end();
@@ -613,6 +616,219 @@ describe('12.10-05 tracer: the admin asks which pages the button may point at (R
       const refused = await call('GET', '/v1/feed/redirect-pages', token);
       expect(refused.status).toBe(403);
       expect((await envelope(refused)).error.code).toBe('FORBIDDEN');
+    }
+  });
+});
+
+/** The names a member-side body must never carry (REDIR-16, D-982). */
+const MEMBER_FORBIDDEN_NAMES = ['pageKey', 'destinationKind', 'linkUrl', 'redirectDraft'];
+/** The literal key set of the admin's draft (REDIR-34): a key added later is a red test. */
+const DRAFT_KEYS = ['destinationKind', 'label', 'linkUrl', 'pageAvailable', 'pageKey'];
+const SEARCH_WORD = 'zqxredirbusca';
+
+/** Runs `fn` with `store`, `courses`, `communities`, `events` and `reels` ALL forced off (nested, each restored). */
+async function withEveryPageOff<T>(fn: () => Promise<T>): Promise<T> {
+  const keys = ['store', 'courses', 'communities', 'events', 'reels'];
+  const run = (index: number): Promise<T> =>
+    index === keys.length ? fn() : withLabModule(keys[index] ?? '', false, () => run(index + 1));
+  return run(0);
+}
+
+/** The author-less sweep of the member reads of ONE post: detail, list, search and Explorar, as raw bodies. */
+async function memberBodies(
+  postId: string,
+): Promise<{ detail: string; list: string; search: string; explorar: string }> {
+  const detail = await readPost(postId, tokens.labMember);
+  expect(detail.status).toBe(200);
+  const list = await call('GET', '/v1/feed?limit=25', tokens.labMember);
+  expect(list.status).toBe(200);
+  const search = await call('GET', `/v1/feed?q=${SEARCH_WORD}`, tokens.labMember);
+  expect(search.status).toBe(200);
+  const explorar = await call('GET', '/v1/feed?scope=explorar&limit=25', tokens.labMember);
+  expect(explorar.status).toBe(200);
+  return {
+    detail: await detail.text(),
+    list: await list.text(),
+    search: await search.text(),
+    explorar: await explorar.text(),
+  };
+}
+
+const itemOf = (body: string, id: string): FeedPost | undefined =>
+  (JSON.parse(body) as FeedPage).items.find((item) => item.id === id);
+
+describe('12.10-05 Test 1: the edit pre-fill goes to the admin author only (REDIR-34; D-980)', () => {
+  it('1. EDGE-REDIR-34: the admin author reads the draft with the literal key set, pageAvailable false with the module off, and a link carries its address', async () => {
+    const page = await makePost({ caption: `${PREFIX05}rascunho pagina`, redirect: PAGE });
+    const link = await makePost({ caption: `${PREFIX05}rascunho link`, redirect: LINK });
+
+    const read = (await (await readPost(page.id, tokens.labAdmin)).json()) as FeedPost;
+    expect(read.redirectDraft).toEqual({
+      label: 'Ver eventos',
+      destinationKind: 'page',
+      pageKey: 'eventos',
+      linkUrl: null,
+      pageAvailable: true,
+    });
+    expect(Object.keys(read.redirectDraft ?? {}).sort()).toEqual(DRAFT_KEYS);
+
+    await withLabModule('events', false, async () => {
+      const off = (await (await readPost(page.id, tokens.labAdmin)).json()) as FeedPost;
+      expect('redirect' in off).toBe(false);
+      expect(off.redirectDraft).toEqual({
+        label: 'Ver eventos',
+        destinationKind: 'page',
+        pageKey: 'eventos',
+        linkUrl: null,
+        pageAvailable: false,
+      });
+    });
+
+    const linkRead = (await (await readPost(link.id, tokens.labAdmin)).json()) as FeedPost;
+    expect(linkRead.redirectDraft).toEqual({
+      label: 'Saiba mais',
+      destinationKind: 'link',
+      pageKey: null,
+      linkUrl: 'https://exemplo.com.br/oferta',
+      pageAvailable: true,
+    });
+    expect(Object.keys(linkRead.redirectDraft ?? {}).sort()).toEqual(DRAFT_KEYS);
+  });
+
+  it('2. EDGE-REDIR-34: a member and the support user reading the same post get no draft, a post without a button has none, and no list carries one', async () => {
+    const withButton = await makePost({ caption: `${PREFIX05}sem rascunho`, redirect: PAGE });
+    const plain = await makePost({ caption: `${PREFIX05}sem botao` });
+
+    const memberRead = await readPost(withButton.id, tokens.labMember);
+    const memberText = await memberRead.text();
+    expect(memberRead.status).toBe(200);
+    expect(memberText).not.toContain('redirectDraft');
+
+    const supportRead = await readPost(withButton.id, tokens.labSupport);
+    expect(await supportRead.text()).not.toContain('redirectDraft');
+
+    const plainRead = (await (await readPost(plain.id, tokens.labAdmin)).json()) as FeedPost;
+    expect('redirectDraft' in plainRead).toBe(false);
+
+    // The admin's own list never carries the draft, on any page the admin walks.
+    const list = await call('GET', '/v1/feed?limit=25', tokens.labAdmin);
+    expect(list.status).toBe(200);
+    expect(await list.text()).not.toContain('redirectDraft');
+    const search = await call(
+      'GET',
+      `/v1/feed?q=${encodeURIComponent('sem rascunho')}`,
+      tokens.labAdmin,
+    );
+    expect(search.status).toBe(200);
+    expect(await search.text()).not.toContain('redirectDraft');
+  });
+
+  it("3. REDIR-34: the draft is the AUTHOR's: an admin reading a post a colleague wrote gets the button but no draft", async () => {
+    const [colleague] = await adminSql<{ id: string }[]>`
+      select u.id::text as id from public.users u
+        join public.memberships m on m.user_id = u.id
+       where m.tenant_id = ${tenantLab}::uuid and m.role = 'support_tenant' and m.deleted_at is null
+       limit 1`;
+    expect(colleague?.id).toBeDefined();
+    const [row] = await adminSql<{ id: string }[]>`
+      insert into public.feed_posts
+        (tenant_id, caption, author_user_id, redirect_label, redirect_kind, redirect_page_key)
+      values (${tenantLab}::uuid, ${`${PREFIX05}de um colega`}, ${colleague?.id ?? null}::uuid,
+              'Ver eventos', 'page', 'eventos')
+      returning id::text as id`;
+    const res = await readPost(row?.id ?? '', tokens.labAdmin);
+    expect(res.status).toBe(200);
+    const read = (await res.json()) as FeedPost;
+    expect(read.redirect?.href).toBe('/eventos');
+    expect('redirectDraft' in read).toBe(false);
+  });
+});
+
+describe('12.10-05 Test 2: the read-time drop against the live flags (REDIR-13; D-973)', () => {
+  it('4. EDGE-REDIR-13: with the page module off a member reads no button on the detail, list and search, the four stored columns are untouched, and the button returns with the module', async () => {
+    const post = await makePost({
+      caption: `${PREFIX05}queda ${SEARCH_WORD}`,
+      redirect: PAGE,
+    });
+    const before = buttonOf(await stored(post.id));
+    expect(before.redirect_kind).toBe('page');
+
+    const on = await memberBodies(post.id);
+    expect(itemOf(on.list, post.id)?.redirect?.href).toBe('/eventos');
+    expect(itemOf(on.search, post.id)?.redirect?.href).toBe('/eventos');
+
+    await withLabModule('events', false, async () => {
+      const off = await memberBodies(post.id);
+      expect('redirect' in (JSON.parse(off.detail) as FeedPost)).toBe(false);
+      for (const body of [off.list, off.search]) {
+        const item = itemOf(body, post.id);
+        expect(item, 'the post is still on the page').toBeDefined();
+        expect('redirect' in (item ?? {})).toBe(false);
+      }
+      // Dropped at READ time only: nothing was written to the row.
+      expect(buttonOf(await stored(post.id))).toEqual(before);
+    });
+
+    const back = await memberBodies(post.id);
+    expect((JSON.parse(back.detail) as FeedPost).redirect).toEqual({
+      label: 'Ver eventos',
+      href: '/eventos',
+      external: false,
+    });
+    expect(itemOf(back.list, post.id)?.redirect?.href).toBe('/eventos');
+    expect(buttonOf(await stored(post.id))).toEqual(before);
+  });
+});
+
+describe('12.10-05 Test 3: a link is never dropped by a flag (REDIR-14; D-973)', () => {
+  it('5. EDGE-REDIR-14: with store, courses, communities, events and reels all off, the external button is still returned', async () => {
+    const post = await makePost({
+      caption: `${PREFIX05}link sempre ${SEARCH_WORD}`,
+      redirect: LINK,
+    });
+    await withEveryPageOff(async () => {
+      const bodies = await memberBodies(post.id);
+      const expected = {
+        label: 'Saiba mais',
+        href: 'https://exemplo.com.br/oferta',
+        external: true,
+      };
+      expect((JSON.parse(bodies.detail) as FeedPost).redirect).toEqual(expected);
+      expect(itemOf(bodies.list, post.id)?.redirect).toEqual(expected);
+      expect(itemOf(bodies.search, post.id)?.redirect).toEqual(expected);
+      // The picker follows the same flags: nothing is available, and the admin still asks it.
+      const pages = await call('GET', '/v1/feed/redirect-pages', tokens.labAdmin);
+      expect(pages.status).toBe(200);
+      const answer = (await pages.json()) as { pages: { available: boolean }[] };
+      expect(answer.pages.every((entry) => entry.available === false)).toBe(true);
+    });
+  });
+});
+
+describe('12.10-05 Test 4: a member receives the anchor and nothing else (REDIR-16; D-982)', () => {
+  it('6. EDGE-REDIR-16: the member redirect key set is the literal external, href, label and no raw body carries the kind, page key, address field or draft', async () => {
+    const page = await makePost({
+      caption: `${PREFIX05}forma ${SEARCH_WORD} pagina`,
+      redirect: PAGE,
+    });
+    const link = await makePost({
+      caption: `${PREFIX05}forma ${SEARCH_WORD} link`,
+      redirect: LINK,
+    });
+    for (const post of [page, link]) {
+      const bodies = await memberBodies(post.id);
+      const detail = JSON.parse(bodies.detail) as FeedPost;
+      expect(Object.keys(detail.redirect ?? {}).sort()).toEqual(['external', 'href', 'label']);
+      expect(Object.keys(itemOf(bodies.list, post.id)?.redirect ?? {}).sort()).toEqual([
+        'external',
+        'href',
+        'label',
+      ]);
+      for (const [surface, body] of Object.entries(bodies)) {
+        for (const name of MEMBER_FORBIDDEN_NAMES) {
+          expect(body, `${surface} must not carry ${name}`).not.toContain(name);
+        }
+      }
     }
   });
 });
