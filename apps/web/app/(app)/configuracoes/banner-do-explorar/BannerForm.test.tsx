@@ -493,3 +493,248 @@ describe('BannerForm: the destination, refusal words (Task 2)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+/**
+ * Task 3 (BANNER-31, D-951, UI-D-948, UI-D-951, UI-D-953, A-UI-11; EDGE-BANNER-31): the draft rules, the counters and
+ * the layout. Save is enabled only for a valid change; while the saved banner is ON no part can be left empty; a
+ * partly filled draft saves while it is OFF; the counters count code points after the shared normaliser, exactly as
+ * the API does; the markup is one column of full-width fields with no fixed width.
+ */
+const NEVER = new Promise<never>(() => undefined);
+const form = () => document.querySelector('form') as HTMLFormElement;
+const PARTIAL: Content = { ...EMPTY, imageAssetId: IMAGE, text: 'Só o texto' };
+
+describe('BannerForm: when Save is enabled (Task 3)', () => {
+  it('is disabled for an unchanged draft, for an invalid filled field and while a save runs, and enabled for a valid change', async () => {
+    const action = setup(CONTENT, vi.fn().mockReturnValue(NEVER), false, ALL_PAGES);
+    expect(save().disabled).toBe(true);
+    type(text(), 'a'.repeat(141));
+    expect(save().disabled).toBe(true);
+    type(text(), 'Texto novo');
+    expect(save().disabled).toBe(false);
+    type(label(), 'b'.repeat(25));
+    expect(save().disabled).toBe(true);
+    type(label(), 'Ver agora');
+    expect(save().disabled).toBe(false);
+    fireEvent.click(save());
+    await waitFor(() => expect(save().textContent).toBe('Salvando…'));
+    expect(save().disabled).toBe(true);
+    // a second click and a second submit start no second save
+    fireEvent.click(save());
+    fireEvent.submit(form());
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('a draft equal to the saved content after typing and undoing is not a change', () => {
+    setup(CONTENT, vi.fn(), false, ALL_PAGES);
+    type(text(), 'Outro');
+    expect(save().disabled).toBe(false);
+    type(text(), 'Novidade na loja');
+    expect(save().disabled).toBe(true);
+    // padding and a pasted line break normalise to the saved text: still not a change
+    type(text(), '  Novidade\nna   loja ');
+    expect(save().disabled).toBe(true);
+  });
+
+  it('a chosen segment with no value equals a saved null kind, so it is not a change', () => {
+    setup(EMPTY, vi.fn(), false, ALL_PAGES);
+    fireEvent.click(segment('Link externo'));
+    expect(save().disabled).toBe(true);
+    fireEvent.click(segment('Página do app'));
+    expect(save().disabled).toBe(true);
+  });
+
+  it('a never-configured tenant opens on empty fields with Save disabled, and an all-empty draft is never sent', () => {
+    const action = setup(EMPTY, vi.fn(), false, ALL_PAGES);
+    expect(save().disabled).toBe(true);
+    type(text(), 'a');
+    expect(save().disabled).toBe(false);
+    type(text(), '');
+    expect(save().disabled).toBe(true);
+    fireEvent.submit(form());
+    expect(action).not.toHaveBeenCalled();
+    // even from a saved text, clearing the last thing is not a body the form sends
+    cleanup();
+    setup({ ...EMPTY, text: 'x' }, action, false, ALL_PAGES);
+    type(text(), '');
+    expect(save().disabled).toBe(true);
+    fireEvent.submit(form());
+    expect(action).not.toHaveBeenCalled();
+  });
+});
+
+describe('BannerForm: the draft rules while the banner is off or on (Task 3)', () => {
+  it('with the saved banner OFF a draft with only the text is saved with every other part null and the image id unchanged', async () => {
+    const action = setup(
+      EMPTY,
+      vi.fn().mockResolvedValue({
+        ok: true,
+        view: viewOf({ ...EMPTY, text: 'Só o texto' }, false, ALL_PAGES),
+      }),
+      false,
+      ALL_PAGES,
+    );
+    type(text(), 'Só o texto');
+    fireEvent.click(save());
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    expect(action).toHaveBeenCalledWith({
+      imageAssetId: null,
+      text: 'Só o texto',
+      label: null,
+      destinationKind: null,
+      pageKey: null,
+      linkUrl: null,
+    });
+    // after the success the baseline equals the draft
+    await waitFor(() => expect(save().disabled).toBe(true));
+  });
+
+  it('keeps the stored image id in the body of a partial save', async () => {
+    const action = setup(
+      PARTIAL,
+      vi.fn().mockResolvedValue({
+        ok: true,
+        view: viewOf({ ...PARTIAL, label: 'Ver' }, false, ALL_PAGES),
+      }),
+      false,
+      ALL_PAGES,
+    );
+    type(label(), 'Ver');
+    fireEvent.click(save());
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    expect(action).toHaveBeenCalledWith({ ...PARTIAL, label: 'Ver' });
+  });
+
+  it('a fresh render of a view whose kind is null opens on the first segment with an empty destination', () => {
+    setup(PARTIAL, vi.fn(), false, ALL_PAGES);
+    expect(segment('Página do app').getAttribute('aria-pressed')).toBe('true');
+    expect(picker().value).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('with the saved banner ON, clearing the text, the label or the destination shows its required error and disables Save', () => {
+    setup(CONTENT, vi.fn(), true, ALL_PAGES);
+    type(text(), '');
+    fireEvent.blur(text());
+    expect(screen.getByRole('alert').textContent).toBe('Escreva o texto do banner.');
+    expect(save().disabled).toBe(true);
+    type(text(), 'Voltou');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(save().disabled).toBe(false);
+    type(label(), '');
+    fireEvent.blur(label());
+    expect(screen.getByRole('alert').textContent).toBe('Escreva o texto do botão.');
+    expect(save().disabled).toBe(true);
+    type(label(), 'Ver');
+    fireEvent.change(picker(), { target: { value: '' } });
+    fireEvent.blur(picker());
+    expect(screen.getByRole('alert').textContent).toBe('Escolha uma página.');
+    expect(save().disabled).toBe(true);
+  });
+
+  it('with the saved banner OFF, an empty text or label is a valid draft and shows no error', () => {
+    setup(CONTENT, vi.fn(), false, ALL_PAGES);
+    type(text(), '');
+    fireEvent.blur(text());
+    type(label(), '');
+    fireEvent.blur(label());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(save().disabled).toBe(false);
+  });
+
+  it('an error never shows while the admin is still typing, only after the field is left or on a save attempt', () => {
+    setup(CONTENT, vi.fn(), true, ALL_PAGES);
+    type(label(), '');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.blur(label());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    cleanup();
+    const action = setup(CONTENT, vi.fn(), true, ALL_PAGES);
+    type(text(), '');
+    expect(screen.queryByRole('alert')).toBeNull();
+    // a save attempt (the form's own submit) shows what is wrong and sends nothing
+    fireEvent.submit(form());
+    expect(screen.getByRole('alert').textContent).toBe('Escreva o texto do banner.');
+    expect(action).not.toHaveBeenCalled();
+  });
+});
+
+describe('BannerForm: the counters and the long-text errors (Task 3)', () => {
+  it('count the saved values on open', () => {
+    setup(CONTENT, vi.fn(), false, ALL_PAGES);
+    expect(screen.getByText('16/140')).toBeTruthy();
+    expect(screen.getByText('10/24')).toBeTruthy();
+  });
+
+  it('count code points after normalisation: a decomposed accent and an emoji are one, a pasted line break is a space', () => {
+    setup(EMPTY, vi.fn(), false, ALL_PAGES);
+    type(text(), 'é');
+    expect(screen.getByText('1/140')).toBeTruthy();
+    type(text(), '😀');
+    expect(screen.getByText('1/140')).toBeTruthy();
+    type(text(), 'a\nb');
+    expect(screen.getByText('3/140')).toBeTruthy();
+    type(text(), '  a \n\n  b  ');
+    expect(screen.getByText('3/140')).toBeTruthy();
+    type(label(), 'café 😀');
+    expect(screen.getByText('6/24')).toBeTruthy();
+  });
+
+  it('the label counter turns text-danger at 24 and not before, and the counters are right-aligned', () => {
+    setup(EMPTY, vi.fn(), false, ALL_PAGES);
+    type(label(), 'a'.repeat(23));
+    const counter = () => screen.getByText(/^\d+\/24$/);
+    expect(counter().className).not.toContain('text-danger');
+    expect(counter().className).toContain('text-right');
+    expect(counter().getAttribute('aria-live')).toBe('off');
+    type(label(), 'a'.repeat(24));
+    expect(counter().textContent).toBe('24/24');
+    expect(counter().className).toContain('text-danger');
+    expect(screen.getByText('0/140').className).toContain('text-right');
+  });
+
+  it('shows the catalog line for an over-long text and label after the field is left', () => {
+    setup(EMPTY, vi.fn(), false, ALL_PAGES);
+    type(text(), 'a'.repeat(141));
+    fireEvent.blur(text());
+    expect(screen.getByRole('alert').textContent).toBe('O texto pode ter até 140 caracteres.');
+    expect(text().getAttribute('aria-invalid')).toBe('true');
+    expect(text().getAttribute('aria-describedby')).toContain('explorar-banner-text-error');
+    type(text(), 'ok');
+    type(label(), 'b'.repeat(25));
+    fireEvent.blur(label());
+    expect(screen.getByRole('alert').textContent).toBe(
+      'O texto do botão pode ter até 24 caracteres.',
+    );
+    expect(label().getAttribute('aria-describedby')).toContain('explorar-banner-label-error');
+  });
+});
+
+describe('BannerForm: the layout at 320 px and what the screen never offers (Task 3)', () => {
+  it('draws full-width fields, two segments on one row, controls of at least 44 px and no fixed width', () => {
+    setup(CONTENT, vi.fn(), false, ALL_PAGES);
+    for (const field of [text(), label(), picker()]) expect(field.className).toContain('w-full');
+    expect(save().className).toContain('w-full');
+    const group = screen.getByRole('group', { name: 'Para onde o banner leva' });
+    expect(group.className).toContain('grid-cols-2');
+    for (const name of ['Página do app', 'Link externo'] as const) {
+      expect(segment(name).className).toMatch(/\b(min-h-11|h-11)\b/);
+    }
+    expect(picker().className).toContain('py-3');
+    const html = (document.body.innerHTML ?? '').replace(/\s+/g, ' ');
+    expect(html).not.toMatch(/\b(min-)?w-\[\d+(px|rem)\]/);
+    expect(html).not.toMatch(/style="[^"]*width/);
+  });
+
+  it('offers no draft or Publicar step, no confirmation dialog, no schedule and no remove action', () => {
+    setup(CONTENT, vi.fn(), true, ALL_PAGES);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByText(/publicar|rascunho|agendar|remover|excluir/i)).toBeNull();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Página do app',
+      'Link externo',
+      'Salvar banner',
+    ]);
+  });
+});
