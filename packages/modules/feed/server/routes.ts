@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { REDIRECT_ISSUE_SET } from '@rede-social/contracts/redirect-button';
 import type { AppEnv } from '@rede-social/core/server/auth/context';
 import { requireAuth } from '@rede-social/core/server/auth/require-auth';
 import { ApiError } from '@rede-social/core/server/http/api-error';
@@ -79,6 +80,13 @@ const MEDIA_ISSUE_SET: ReadonlySet<string> = new Set(FEED_MEDIA_ISSUES);
  */
 const COMMUNITY_ISSUE_SET: ReadonlySet<string> = new Set(FEED_COMMUNITY_ISSUES);
 
+/**
+ * 12.10 (D-968, REDIR-05, REDIR-06): the third lift, for the redirect button's vocabulary. The kernel's input schema
+ * carries the machine word as the Zod issue message (`incomplete`, `label_too_long`, `page_invalid`, ...), and this hook
+ * lifts it to `details.redirect`, so the web switches on the same closed vocabulary the service uses
+ * (`page_unavailable`). The refusal body carries the word and never the label or the address.
+ */
+
 const feed = new OpenAPIHono<AppEnv>({
   defaultHook: (result) => {
     if (!result.success) {
@@ -87,6 +95,8 @@ const feed = new OpenAPIHono<AppEnv>({
       if (media) throw new ApiError(400, 'VALIDATION_FAILED', { media });
       const community = messages.find((message) => COMMUNITY_ISSUE_SET.has(message));
       if (community) throw new ApiError(400, 'VALIDATION_FAILED', { community });
+      const redirect = messages.find((message) => REDIRECT_ISSUE_SET.has(message));
+      if (redirect) throw new ApiError(400, 'VALIDATION_FAILED', { redirect });
       throw new ApiError(400, 'VALIDATION_FAILED', {
         issues: result.error.issues.map((issue) => ({
           path: issue.path.map(String).join('.'),
@@ -204,7 +214,7 @@ const createPostRoute = createRoute({
     },
     400: {
       description:
-        "`VALIDATION_FAILED` with `details.media` carrying exactly one machine code: `gallery_and_video` (D-53 — photos and a video on one post, refused by the schema AND by `feed_post_media_kind_fk`), `too_many_images`, `too_many_attachments`, or `asset_not_usable` (an asset that is not this tenant's, not the right kind/purpose, or not in a usable status — ONE code for all of them, and no id echoed back).\n\nOr `details.community = 'archived'` (COMM-04): the named community exists in this tenant but has been archived, so it accepts no new posts. That is the ONLY distinguishable community refusal — see the 404.",
+        "`VALIDATION_FAILED` with `details.media` carrying exactly one machine code: `gallery_and_video` (D-53 — photos and a video on one post, refused by the schema AND by `feed_post_media_kind_fk`), `too_many_images`, `too_many_attachments`, or `asset_not_usable` (an asset that is not this tenant's, not the right kind/purpose, or not in a usable status — ONE code for all of them, and no id echoed back).\n\nOr `details.community = 'archived'` (COMM-04): the named community exists in this tenant but has been archived, so it accepts no new posts. That is the ONLY distinguishable community refusal — see the 404.\n\nOr, for the redirect button (12.10), `details.redirect` carrying one word of the kernel vocabulary (`incomplete`, `label_required`, `label_too_long`, `page_required`, `page_invalid`, `link_required`, `link_invalid`, or `page_unavailable` when the chosen page's module is off for the tenant), or `details.member = 'member_no_redirect'` when the caller is not an `admin_tenant` and the body names `redirect` at all (a button or null). Nothing is written in either case, and the body never echoes the label or the address.",
     },
     403: {
       description: "The tenant's posting policy does not grant this caller `feed.post.create`",
@@ -248,7 +258,7 @@ const updatePostRoute = createRoute({
     },
     400: {
       description:
-        "`VALIDATION_FAILED`. `details.media` carries one of the create path's machine codes; an edit that would leave the post with neither a caption nor any media answers `details.issues` with `empty_post`, exactly as the create path does.",
+        "`VALIDATION_FAILED`. `details.media` carries one of the create path's machine codes; an edit that would leave the post with neither a caption nor any media answers `details.issues` with `empty_post`, exactly as the create path does.\n\nThe redirect button (12.10): the optional `redirect` key follows the patch rule (absent leaves the stored button unchanged, `null` removes it and nothing else, an object replaces it), and any button write sets `editedAt`. Refusals are `details.redirect` (the kernel words; `page_unavailable` only when the patch CHANGES the saved page to one whose module is off, re-saving the stored page passes) and `details.member = 'member_no_redirect'` for a caller who is not an `admin_tenant` and names the key, a button or null, before any write.",
     },
     403: { description: 'The caller does not hold `feed.post.manage` in this tenant' },
     404: {

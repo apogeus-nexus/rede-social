@@ -2192,6 +2192,9 @@ type EditableRow = {
   media_count: number;
   /** 09-06: the post's current video asset, so an edit re-sending it is not read as a new upload. */
   video_asset_id: string | null;
+  /** 12.10 (D-968): the saved button's kind and page key, so the unavailable-page check can tell a CHANGE from a re-save. */
+  redirect_kind: string | null;
+  redirect_page_key: string | null;
 };
 
 /**
@@ -2234,6 +2237,9 @@ export async function updatePost(
   postId: string,
   input: UpdatePost,
 ): Promise<FeedPost> {
+  // 12.10 (D-965, REDIR-08): the role refusal runs before the row lock and any statement, so nothing is held and a
+  // stored button is untouched.
+  assertMayNameRedirect(ctx, input.redirect);
   const mediaReplaced =
     input.imageAssetIds !== undefined ||
     input.videoAssetId !== undefined ||
@@ -2265,7 +2271,9 @@ export async function updatePost(
              p.link_preview_id,
              (select count(*) from feed_post_media m where m.post_id = p.id)::int as media_count,
              (select m.media_asset_id from feed_post_media m
-               where m.post_id = p.id and m.kind = 'video' limit 1) as video_asset_id
+               where m.post_id = p.id and m.kind = 'video' limit 1) as video_asset_id,
+             p.redirect_kind,
+             p.redirect_page_key
         from feed_posts p
        where p.id = ${postId}::uuid
          and p.author_user_id = ${ctx.userId}::uuid
@@ -2285,6 +2293,15 @@ export async function updatePost(
       throw new ApiError(400, 'VALIDATION_FAILED', {
         issues: [{ path: 'caption', message: 'empty_post' }],
       });
+    }
+
+    // 12.10 (D-968, REDIR-06): a button that points at an app page whose module is off is refused when the patch CHANGES
+    // the saved kind or page key; re-saving the stored page passes (the banner's rule). Judged before any write.
+    if (input.redirect !== undefined && input.redirect !== null) {
+      const unchanged =
+        input.redirect.kind === row.redirect_kind &&
+        input.redirect.pageKey === row.redirect_page_key;
+      if (!unchanged) assertPageAvailable(input.redirect, enabled);
     }
 
     if (mediaReplaced) {
@@ -2331,11 +2348,22 @@ export async function updatePost(
       );
     }
 
+    // 12.10 (D-980, D-981, Pitfall 3): the four button columns are named ONLY when the patch names `redirect`. Absent
+    // leaves them untouched (a caption-only patch never rewrites the button), null writes four nulls, an object
+    // replaces all four. `edited_at = now()` below is unconditional, so a button change shows the post as edited.
+    const redirectSet =
+      input.redirect === undefined
+        ? sql``
+        : sql`redirect_label = ${input.redirect?.label ?? null}::text,
+             redirect_kind = ${input.redirect?.kind ?? null}::text,
+             redirect_page_key = ${input.redirect?.pageKey ?? null}::text,
+             redirect_url = ${input.redirect?.linkUrl ?? null}::text,`;
     const written = await tx.execute<{ id: string }>(sql`
       update feed_posts
          set caption = ${caption},
              media_kind = ${mediaKind},
              link_preview_id = ${previewId}::uuid,
+             ${redirectSet}
              edited_at = now()
        where id = ${postId}::uuid
          and author_user_id = ${ctx.userId}::uuid
@@ -2355,6 +2383,10 @@ export async function updatePost(
   }).catch((error: unknown) => {
     if (isMediaShapeViolation(error)) {
       throw new ApiError(400, 'VALIDATION_FAILED', { media: 'gallery_and_video' });
+    }
+    // 12.10: a button on a row that is not the organization's is refused by the table (never a 500).
+    if (isRedirectAudienceViolation(error)) {
+      throw new ApiError(400, 'VALIDATION_FAILED', { member: 'member_no_redirect' });
     }
     throw error;
   });
