@@ -5,11 +5,15 @@ import { ApiError } from '@rede-social/core/server/http/api-error';
 import { requireModule } from '@rede-social/core/server/modules/require-module';
 import { requirePermission } from '@rede-social/core/server/rbac/permissions';
 import {
+  explorarBannerAdminAnswerSchema,
+  explorarBannerSaveBodySchema,
   followResultSchema,
   followStateBodySchema,
   followStateSchema,
   memberSocialProfileSchema,
+  SOCIAL_BANNER_ISSUE_SET,
   SOCIAL_FOLLOW_ISSUE_SET,
+  SOCIAL_PERMISSIONS,
   socialListPageSchema,
   socialListQuerySchema,
 } from '../contracts/index';
@@ -19,6 +23,7 @@ import {
   getMemberSocial,
   listFollowers,
   listFollowing,
+  saveExplorarBanner,
   unfollowMember,
 } from './service';
 
@@ -34,8 +39,10 @@ import {
  * the flags cache for exactly one key (RESEARCH Pattern 1, Pitfall 12, T-09-02): with only the
  * `social` guard, a tenant with `feed` off and `social` on would still answer these routes.
  *
- * A Zod issue whose `message` is a closed follow code is lifted to `details.follow`; anything else
- * is the generic `details.issues` list (the store and events `defaultHook` precedent).
+ * A Zod issue whose `message` is a closed follow code is lifted to `details.follow`, one that is a word of the
+ * Explorar banner vocabulary (12.9-03) to `details.banner`; anything else is the generic `details.issues` list (the
+ * store and events `defaultHook` precedent). The two vocabularies share no word, so the order of the two checks only
+ * decides which one wins when a body trips both.
  */
 const social = new OpenAPIHono<AppEnv>({
   defaultHook: (result) => {
@@ -44,6 +51,10 @@ const social = new OpenAPIHono<AppEnv>({
         .map((candidate) => candidate.message)
         .find((message) => SOCIAL_FOLLOW_ISSUE_SET.has(message));
       if (issue) throw new ApiError(400, 'VALIDATION_FAILED', { follow: issue });
+      const banner = result.error.issues
+        .map((candidate) => candidate.message)
+        .find((message) => SOCIAL_BANNER_ISSUE_SET.has(message));
+      if (banner) throw new ApiError(400, 'VALIDATION_FAILED', { banner });
       throw new ApiError(400, 'VALIDATION_FAILED', {
         issues: result.error.issues.map((candidate) => ({
           path: candidate.path.map(String).join('.'),
@@ -182,6 +193,42 @@ const memberRoute = createRoute({
   },
 });
 
+const BANNER_ERRORS = {
+  403: {
+    description:
+      '`FORBIDDEN`: the caller does not hold `social.banner.manage` (composed for `admin_tenant` only: a member or `support_tenant` is refused), or `TENANT_HOST_MISMATCH` for a session of another tenant on this host',
+  },
+  404: {
+    description:
+      '`MODULE_DISABLED` when `social` or `feed` is off for this tenant (D-947). On the save also the bare `NOT_FOUND` with no details for an image id that is unknown, another tenant’s or removed (one body for all three, T-12.9-12)',
+  },
+} as const;
+
+const putExplorarBannerRoute = createRoute({
+  method: 'put',
+  path: '/admin/explorar-banner',
+  // The literal permission is greppable here: what guards the banner's writes is `social.banner.manage`.
+  middleware: [requirePermission(SOCIAL_PERMISSIONS.bannerManage)] as const,
+  request: {
+    body: {
+      content: { 'application/json': { schema: explorarBannerSaveBodySchema } },
+      required: true,
+    },
+  },
+  responses: {
+    200: {
+      description:
+        'The banner after the save (`enabled`, `showing`, `reason`, `pages`, `content`). The body is the WHOLE content, never a patch; the same body twice leaves one row and the same answer. A text or label is normalised to one paragraph first and an empty one is stored as null. `enabled` is untouched. A partly filled draft is stored while the banner is off; a chosen destination kind with no value is stored as no kind (`content.destinationKind` null). The answer carries no timestamp, count or editor.',
+      content: { 'application/json': { schema: explorarBannerAdminAnswerSchema } },
+    },
+    400: {
+      description:
+        '`VALIDATION_FAILED` with `details.banner`: `text_too_long`, `label_too_long`, `link_invalid`, `page_invalid`, `image_invalid` (an asset of this tenant that is not a ready cover image) or `page_unavailable` (a newly chosen page whose module is off); while the banner is ON also the first missing part in the order image, text, label, destination (`image_required`, `text_required`, `label_required`, `incomplete`, `page_required`, `link_required`). Nothing is written.',
+    },
+    ...BANNER_ERRORS,
+  },
+});
+
 export const socialRoutes = social
   .openapi(followRoute, async (c) => {
     const result = await followMember(c.get('ctx'), c.req.valid('param').membershipId);
@@ -212,4 +259,9 @@ export const socialRoutes = social
     const profile = await getMemberSocial(c.get('ctx'), c.req.valid('param').membershipId);
     c.header('Cache-Control', 'no-store');
     return c.json(profile, 200);
+  })
+  .openapi(putExplorarBannerRoute, async (c) => {
+    const view = await saveExplorarBanner(c.get('ctx'), c.req.valid('json'));
+    c.header('Cache-Control', 'no-store');
+    return c.json(view, 200);
   });

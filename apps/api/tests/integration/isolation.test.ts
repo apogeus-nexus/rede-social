@@ -547,6 +547,9 @@ afterAll(async () => {
   if (fixtureAssets.length > 0) {
     await adminSql`
       delete from public.communities where cover_asset_id = any(${fixtureAssets}::uuid[])`;
+    // 12.9-03: a crashed banner case must not leave a banner row pointing at a fixture image.
+    await adminSql`
+      delete from public.social_explorar_banner where image_asset_id = any(${fixtureAssets}::uuid[])`;
   }
   if (coverCommunityIds.length > 0) {
     await adminSql`delete from public.communities where id = any(${coverCommunityIds}::uuid[])`;
@@ -14736,6 +14739,131 @@ describe('phase 12.8 sweep (12.8-04)', () => {
       }
     } finally {
       await adminSql`delete from public.feed_posts where caption like ${`${prefix}%`}`;
+    }
+  });
+});
+
+describe('phase 12.9 sweep (12.9-03)', () => {
+  it('phase 12.9 sweep: explorar banner — a rede-demo admin saving writes only the rede-demo row and the rede-lab row stays as it was, a rede-lab admin saving the very same text writes its own separate row (positive control), a rede-demo ready image saved by the rede-lab admin is the bare 404, and a session of either tenant on the other host is refused with TENANT_HOST_MISMATCH, each negative beside its positive control (12.9-03, BANNER-19, T-12.9-11, T-12.9-12)', async () => {
+    // | Route                                          | Negative asserted here                                                |
+    // |------------------------------------------------|-----------------------------------------------------------------------|
+    // | PUT /v1/social/admin/explorar-banner           | B's admin never changes A's row; B has no row before its first write; |
+    // |                                                | an image of the other tenant is the bare 404; the wrong host is 403   |
+    //
+    // `social` is ON for BOTH tenants for the case (it is OFF for rede-demo in the seed); both module rows and both
+    // banner rows go back in `finally`.
+    const restoreDemo = await withSocialEnabled('demo');
+    const restoreLab = await withSocialEnabled('lab');
+    const path = '/v1/social/admin/explorar-banner';
+    const row = async (tenantId: string) => {
+      const [found] = await adminSql<Record<string, unknown>[]>`
+        select enabled, image_asset_id::text as image_asset_id, text, action_label, destination_kind,
+               page_key, link_url
+          from public.social_explorar_banner where tenant_id = ${tenantId}::uuid`;
+      return found ?? null;
+    };
+    const content = (imageAssetId: string, text: string) => ({
+      imageAssetId,
+      text,
+      label: 'Abrir',
+      destinationKind: 'link',
+      pageKey: null,
+      linkUrl: 'https://example.com/varredura',
+    });
+    try {
+      await adminSql`
+        delete from public.social_explorar_banner
+         where tenant_id in (${tenantIds.demo}::uuid, ${tenantIds.lab}::uuid)`;
+      const demoImage = await seedReadyImage(tenantIds.demo, 'admin@rede-demo.local', 'cover');
+      const labImage = await seedReadyImage(tenantIds.lab, 'admin@rede-lab.local', 'cover');
+      const sameText = 'Mesmo texto nos dois tenants';
+
+      // Positive control: the lab admin saves on the lab host; the demo tenant has NO row yet (the empty case).
+      const labSave = await send(
+        'PUT',
+        path,
+        tokens.labAdmin,
+        HOSTS.lab,
+        content(labImage, sameText),
+      );
+      expect(labSave.status, await labSave.clone().text()).toBe(200);
+      const labRow = await row(tenantIds.lab);
+      expect(labRow).toMatchObject({ image_asset_id: labImage, text: sameText, enabled: false });
+      expect(
+        await row(tenantIds.demo),
+        'rede-demo has no row before its own first write',
+      ).toBeNull();
+
+      // Negative: a rede-demo session on the lab host is refused, the lab row is untouched.
+      await expectHostRefused(
+        await send(
+          'PUT',
+          path,
+          tokens.demoAdmin,
+          HOSTS.lab,
+          content(demoImage, 'Tentativa do demo'),
+        ),
+        'demo admin on the lab host',
+      );
+      await expectHostRefused(
+        await send('PUT', path, tokens.labAdmin, HOSTS.demo, content(labImage, 'Tentativa do lab')),
+        'lab admin on the demo host',
+      );
+      expect(await row(tenantIds.lab)).toEqual(labRow);
+      expect(await row(tenantIds.demo)).toBeNull();
+
+      // Negative: the lab admin names the rede-demo image: the bare 404, nothing written; beside the demo admin's own 200.
+      const foreign = await send(
+        'PUT',
+        path,
+        tokens.labAdmin,
+        HOSTS.lab,
+        content(demoImage, 'Imagem alheia'),
+      );
+      expect(foreign.status).toBe(404);
+      const foreignRaw = await foreign.text();
+      const foreignBody = JSON.parse(foreignRaw) as Envelope;
+      expect(foreignBody.error.code).toBe('NOT_FOUND');
+      expect(Object.hasOwn(foreignBody.error, 'details')).toBe(false);
+      expect(await row(tenantIds.lab)).toEqual(labRow);
+
+      // The demo admin saves the VERY SAME text on its own host: its own row, the lab row unchanged.
+      const demoSave = await send(
+        'PUT',
+        path,
+        tokens.demoAdmin,
+        HOSTS.demo,
+        content(demoImage, sameText),
+      );
+      expect(demoSave.status, await demoSave.clone().text()).toBe(200);
+      expect(await row(tenantIds.demo)).toMatchObject({
+        image_asset_id: demoImage,
+        text: sameText,
+      });
+      expect(await row(tenantIds.lab), 'B writing never changed A').toEqual(labRow);
+      const [counted] = await adminSql<{ n: number }[]>`
+        select count(*)::int as n from public.social_explorar_banner
+         where tenant_id in (${tenantIds.demo}::uuid, ${tenantIds.lab}::uuid)`;
+      expect(counted?.n, 'two separate rows').toBe(2);
+
+      // A's admin writes A's row again (positive control, last): B's row is unchanged.
+      const demoRow = await row(tenantIds.demo);
+      const labAgain = await send(
+        'PUT',
+        path,
+        tokens.labAdmin,
+        HOSTS.lab,
+        content(labImage, 'Texto novo do lab'),
+      );
+      expect(labAgain.status).toBe(200);
+      expect(await row(tenantIds.lab)).toMatchObject({ text: 'Texto novo do lab' });
+      expect(await row(tenantIds.demo)).toEqual(demoRow);
+    } finally {
+      await adminSql`
+        delete from public.social_explorar_banner
+         where tenant_id in (${tenantIds.demo}::uuid, ${tenantIds.lab}::uuid)`;
+      await restoreLab();
+      await restoreDemo();
     }
   });
 });

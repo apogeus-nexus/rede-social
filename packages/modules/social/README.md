@@ -22,9 +22,19 @@ The package's `exports` map is the whole public surface; nothing else may be imp
 |---|---|
 | `./module` | `socialModule`, the manifest |
 | `./contracts` | `SOCIAL_MODULE_KEY`, `SOCIAL_PERMISSIONS` (`social.participate`, `social.banner.manage`), `SOCIAL_FOLLOW_ISSUES`, `SOCIAL_BANNER_ISSUES` (the twelve refusal words of the Explorar banner, 12.9-02), `EXPLORAR_BANNER_TEXT_MAX` / `EXPLORAR_BANNER_LABEL_MAX` (140 and 24), `EXPLORAR_BANNER_PAGES` (the closed page list), `normalizeBannerText`, the four strict banner schemas (`explorarBannerSaveBodySchema`, `explorarBannerSwitchBodySchema`, `explorarBannerAdminAnswerSchema`, `explorarBannerMemberAnswerSchema`), `SOCIAL_NOTIFICATION_KINDS` (`social.followed`, 11-11), `followResultSchema`, the list, batch state and social profile schemas, and the member media settings: `socialSettingsSchema` (tolerant read), `socialSettingsPatchSchema` (strict), `socialSettingsAnswerSchema`, `SOCIAL_SETTINGS_DEFAULTS` and the four caps taken from the admin limits |
-| `./server` | `socialRoutes` (`PUT` and `DELETE /v1/social/follows/{membershipId}`, `POST /v1/social/follows/state`, `GET /v1/social/me/followers`, `GET /v1/social/me/following`, `GET /v1/social/members/{membershipId}`), the service functions behind them and `socialNotificationSources` (11-11) |
+| `./server` | `socialRoutes` (`PUT` and `DELETE /v1/social/follows/{membershipId}`, `POST /v1/social/follows/state`, `GET /v1/social/me/followers`, `GET /v1/social/me/following`, `GET /v1/social/members/{membershipId}`), the Explorar banner's admin write (`PUT /v1/social/admin/explorar-banner`, 12.9-03), the service functions behind them and `socialNotificationSources` (11-11) |
 | `./db` | `socialFollows`, the follow table with its own-row policies |
 | `./ui` | `FollowButton`, `FollowCounts`, `FollowListRow`, `LockedPost`: props-only Seguir / Seguindo button, counts row and person row (09-10) and the "Siga para ver" card (09-11); no words, no route, no fetch, the host owns the optimistic state, the refresh and the actions |
+
+**The Explorar banner's write path (12.9-03).** The tenant admin saves the banner through `PUT
+/v1/social/admin/explorar-banner` (the WHOLE content, never a patch). The service reads the tenant's module set
+first, then in ONE tenant-lane transaction creates the tenant's single row if it is missing, takes its row lock
+(`select ... for update`) and writes one update, so two saves serialise and the row is always one whole body. Every
+text and label is normalised to one paragraph before it is counted; the link is the one https rule of the payments
+contract, the page a key of a closed list, the image a ready `cover` image of the tenant (an unknown, foreign or
+removed id is the same bare 404). The route is guarded by `requireAuth`, both module guards and the admin-only
+`social.banner.manage`, and a refusal is `400 VALIDATION_FAILED` with `details.banner` set to a word of
+`SOCIAL_BANNER_ISSUES`.
 
 The follow graph is member to member only (D-467). Counts are public and lists are private (D-468):
 the RLS select policy shows a lane only the rows it is a party to, and another member's counts come
@@ -96,6 +106,7 @@ only through a confirmation that points at the "Ativar a Rede social" go-live it
 - `@rede-social/core/server/events/bus`
 - `@rede-social/core/server/http/api-error`
 - `@rede-social/core/server/logging`
+- `@rede-social/core/server/modules/flags-cache`
 - `@rede-social/core/server/modules/manifest`
 - `@rede-social/core/server/modules/require-module`
 - `@rede-social/core/server/notifications/source`
@@ -103,7 +114,7 @@ only through a confirmation that points at the "Ativar a Rede social" go-live it
 - `@rede-social/core/server/rbac/permissions`
 
 The list above is the imports of this package: `withTenantTx` (every read and write in the caller's
-tenant lane), `events/bus` (`emit` of `social.followed`), `notifications/source` (the shape of the one source), `paging` (the keyset cursor of the two private lists), `requireAuth`, `requireModule`
+tenant lane), `flags-cache` (the Explorar banner reads the tenant's module set BEFORE its transaction opens, 12.9-03), `events/bus` (`emit` of `social.followed`), `notifications/source` (the shape of the one source), `paging` (the keyset cursor of the two private lists), `requireAuth`, `requireModule`
 and `requirePermission` (the route guards), and the `social-gate` constants the follow policies and
 the seam bodies share. The member media policy seam (`packages/core/server/media/member-policy.ts`)
 is a kernel contract this package does not import: the host fills it.

@@ -1,16 +1,26 @@
+import { isCheckoutLink } from '@rede-social/contracts/payments';
 import { type Tx, withTenantTx } from '@rede-social/core/db/tenant-tx';
 import type { RequestContext } from '@rede-social/core/server/auth/context';
 import { emit } from '@rede-social/core/server/events/bus';
 import { ApiError } from '@rede-social/core/server/http/api-error';
 import { moduleLogger } from '@rede-social/core/server/logging';
+import { moduleFlags } from '@rede-social/core/server/modules/flags-cache';
 import { decodeCursor, encodeCursor } from '@rede-social/core/server/paging';
 import { sql } from 'drizzle-orm';
-import type {
-  FollowResult,
-  FollowState,
-  MemberSocialProfile,
-  SocialListPage,
-  SocialListQuery,
+import {
+  EXPLORAR_BANNER_LABEL_MAX,
+  EXPLORAR_BANNER_PAGE_KEYS,
+  EXPLORAR_BANNER_PAGES,
+  EXPLORAR_BANNER_TEXT_MAX,
+  type ExplorarBannerAdminAnswer,
+  type ExplorarBannerSaveBody,
+  type FollowResult,
+  type FollowState,
+  type MemberSocialProfile,
+  normalizeBannerText,
+  type SocialBannerIssue,
+  type SocialListPage,
+  type SocialListQuery,
 } from '../contracts/index';
 
 // A child of the kernel root (WR-12): severity-formatted, LOG_LEVEL-aware, never a bare pino().
@@ -427,4 +437,253 @@ export async function getMemberSocial(
     'member social profile read',
   );
   return result;
+}
+
+/* ── The Explorar banner (12.9-03: BANNER-05..10, D-946, D-951, D-953, D-954, D-958, D-959) ─────────────── */
+
+/** The columns of the tenant's ONE banner row, as the service reads them (the id as text, `uuid` is not a JS type). */
+type BannerRow = {
+  enabled: boolean;
+  image_asset_id: string | null;
+  text: string | null;
+  action_label: string | null;
+  destination_kind: 'page' | 'link' | null;
+  page_key: string | null;
+  link_url: string | null;
+};
+
+/** The six saved parts, in the body's names: what the completeness predicate and the view read. */
+type BannerContent = {
+  imageAssetId: string | null;
+  text: string | null;
+  label: string | null;
+  destinationKind: 'page' | 'link' | null;
+  pageKey: string | null;
+  linkUrl: string | null;
+};
+
+const BANNER_COLUMNS = sql`enabled, image_asset_id::text as image_asset_id, text, action_label,
+  destination_kind, page_key, link_url`;
+
+const BANNER_PAGE_KEY_SET: ReadonlySet<string> = new Set(EXPLORAR_BANNER_PAGE_KEYS);
+
+const bannerRefusal = (word: SocialBannerIssue): ApiError =>
+  new ApiError(400, 'VALIDATION_FAILED', { banner: word });
+
+function contentOf(row: BannerRow): BannerContent {
+  return {
+    imageAssetId: row.image_asset_id,
+    text: row.text,
+    label: row.action_label,
+    destinationKind: row.destination_kind,
+    pageKey: row.page_key,
+    linkUrl: row.link_url,
+  };
+}
+
+/**
+ * THE completeness predicate, shared by a save into a banner that is ON and by the switch-on, so the two cannot
+ * drift (D-946, D-958): the FIRST failing part in the order image, text, label, destination, as a word of the closed
+ * vocabulary, or `null` when every part is present and valid. A destination kind of `null` is `incomplete`, a chosen
+ * kind with no value is `page_required` or `link_required`; only the CHOSEN kind's value is looked at (the other one
+ * is dropped on write).
+ */
+function missingBannerPart(content: BannerContent): SocialBannerIssue | null {
+  if (!content.imageAssetId) return 'image_required';
+  if (!content.text) return 'text_required';
+  if (!content.label) return 'label_required';
+  if (content.destinationKind === 'page') {
+    if (!content.pageKey) return 'page_required';
+    return BANNER_PAGE_KEY_SET.has(content.pageKey) ? null : 'page_invalid';
+  }
+  if (content.destinationKind === 'link') {
+    if (!content.linkUrl) return 'link_required';
+    return isCheckoutLink(content.linkUrl) ? null : 'link_invalid';
+  }
+  return 'incomplete';
+}
+
+/**
+ * The admin answer (the shape of `explorarBannerAdminAnswerSchema`), built from the row and the module set read BEFORE
+ * the transaction. `pages` is the closed list with `available` from the module set; `showing` is true only while the
+ * banner is ON, complete and (a link, or a page whose module is effective); `reason` is `page_off` only while it is ON,
+ * complete, a page destination and that module is off (D-954). A tenant with no row reads the empty OFF view. Nothing
+ * here carries a count, a timestamp or an editor (D-960, D-962).
+ */
+export function toExplorarBannerAdminView(
+  row: BannerRow | null,
+  enabledKeys: ReadonlySet<string>,
+): ExplorarBannerAdminAnswer {
+  const content: BannerContent = row
+    ? contentOf(row)
+    : {
+        imageAssetId: null,
+        text: null,
+        label: null,
+        destinationKind: null,
+        pageKey: null,
+        linkUrl: null,
+      };
+  const enabled = row?.enabled ?? false;
+  const complete = missingBannerPart(content) === null;
+  const page =
+    content.destinationKind === 'page'
+      ? EXPLORAR_BANNER_PAGES.find((candidate) => candidate.key === content.pageKey)
+      : undefined;
+  const pageOn = page ? enabledKeys.has(page.module) : false;
+  const showing = enabled && complete && (content.destinationKind === 'link' || pageOn);
+  return {
+    enabled,
+    showing,
+    reason:
+      enabled && complete && content.destinationKind === 'page' && !pageOn ? 'page_off' : null,
+    pages: EXPLORAR_BANNER_PAGES.map((candidate) => ({
+      key: candidate.key,
+      available: enabledKeys.has(candidate.module),
+    })),
+    content,
+  };
+}
+
+/**
+ * Makes sure the tenant's ONE banner row exists (a shell of nulls, `enabled` false) and takes its row lock, held to the
+ * end of the transaction, then returns the row as it is NOW. Two saves, or a save and a switch, serialise here, so the
+ * stored row is always exactly one whole body and the two first writes of a tenant with no row leave one row (the
+ * `lockFront` precedent). Written in the tenant lane under the `admin_tenant` policies; a refusal later in the same
+ * transaction rolls the shell back with everything else.
+ */
+async function lockBanner(tx: Tx, ctx: Ctx): Promise<BannerRow> {
+  await tx.execute(sql`
+    insert into social_explorar_banner (tenant_id) values (${ctx.tenantId}::uuid)
+    on conflict (tenant_id) do nothing`);
+  const rows = await tx.execute<BannerRow>(sql`
+    select ${BANNER_COLUMNS}
+      from social_explorar_banner
+     where tenant_id = ${ctx.tenantId}::uuid
+       for update`);
+  const row = rows[0];
+  if (!row) throw new ApiError(404, 'MODULE_DISABLED');
+  return row;
+}
+
+type CoverAssetRow = { kind: string; purpose: string; status: string };
+
+/**
+ * The banner image, resolved INSIDE the writing transaction (the store product-image rule): no row of THIS tenant
+ * (unknown, another tenant's, removed) is ONE bare 404 with no code and no details, so the three cannot be told apart
+ * (T-12.9-12); a row of this tenant that is not a ready `cover` image (wrong purpose, wrong kind, still processing) is
+ * `image_invalid`. The file never passes through the API: only its row is read (D-959).
+ */
+async function resolveBannerImage(tx: Tx, ctx: Ctx, imageAssetId: string): Promise<void> {
+  const rows = await tx.execute<CoverAssetRow>(sql`
+    select kind, purpose, status
+      from media_assets
+     where id = ${imageAssetId}::uuid
+       and tenant_id = ${ctx.tenantId}::uuid
+       and deleted_at is null
+     limit 1`);
+  const asset = rows[0];
+  if (!asset) throw new ApiError(404, 'NOT_FOUND');
+  if (!(asset.purpose === 'cover' && asset.kind === 'image' && asset.status === 'ready')) {
+    throw bannerRefusal('image_invalid');
+  }
+}
+
+/** A text or label: normalised to one paragraph, the empty result is `null`, over the cap in code points is refused. */
+function cappedBannerField(
+  value: string | null,
+  max: number,
+  tooLong: 'text_too_long' | 'label_too_long',
+): string | null {
+  if (value === null) return null;
+  const normalised = normalizeBannerText(value);
+  if ([...normalised].length > max) throw bannerRefusal(tooLong);
+  return normalised === '' ? null : normalised;
+}
+
+/**
+ * `PUT /v1/social/admin/explorar-banner` (BANNER-05..09, D-946, D-951, D-953, D-954, D-959): saves the WHOLE content on
+ * the tenant's one row and answers the admin view. Idempotent. The module set is read FIRST, before the transaction
+ * opens (the pool is small and the flags cache opens its own lane on a miss), so inside it there are the lock
+ * statements, at most one `media_assets` read and one update.
+ *
+ * The row that gets written always satisfies the table's CHECKs, so a save into an OFF banner can never reach SQLSTATE
+ * 23514. The STORED SHAPE of a destination, stated once: the value of the unchosen kind is dropped, a null kind drops
+ * both values, and a chosen kind whose own value is empty (a `page` with no key, a `link` with no address) is stored as
+ * `destination_kind` null with `page_key` and `link_url` both null. Into a banner that is ON the same body is refused
+ * before any write with the first failing word in the order image, text, label, destination.
+ *
+ * Order inside the lock: the image (bare 404 or `image_invalid`, only when the id differs from the stored one), then the
+ * ON-state completeness, then the page's availability (`page_unavailable`, only for a key that is NEW or CHANGED against
+ * the stored row, so the admin can still edit the text of a banner whose page was turned off). `enabled` is never
+ * touched here.
+ */
+export async function saveExplorarBanner(
+  ctx: Ctx,
+  body: ExplorarBannerSaveBody,
+): Promise<ExplorarBannerAdminAnswer> {
+  // The schema already normalised and capped these; the service repeats it so the invariant holds for any caller.
+  const text = cappedBannerField(body.text, EXPLORAR_BANNER_TEXT_MAX, 'text_too_long');
+  const label = cappedBannerField(body.label, EXPLORAR_BANNER_LABEL_MAX, 'label_too_long');
+  const linkUrl = body.linkUrl === null ? null : body.linkUrl.trim() || null;
+  if (linkUrl !== null && !isCheckoutLink(linkUrl)) throw bannerRefusal('link_invalid');
+  if (body.pageKey !== null && !BANNER_PAGE_KEY_SET.has(body.pageKey)) {
+    throw bannerRefusal('page_invalid');
+  }
+  const enabledKeys = await moduleFlags.enabledKeys(ctx);
+
+  const row = await withTenantTx(ctx, async (tx) => {
+    const stored = await lockBanner(tx, ctx);
+    if (body.imageAssetId !== null && body.imageAssetId !== stored.image_asset_id) {
+      await resolveBannerImage(tx, ctx, body.imageAssetId);
+    }
+    if (stored.enabled) {
+      const missing = missingBannerPart({
+        imageAssetId: body.imageAssetId,
+        text,
+        label,
+        destinationKind: body.destinationKind,
+        pageKey: body.pageKey,
+        linkUrl,
+      });
+      if (missing) throw bannerRefusal(missing);
+    }
+    // The stored shape of the destination (see above): never a row the destination CHECK refuses.
+    const destination =
+      body.destinationKind === 'page' && body.pageKey !== null
+        ? { kind: 'page' as const, pageKey: body.pageKey, linkUrl: null }
+        : body.destinationKind === 'link' && linkUrl !== null
+          ? { kind: 'link' as const, pageKey: null, linkUrl }
+          : { kind: null, pageKey: null, linkUrl: null };
+    if (destination.kind === 'page') {
+      const isNew = stored.destination_kind !== 'page' || stored.page_key !== destination.pageKey;
+      const page = EXPLORAR_BANNER_PAGES.find((candidate) => candidate.key === destination.pageKey);
+      if (isNew && !(page && enabledKeys.has(page.module))) throw bannerRefusal('page_unavailable');
+    }
+    const updated = await tx.execute<BannerRow>(sql`
+      update social_explorar_banner
+         set image_asset_id = ${body.imageAssetId}::uuid,
+             text = ${text},
+             action_label = ${label},
+             destination_kind = ${destination.kind},
+             page_key = ${destination.pageKey},
+             link_url = ${destination.linkUrl},
+             updated_at = now()
+       where tenant_id = ${ctx.tenantId}::uuid
+   returning ${BANNER_COLUMNS}`);
+    const result = updated[0];
+    if (!result) throw new ApiError(404, 'MODULE_DISABLED');
+    return result;
+  });
+  log.info(
+    {
+      event: 'social.explorar_banner.save',
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      requestId: ctx.requestId,
+      enabled: row.enabled,
+    },
+    'explorar banner saved',
+  );
+  return toExplorarBannerAdminView(row, enabledKeys);
 }

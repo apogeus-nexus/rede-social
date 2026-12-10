@@ -10,5 +10,6 @@ export {
   getMemberSocial,
   listFollowers,
   listFollowing,
+  saveExplorarBanner,
   unfollowMember,
 } from './service';
