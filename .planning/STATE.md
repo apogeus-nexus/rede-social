@@ -4,13 +4,13 @@ current_phase: "12.8"
 current_phase_name: Busca de publicações pela lupa do header
 current_plan: 13
 status: verifying
-stopped_at: Completed 12.8-13-PLAN.md
-last_updated: "2026-12-01T23:18:42.323Z"
+stopped_at: Phase 12.9 context gathered
+last_updated: "2026-12-10T11:28:33.643Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 12.8 execution started
-state_head: f42257aa0637cb925fc367d2ca2404b8d9e3fec7
+state_head: 4d3db01b4eed364e8ebcf33b56a255c78876fd44
 progress:
-  total_phases: 39
+  total_phases: 40
   completed_phases: 0
   total_plans: 572
   completed_plans: 544
@@ -1414,6 +1414,7 @@ None yet.
 - Phase 12.6 inserted after Phase 12: Grade de publicações no perfil (3 por linha, estilo Instagram): first step of the profile-tab request of 2026-11-27
 - Phase 12.7 inserted after Phase 12: Fixar publicações no próprio perfil: o dono fixa e desafixa as próprias publicações na grade do /perfil e as fixadas aparecem no topo da grade (continuação da 12.6)
 - Phase 12.8 inserted after Phase 12.7: Busca de publicações pela lupa do header (legenda do post, página de busca, mesmas regras de leitura do feed); a 'busca da lupa' adiada pelas fases 12.6 e 12.7, decidida em 2026-12-01
+- Phase 12.9 inserted after Phase 12.8: Banner configurável no topo do Explorar: um por tenant, imagem + texto + botão (rótulo e link externo ou interno), pedido do dono em 2026-12-10
 
 ## Deferred Items
 
@@ -1425,6 +1426,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-01T23:18:41.935Z
-Stopped at: Completed 12.8-13-PLAN.md
-Resume file: None
+Last session: 2026-12-10T11:28:32.616Z
+Stopped at: Phase 12.9 context gathered
+Resume file: .planning/phases/12.9-banner-configuravel-no-topo-do-explorar/12.9-CONTEXT.md
