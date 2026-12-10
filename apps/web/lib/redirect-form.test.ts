@@ -1,7 +1,9 @@
+import { redirectStoryInputSchema } from '@rede-social/contracts/redirect-button';
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_REDIRECT_FORM,
   evaluateRedirect,
+  evaluateStoryRedirect,
   type RedirectFormState,
   redirectLabelCount,
   redirectOutcomesEqual,
@@ -174,4 +176,105 @@ describe('redirectOutcomesEqual (the edit screen reuses it)', () => {
     expect(redirectOutcomesEqual(invalid, invalid)).toBe(false);
     expect(redirectOutcomesEqual(invalid, { status: 'none' })).toBe(false);
   });
+});
+
+/**
+ * Phase 12.10 plan 11 (REDIR-22, D-974): the story button's two-part evaluator. One rule, one definition: it is built
+ * from the same label and address helpers as the post's, and every case below is run through the kernel's
+ * `redirectStoryInputSchema` as well, so the client rule and the API's rule count alike.
+ */
+describe('evaluateStoryRedirect - none, complete, invalid (12.10-11)', () => {
+  it('S1. both empty (or only blanks) is none', () => {
+    expect(evaluateStoryRedirect({ label: '', url: '' })).toEqual({ status: 'none' });
+    expect(evaluateStoryRedirect({ label: ' \n ', url: '   ' })).toEqual({ status: 'none' });
+  });
+
+  it('S2. a label with no address names the address, an address with no label names the label, at once', () => {
+    expect(evaluateStoryRedirect({ label: 'Saiba mais', url: '' })).toEqual({
+      status: 'invalid',
+      labelIssue: null,
+      urlIssue: 'linkRequired',
+    });
+    expect(evaluateStoryRedirect({ label: '', url: URL_OK })).toEqual({
+      status: 'invalid',
+      labelIssue: 'labelRequired',
+      urlIssue: null,
+    });
+  });
+
+  it('S3. complete is exactly { label, url }: the label normalised, the address trimmed, no other key', () => {
+    const outcome = evaluateStoryRedirect({ label: '  Saiba\n mais ', url: `  ${URL_OK} ` });
+    expect(outcome).toEqual({ status: 'complete', value: { label: 'Saiba mais', url: URL_OK } });
+    if (outcome.status === 'complete') {
+      expect(Object.keys(outcome.value).sort()).toEqual(['label', 'url']);
+    }
+  });
+
+  it('S4. the address issues tell a non-https prefix from a malformed https address', () => {
+    const issue = (url: string) => {
+      const outcome = evaluateStoryRedirect({ label: 'Oi', url });
+      return outcome.status === 'invalid' ? outcome.urlIssue : outcome.status;
+    };
+    expect(issue('http://exemplo.com')).toBe('linkNotHttps');
+    expect(issue('javascript:alert(1)')).toBe('linkNotHttps');
+    expect(issue('exemplo.com')).toBe('linkNotHttps');
+    expect(issue('https://')).toBe('linkInvalid');
+    expect(issue('https://a b.com')).toBe('linkInvalid');
+    expect(issue('https://user:pw@exemplo.com')).toBe('linkInvalid');
+  });
+});
+
+describe('evaluateStoryRedirect agrees with the kernel redirectStoryInputSchema (12.10-11, REDIR-22 parity)', () => {
+  const cases: { name: string; label: string; url: string }[] = [
+    { name: 'a valid pair', label: 'Saiba mais', url: URL_OK },
+    { name: 'a label of exactly 24 code points', label: 'a'.repeat(24), url: URL_OK },
+    { name: 'a label of 25 code points', label: 'a'.repeat(25), url: URL_OK },
+    { name: '24 emoji', label: '😀'.repeat(24), url: URL_OK },
+    { name: '25 emoji', label: '😀'.repeat(25), url: URL_OK },
+    { name: 'a decomposed accent label of 24', label: 'e\u0301'.repeat(24), url: URL_OK },
+    { name: 'a label folded from a newline', label: 'a\n\n  b', url: URL_OK },
+    { name: 'a whitespace-only label', label: ' \t\n ', url: URL_OK },
+    { name: 'an empty label', label: '', url: URL_OK },
+    { name: 'an empty address', label: 'Oi', url: '' },
+    { name: 'a whitespace-only address', label: 'Oi', url: '   ' },
+    { name: 'an address with padding', label: 'Oi', url: `  ${URL_OK}  ` },
+    { name: 'http', label: 'Oi', url: 'http://exemplo.com' },
+    { name: 'a script scheme', label: 'Oi', url: 'javascript:alert(1)' },
+    { name: 'a bare scheme', label: 'Oi', url: 'https://' },
+    { name: 'a bare host', label: 'Oi', url: 'exemplo.com' },
+    { name: 'a space inside', label: 'Oi', url: 'https://exemplo.com/a b' },
+    { name: 'userinfo', label: 'Oi', url: 'https://user:senha@exemplo.com' },
+    {
+      name: 'an address over 2048 units',
+      label: 'Oi',
+      url: `https://exemplo.com/${'a'.repeat(2100)}`,
+    },
+    { name: 'an upper-case scheme', label: 'Oi', url: 'HTTPS://exemplo.com' },
+    { name: 'a protocol-relative address', label: 'Oi', url: '//exemplo.com' },
+  ];
+
+  const WORDS: Record<string, string[]> = {
+    label_required: ['labelRequired'],
+    label_too_long: ['labelTooLong'],
+    link_required: ['linkRequired'],
+    link_invalid: ['linkNotHttps', 'linkInvalid'],
+  };
+
+  for (const { name, label, url } of cases) {
+    it(`P. ${name}: accepted by one exactly when accepted by the other`, () => {
+      const outcome = evaluateStoryRedirect({ label, url });
+      const parsed = redirectStoryInputSchema.safeParse({ label, url });
+      // A pair with BOTH parts empty is "no button" to the client, and a refusal to the kernel's whole-or-absent rule.
+      expect(outcome.status === 'complete').toBe(parsed.success);
+      if (parsed.success && outcome.status === 'complete') {
+        // The client's value is the kernel's output (and so also valid input to a second parse).
+        expect(outcome.value).toEqual(parsed.data);
+      }
+      if (!parsed.success && outcome.status === 'invalid') {
+        const word = parsed.error.issues[0]?.message ?? '';
+        const mine = outcome.labelIssue ?? outcome.urlIssue ?? '';
+        expect(WORDS[word]).toContain(mine);
+      }
+    });
+  }
 });

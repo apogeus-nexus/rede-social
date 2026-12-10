@@ -333,3 +333,58 @@ describe('publishStoryAction — a buyer’s refused destination is one neutral 
     });
   });
 });
+
+/**
+ * Phase 12.10 plan 11 (REDIR-21, REDIR-22, D-974): what the story publish path puts ON THE WIRE. The server action
+ * parses the composer's body with the shared story schema and hands the parse OUTPUT to the API, whose rule validates
+ * the INPUT shape (the post button hit exactly this trap: its output renames a key). For a story the kernel's
+ * `redirectStoryInputSchema` input and output are both `{ label, url }`; these cases pin that on the real request.
+ */
+describe('publishStoryAction - the button on the wire (12.10-11)', () => {
+  const MEDIA = '0b000000-0000-4000-8000-000000000001';
+  const base = { mediaAssetId: MEDIA, mediaKind: 'image', caption: 'ola' };
+  const created = {
+    id: '0d000000-0000-4000-8000-0000000000aa',
+    mediaKind: 'image',
+    caption: 'ola',
+    createdAt: '2026-12-10T22:00:00.000Z',
+  };
+
+  const bodyOfTheRequest = (): Record<string, unknown> => {
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    const [path, init] = vi.mocked(apiFetch).mock.calls[0] ?? [];
+    expect(path).toBe('/v1/stories');
+    return JSON.parse(String((init as RequestInit).body));
+  };
+
+  it('B1. a button is ONE nested { label, url }: the label as normalised, the address trimmed, no other key', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(status(201, created));
+    await publishStoryAction({
+      ...base,
+      redirect: { label: '  Saiba\n mais ', url: '  https://exemplo.com/oferta ' },
+    });
+    const sent = bodyOfTheRequest();
+    expect(sent.redirect).toEqual({ label: 'Saiba mais', url: 'https://exemplo.com/oferta' });
+    expect(Object.keys(sent.redirect as object).sort()).toEqual(['label', 'url']);
+  });
+
+  it('B2. a second parse of the already-normalised composer body sends the same object (idempotent)', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(status(201, created));
+    await publishStoryAction({
+      ...base,
+      redirect: { label: 'Saiba mais', url: 'https://exemplo.com/oferta' },
+    });
+    expect(bodyOfTheRequest().redirect).toEqual({
+      label: 'Saiba mais',
+      url: 'https://exemplo.com/oferta',
+    });
+  });
+
+  it('B3. with no button the redirect key is ABSENT from the request body, not null', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(status(201, created));
+    await publishStoryAction(base);
+    const sent = bodyOfTheRequest();
+    expect('redirect' in sent).toBe(false);
+    expect(JSON.stringify(sent)).not.toContain('redirect');
+  });
+});
