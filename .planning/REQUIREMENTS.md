@@ -682,8 +682,8 @@ Added by Phase 12.9 planning (2026-12-10). The tenant admin sets up ONE banner (
 - [x] **BANNER-33**: the switch writes on its own request, is disabled with its reason beside it until the saved content is valid, and a banner that is on but whose page is off shows the warning notice while the switch stays on *(D-954, D-958)*
 - [x] **BANNER-34**: the image goes browser to Storage through `useSignedUpload` with purpose `cover`, never through the API process, and an upload in flight disables "Salvar banner" *(D-959)*
 - [x] **BANNER-35**: every string lives in the pt-BR catalogs, none of the words forbidden by UI-D-937 appears and `scripts/check-ui-literals.sh` passes *(UI-D-937)*
-- [ ] **BANNER-36**: no web plan executes before the owner writes `approved: true` in sketch 030; no database, API or contract plan lists the sketch as a dependency *(D-964)*
-- [ ] **BANNER-37**: `docs/DEPLOY.md` gains a "Phase 12.9 release" section with the order migrations, then API and worker, then web; an older web against the new API changes nothing and a new web against an older API shows no banner *(D-696)*
+- [x] **BANNER-36**: no web plan executes before the owner writes `approved: true` in sketch 030; no database, API or contract plan lists the sketch as a dependency *(D-964)*
+- [x] **BANNER-37**: `docs/DEPLOY.md` gains a "Phase 12.9 release" section with the order migrations, then API and worker, then web; an older web against the new API changes nothing and a new web against an older API shows no banner *(D-696)*
 - [x] **BANNER-38**: `megaphone` is registered in `ICONS` of `packages/core/ui/nav.ts`, so `iconFor('megaphone')` is not the fallback glyph *(UI-D-944)*
 - [x] **BANNER-39**: the hidden gates of a new table: `010-rls-coverage.sql` lists the table in its vacuous-pass guard list and `move-copy.test.ts` pins the re-measured table count (60 before this phase, 61 after) *(D-946)*
 - [x] **BANNER-40**: `CoverField` accepts the hook value `explorarBanner` and an option that hides its remove control with the default unchanged for every existing host, and `COVER_SIZES` has the kind `explorarBanner` (1600 × 900, 16:9) *(D-949, UI-D-947)*
@@ -1566,8 +1566,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BANNER-33 | Phase 12.9 (plan 07) | Complete |
 | BANNER-34 | Phase 12.9 (plan 07) | Complete |
 | BANNER-35 | Phase 12.9 (plans 06, 08) | Complete |
-| BANNER-36 | Phase 12.9 (plans 05 to 09) | Pending |
-| BANNER-37 | Phase 12.9 (plan 09) | Pending |
+| BANNER-36 | Phase 12.9 (plans 05 to 09) | Complete |
+| BANNER-37 | Phase 12.9 (plan 09) | Complete |
 | BANNER-38 | Phase 12.9 (plan 06) | Complete |
 | BANNER-39 | Phase 12.9 (plans 01, 04) | Complete |
 | BANNER-40 | Phase 12.9 (plan 07) | Complete |

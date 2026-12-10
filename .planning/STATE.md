@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "12.9"
 current_phase_name: Banner configurável no topo do Explorar
 current_plan: 9
-status: executing
-stopped_at: Completed 12.9-08-PLAN.md
-last_updated: "2026-12-10T15:48:31.841Z"
+status: verifying
+stopped_at: Completed 12.9-09-PLAN.md
+last_updated: "2026-12-10T16:02:00.508Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.9 execution started
-state_head: 13b874c04497d802bb115c9a7d1c321d348aeb6f
+state_head: b6296d6d019b4a39baf39ad97c202be0c3efa531
 progress:
   total_phases: 40
   completed_phases: 0
   total_plans: 581
-  completed_plans: 552
+  completed_plans: 553
   percent: 0
 ---
 
@@ -32,7 +32,7 @@ Phase: 12.9 (Banner configurável no topo do Explorar) — EXECUTING
 Current Plan: 9
 Total Plans in Phase: 9
 Plan: 9 of 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-10 — Phase 12.9 execution started
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
@@ -451,6 +451,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.9 P06 | 13 min | 3 tasks | 14 files |
 | Phase 12.9 P07 | 10 min | 2 tasks | 10 files |
 | Phase 12.9 P08 | 10 min | 3 tasks | 10 files |
+| Phase 12.9 P09 | 9 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -1293,6 +1294,7 @@ Recent decisions affecting current work:
 - [Phase 12.9]: 12.9-06: an all-empty banner body is never sent; image and incomplete refusal words toast the generic save error until plan 07 adds the image field
 - [Phase 12.9]: 12.9-07: CoverField takes an optional onRemove (absent draws no remove control) and the explorarBanner hook; the banner switch is a controlled view of the saved flag and the API's incomplete answer decides; image_required is not mapped to the image field
 - [Phase 12.9]: 12.9-08: the Previa shows the empty state only when the draft is empty and nothing is saved; no px-4 wrapper around it (the admin cards carry none); affected-map gets an explorar-banner group plus the feed-web entry
+- [Phase 12.9]: 12.9-09: the DEPLOY section states the pipeline cannot hold web-last (Vercel builds on push before the production approval); the web-first window is documented as harmless to members — Honest release notes instead of promising an order the pipeline does not enforce
 
 ### Pending Todos
 
@@ -1443,6 +1445,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T15:48:31.430Z
-Stopped at: Completed 12.9-08-PLAN.md
+Last session: 2026-12-10T16:02:00.115Z
+Stopped at: Completed 12.9-09-PLAN.md
 Resume file: None

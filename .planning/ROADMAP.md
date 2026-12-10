@@ -2549,7 +2549,7 @@ Plans:
 **Requirements**: BANNER-01..BANNER-41 (new `### Explorar banner (Phase 12.9)` group added by Phase 12.9 planning, 2026-12-10; BANNER-39..41 are the hidden gates of a new table, the two small shared-component deltas and the e2e spec written and not run)
 **UI hint**: yes - the banner card at the top of Explorar (above or below the stories row, to be settled) and the admin's configuration screen with its preview.
 **Open points for `/gsd-discuss-phase 12.9`**: image upload through the existing media pipeline and its ratio and crop; text length; whether the whole card is clickable or only the button; which permission edits it; how a link is validated (https only, internal paths from an allow-list, `rel` and new-tab rules); whether it has a start and end date; whether to count clicks; what a member sees while the image loads or fails; tenant isolation proofs.
-**Plans:** 8/9 plans executed
+**Plans:** 9/9 plans executed
 
 Plans:
 
@@ -2587,7 +2587,7 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 12.9-09-PLAN.md — The local exit gate, the "Phase 12.9 release" notes in `docs/DEPLOY.md` and the owner's ledger `12.9-MANUAL-PROOFS.md`
+- [x] 12.9-09-PLAN.md — The local exit gate, the "Phase 12.9 release" notes in `docs/DEPLOY.md` and the owner's ledger `12.9-MANUAL-PROOFS.md`
 
 - Precondition for every task of plans 05, 06, 07 and 08 (D-33, D-365, D-417, D-964): `grep -q '^approved: true' .planning/sketches/030-phase-12.9-designed-screens/README.md` succeeds; if it does not, the executor stops and reports `blocked: sketch 030 not approved`; the guard is the precondition of each task; the database, contract and API plans 01 to 04 never wait for it
 
@@ -2719,7 +2719,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.6. Grade de publicações no perfil (INSERTED) | 11/11 | Complete    | 2026-11-27 |
 | 12.7. Fixar publicações no próprio perfil (INSERTED) | 9/9 | In Progress|  |
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
-| 12.9. Banner configurável no topo do Explorar (INSERTED) | 8/9 | In Progress|  |
+| 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---
