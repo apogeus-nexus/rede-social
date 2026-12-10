@@ -13,6 +13,7 @@ import {
   EXPLORAR_BANNER_PAGES,
   EXPLORAR_BANNER_TEXT_MAX,
   type ExplorarBannerAdminAnswer,
+  type ExplorarBannerMemberAnswer,
   type ExplorarBannerSaveBody,
   type FollowResult,
   type FollowState,
@@ -543,6 +544,57 @@ export function toExplorarBannerAdminView(
     })),
     content,
   };
+}
+
+/**
+ * The member answer's banner (12.9-04: D-947, D-952, D-953, D-954; the shape of `explorarBannerMemberAnswerSchema`), built
+ * from the row and the module set read BEFORE the transaction: the whole banner or `null`, never a part of one. A banner
+ * is answered only when, in this order, the row is ON, the four parts are present and valid (the SAME predicate the save
+ * and the switch use, which re-checks the link with `isCheckoutLink` and the page key against the closed list: a row
+ * written outside the API must not reach a member unvalidated) and, for a page, that page's module is effective for the
+ * tenant right now. Any failure is the same `null`, so a member learns neither the module state nor that a banner is
+ * stored behind a page that is off (T-12.9-46).
+ *
+ * The page's path is the closed list's (never the row's) and is internal; a link is the stored https address and is
+ * external. The answer carries no page key, no stored kind, no `enabled` and no timestamp (D-961).
+ */
+export function toMemberExplorarBanner(
+  row: BannerRow | null,
+  enabledKeys: ReadonlySet<string>,
+): ExplorarBannerMemberAnswer['banner'] {
+  if (!row?.enabled) return null;
+  const content = contentOf(row);
+  if (missingBannerPart(content) !== null) return null;
+  const { imageAssetId, text, label } = content;
+  if (!imageAssetId || !text || !label) return null;
+  if (content.destinationKind === 'link' && content.linkUrl) {
+    return { imageAssetId, text, label, href: content.linkUrl, external: true };
+  }
+  const page = EXPLORAR_BANNER_PAGES.find((candidate) => candidate.key === content.pageKey);
+  if (content.destinationKind !== 'page' || !page || !enabledKeys.has(page.module)) return null;
+  return { imageAssetId, text, label, href: page.href, external: false };
+}
+
+/**
+ * `GET /v1/social/explorar-banner` (BANNER-13..17, D-946, D-947): the module set is read FIRST, before the transaction
+ * opens (the flags cache opens its own lane on a miss, and the pool is small), then ONE tenant-lane transaction runs ONE
+ * statement on `social_explorar_banner`: the six columns of the tenant's own row where it is ON, no join (a removed image
+ * falls back to the brand area on the web, D-963) and no feed table, so the Explorar load pays one statement for the
+ * banner and the feed's own budget and cursor are untouched. Nothing is written and nothing is cached here: the answer is
+ * built from the current row on every call (D-958).
+ */
+export async function getExplorarBannerForMember(
+  ctx: Ctx,
+): Promise<ExplorarBannerMemberAnswer['banner']> {
+  const enabledKeys = await moduleFlags.enabledKeys(ctx);
+  const rows = await withTenantTx(ctx, async (tx) =>
+    tx.execute<BannerRow>(sql`
+      select ${BANNER_COLUMNS}
+        from social_explorar_banner
+       where tenant_id = ${ctx.tenantId}::uuid
+         and enabled`),
+  );
+  return toMemberExplorarBanner(rows[0] ?? null, enabledKeys);
 }
 
 /**

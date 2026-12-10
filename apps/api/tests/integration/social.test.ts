@@ -480,7 +480,9 @@ describe('09 reads', () => {
         'GET /members/:membershipId',
         'POST /follows/state',
         'PUT /follows/:membershipId',
-        // 12.9-03: the Explorar banner's two admin writes. They take no member id and list nothing of the graph.
+        // 12.9-03: the Explorar banner's two admin writes, 12.9-04: its member read. They take no member id and list
+        // nothing of the graph.
+        'GET /explorar-banner',
         'PUT /admin/explorar-banner',
         'PUT /admin/explorar-banner/enabled',
       ].sort(),

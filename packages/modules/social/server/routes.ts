@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { KERNEL_PERMISSIONS } from '@rede-social/contracts/moderation';
 import type { AppEnv } from '@rede-social/core/server/auth/context';
 import { requireAuth } from '@rede-social/core/server/auth/require-auth';
 import { ApiError } from '@rede-social/core/server/http/api-error';
@@ -6,6 +7,7 @@ import { requireModule } from '@rede-social/core/server/modules/require-module';
 import { requirePermission } from '@rede-social/core/server/rbac/permissions';
 import {
   explorarBannerAdminAnswerSchema,
+  explorarBannerMemberAnswerSchema,
   explorarBannerSaveBodySchema,
   explorarBannerSwitchBodySchema,
   followResultSchema,
@@ -21,6 +23,7 @@ import {
 import {
   followMember,
   followState,
+  getExplorarBannerForMember,
   getMemberSocial,
   listFollowers,
   listFollowing,
@@ -65,6 +68,18 @@ const social = new OpenAPIHono<AppEnv>({
       });
     }
   },
+});
+
+// 12.9-04 (D-958, BANNER-18): the four banner routes are never cached, and that includes the answers a guard or the
+// validator throws (401, 403, 404, 400): the header is set BEFORE the guard chain below runs, and the error envelope
+// of `app.onError` keeps it. A stale or shared answer of the banner, an error included, must never be replayed.
+social.use('/explorar-banner', async (c, next) => {
+  c.header('Cache-Control', 'no-store');
+  await next();
+});
+social.use('/admin/explorar-banner/*', async (c, next) => {
+  c.header('Cache-Control', 'no-store');
+  await next();
 });
 
 social.use('*', requireAuth, requireModule('feed'), requireModule('social'));
@@ -206,6 +221,31 @@ const BANNER_ERRORS = {
   },
 } as const;
 
+const getExplorarBannerRoute = createRoute({
+  method: 'get',
+  path: '/explorar-banner',
+  // The rule the web's `showsInicioTabs` applies to the Explorar tab: a member, a moderator and the tenant admin read it
+  // (the admin in their own Explorar); `support_tenant` holds neither permission and is refused.
+  middleware: [
+    requirePermission(SOCIAL_PERMISSIONS.participate, KERNEL_PERMISSIONS.moderationManage),
+  ] as const,
+  responses: {
+    200: {
+      description:
+        'The Explorar banner as the card draws it: `{ banner: null }` when there is nothing to show, otherwise `{ banner: { imageAssetId, text, label, href, external } }` and nothing else, whole or nothing, never a part of one. For an app page `href` is the closed list’s path (`cursos` is `/area-membros`) and `external` is false; for a link `href` is the stored https address and `external` is true. NOTHING TO SHOW IS A 200 with `banner: null` (404 means `MODULE_DISABLED` here): no row, a banner that is off, an incomplete or invalid one, and a banner whose page’s module is off for the tenant right now (it returns on its own when the module returns, the stored row untouched). The answer never carries the page key, the stored kind, `enabled`, a count or a timestamp. One statement on the banner table, no feed table, no cache: `Cache-Control: no-store`.',
+      content: { 'application/json': { schema: explorarBannerMemberAnswerSchema } },
+    },
+    403: {
+      description:
+        '`FORBIDDEN`: the caller holds neither `social.participate` nor `moderation.manage` (`support_tenant`), or `TENANT_HOST_MISMATCH` for a session of another tenant on this host',
+    },
+    404: {
+      description:
+        '`MODULE_DISABLED` when `social` or `feed` is off for this tenant (D-947). The same 404 whichever of the two is off',
+    },
+  },
+});
+
 const putExplorarBannerRoute = createRoute({
   method: 'put',
   path: '/admin/explorar-banner',
@@ -285,6 +325,11 @@ export const socialRoutes = social
     const profile = await getMemberSocial(c.get('ctx'), c.req.valid('param').membershipId);
     c.header('Cache-Control', 'no-store');
     return c.json(profile, 200);
+  })
+  .openapi(getExplorarBannerRoute, async (c) => {
+    const banner = await getExplorarBannerForMember(c.get('ctx'));
+    c.header('Cache-Control', 'no-store');
+    return c.json({ banner }, 200);
   })
   .openapi(putExplorarBannerRoute, async (c) => {
     const view = await saveExplorarBanner(c.get('ctx'), c.req.valid('json'));

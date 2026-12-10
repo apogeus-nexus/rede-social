@@ -1010,3 +1010,155 @@ describe('12.9-03 the matrix: concurrency, ordering, newly chosen only, boundari
     await clearBanner(tenantIds.lab);
   });
 });
+
+/* ── 12.9-04: the READ half (BANNER-12..18; D-946, D-947, D-952..D-954, D-956, D-958) ───────────────────────────── */
+
+const MEMBER_READ = '/v1/social/explorar-banner';
+const ADMIN_READ = '/v1/social/admin/explorar-banner';
+type MemberBanner = {
+  imageAssetId: string;
+  text: string;
+  label: string;
+  href: string;
+  external: boolean;
+};
+
+const read = (token: string | null, host: string = HOSTS.lab) =>
+  call('GET', MEMBER_READ, token, undefined, host);
+const readAdmin = (token: string | null, host: string = HOSTS.lab) =>
+  call('GET', ADMIN_READ, token, undefined, host);
+
+/** The member answer as raw text and parsed, with the status asserted. */
+async function memberBody(res: Response): Promise<{ raw: string; banner: MemberBanner | null }> {
+  const raw = await res.text();
+  expect(res.status, raw).toBe(200);
+  expect(res.headers.get('cache-control'), 'no-store').toBe('no-store');
+  const parsed = JSON.parse(raw) as { banner: MemberBanner | null };
+  expect(Object.keys(parsed), 'the answer has the one key banner').toEqual(['banner']);
+  return { raw, banner: parsed.banner };
+}
+
+/** Sum of `calls` over the statements whose text matches `pattern` since the last reset (a filtered sum, never a total). */
+async function callsOn(pattern: string): Promise<number> {
+  const [measured] = await adminSql<{ calls: number }[]>`
+    select coalesce(sum(calls), 0)::int as calls from pg_stat_statements where query ~ ${pattern}`;
+  return measured?.calls ?? 0;
+}
+
+describe('12.9-04 tracer: a member’s Explorar asks for the banner', () => {
+  it('22. a member and the tenant admin (who holds moderation.manage, the moderator of this seed) read an enabled page banner: the whole body is exactly the five keys with the closed list’s path', async () => {
+    await clearBanner(tenantIds.lab);
+    const asset = await labCover();
+    await plantBanner(tenantIds.lab, full(asset), true);
+    const expected = {
+      imageAssetId: asset,
+      text: 'Conheça a programação do mês',
+      label: 'Ver eventos',
+      href: '/eventos',
+      external: false,
+    };
+    for (const [who, token] of [
+      ['member', tokens.labMember],
+      ['admin (moderator)', tokens.labAdmin],
+    ] as const) {
+      const { raw, banner } = await memberBody(await read(token));
+      expect(banner, who).toEqual(expected);
+      expect(Object.keys(banner ?? {}).sort(), who).toEqual(
+        ['external', 'href', 'imageAssetId', 'label', 'text'].sort(),
+      );
+      // The page key, the stored kind, the switch and any timestamp or editor never reach the card.
+      for (const leaked of ['pageKey', 'destinationKind', 'enabled', 'linkUrl', 'updatedAt']) {
+        expect(raw, `${who}: ${leaked}`).not.toContain(leaked);
+      }
+      expect(raw, who).not.toContain('"eventos"');
+    }
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('23. a link banner answers the stored https address, external true, and never a path', async () => {
+    const asset = await labCover();
+    await plantBanner(
+      tenantIds.lab,
+      full(asset, {
+        destinationKind: 'link',
+        pageKey: null,
+        linkUrl: 'https://example.com/colecao',
+      }),
+      true,
+    );
+    const { banner } = await memberBody(await read(tokens.labMember));
+    expect(banner).toEqual({
+      imageAssetId: asset,
+      text: 'Conheça a programação do mês',
+      label: 'Ver eventos',
+      href: 'https://example.com/colecao',
+      external: true,
+    });
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('24. nothing to show is a 200 `{ banner: null }`, never a 404: no row, and a complete banner that is off', async () => {
+    await clearBanner(tenantIds.lab);
+    const empty = await memberBody(await read(tokens.labMember));
+    expect(empty.raw).toBe('{"banner":null}');
+    const asset = await labCover();
+    await plantBanner(tenantIds.lab, full(asset), false);
+    const off = await memberBody(await read(tokens.labMember));
+    expect(off.raw).toBe('{"banner":null}');
+    // Positive control: the same row switched on shows.
+    await adminSql`
+      update public.social_explorar_banner set enabled = true where tenant_id = ${tenantIds.lab}::uuid`;
+    expect((await memberBody(await read(tokens.labMember))).banner?.href).toBe('/eventos');
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('25. the guards: support is 403 FORBIDDEN, no session 401, social off and feed off are 404 MODULE_DISABLED, the wrong host is 403 TENANT_HOST_MISMATCH, beside the member 200', async () => {
+    const asset = await labCover();
+    await plantBanner(tenantIds.lab, full(asset), true);
+    const support = await read(tokens.labSupport);
+    expect(support.status).toBe(403);
+    expect((await envelope(support)).error.code).toBe('FORBIDDEN');
+    const anonymous = await read(null);
+    expect(anonymous.status).toBe(401);
+    await withLabModule('social', false, async () => {
+      const res = await read(tokens.labMember);
+      expect(res.status).toBe(404);
+      expect((await envelope(res)).error.code).toBe('MODULE_DISABLED');
+    });
+    await withLabModule('feed', false, async () => {
+      const res = await read(tokens.labMember);
+      expect(res.status).toBe(404);
+      expect((await envelope(res)).error.code).toBe('MODULE_DISABLED');
+    });
+    // A session of the other tenant on this host, and the lab member on the demo host.
+    const wrongHost = await read(tokens.demoAdmin, HOSTS.lab);
+    expect(wrongHost.status).toBe(403);
+    expect((await envelope(wrongHost)).error.code).toBe('TENANT_HOST_MISMATCH');
+    // Positive control: the member on the lab host reads the banner.
+    expect((await memberBody(await read(tokens.labMember))).banner).not.toBeNull();
+    await clearBanner(tenantIds.lab);
+  });
+
+  it('26. the read costs ONE statement on the banner table and none on a feed table or media_assets, with a row and without one', async () => {
+    const asset = await labCover();
+    for (const [label, plant] of [
+      ['with an enabled row', true],
+      ['with no row', false],
+    ] as const) {
+      await clearBanner(tenantIds.lab);
+      if (plant) await plantBanner(tenantIds.lab, full(asset), true);
+      moduleFlags.invalidate(tenantIds.lab);
+      await adminSql`select pg_stat_statements_reset()`;
+      const { banner } = await memberBody(await read(tokens.labMember));
+      expect(banner !== null, label).toBe(plant);
+      const bannerCalls = await callsOn('social_explorar_banner');
+      expect(bannerCalls, `${label}: the floor, so a zero cannot pass vacuously`).toBeGreaterThan(
+        0,
+      );
+      expect(bannerCalls, `${label}: the ceiling`).toBeLessThanOrEqual(1);
+      expect(await callsOn('feed_(posts|post_media|comments|likes|link_previews)'), label).toBe(0);
+      expect(await callsOn('media_assets'), `${label}: no join on the image`).toBe(0);
+    }
+    await clearBanner(tenantIds.lab);
+  });
+});

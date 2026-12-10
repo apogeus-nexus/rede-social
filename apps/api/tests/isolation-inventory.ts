@@ -550,6 +550,10 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
   // tenants is two rows, an image of the other tenant is the bare 404, and a session of either tenant on the
   // other host is refused with 403 TENANT_HOST_MISMATCH, beside each positive control. The pgTAP side (the
   // admin-only insert and update policies, no delete policy) is `246-social-explorar-banner.sql`.
+  // 12.9-04 (BANNER-19, T-12.9-17): the member read answers ONLY the caller's tenant banner (never the other's image id,
+  // positive control beside it) and a session of the other tenant on this host is refused with 403
+  // TENANT_HOST_MISMATCH; the admin read likewise (and B reading before any write sees B's own empty view).
+  'GET /v1/social/explorar-banner': { case: 'phase 12.9 sweep: explorar banner' },
   'PUT /v1/social/admin/explorar-banner': { case: 'phase 12.9 sweep: explorar banner' },
   'PUT /v1/social/admin/explorar-banner/enabled': { case: 'phase 12.9 sweep: explorar banner' },
   // ── /v1/payments (09.1, the Pagamentos admin API) ────────────────────────────────────────────

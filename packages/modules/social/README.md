@@ -22,7 +22,7 @@ The package's `exports` map is the whole public surface; nothing else may be imp
 |---|---|
 | `./module` | `socialModule`, the manifest |
 | `./contracts` | `SOCIAL_MODULE_KEY`, `SOCIAL_PERMISSIONS` (`social.participate`, `social.banner.manage`), `SOCIAL_FOLLOW_ISSUES`, `SOCIAL_BANNER_ISSUES` (the twelve refusal words of the Explorar banner, 12.9-02), `EXPLORAR_BANNER_TEXT_MAX` / `EXPLORAR_BANNER_LABEL_MAX` (140 and 24), `EXPLORAR_BANNER_PAGES` (the closed page list), `normalizeBannerText`, the four strict banner schemas (`explorarBannerSaveBodySchema`, `explorarBannerSwitchBodySchema`, `explorarBannerAdminAnswerSchema`, `explorarBannerMemberAnswerSchema`), `SOCIAL_NOTIFICATION_KINDS` (`social.followed`, 11-11), `followResultSchema`, the list, batch state and social profile schemas, and the member media settings: `socialSettingsSchema` (tolerant read), `socialSettingsPatchSchema` (strict), `socialSettingsAnswerSchema`, `SOCIAL_SETTINGS_DEFAULTS` and the four caps taken from the admin limits |
-| `./server` | `socialRoutes` (`PUT` and `DELETE /v1/social/follows/{membershipId}`, `POST /v1/social/follows/state`, `GET /v1/social/me/followers`, `GET /v1/social/me/following`, `GET /v1/social/members/{membershipId}`), the Explorar banner's admin write (`PUT /v1/social/admin/explorar-banner` and `PUT /v1/social/admin/explorar-banner/enabled`, 12.9-03), the service functions behind them and `socialNotificationSources` (11-11) |
+| `./server` | `socialRoutes` (`PUT` and `DELETE /v1/social/follows/{membershipId}`, `POST /v1/social/follows/state`, `GET /v1/social/me/followers`, `GET /v1/social/me/following`, `GET /v1/social/members/{membershipId}`), the Explorar banner's routes (the member read `GET /v1/social/explorar-banner`, 12.9-04, and the admin write `PUT /v1/social/admin/explorar-banner` and `PUT /v1/social/admin/explorar-banner/enabled`, 12.9-03), the service functions behind them and `socialNotificationSources` (11-11) |
 | `./db` | `socialFollows`, the follow table with its own-row policies |
 | `./ui` | `FollowButton`, `FollowCounts`, `FollowListRow`, `LockedPost`: props-only Seguir / Seguindo button, counts row and person row (09-10) and the "Siga para ver" card (09-11); no words, no route, no fetch, the host owns the optimistic state, the refresh and the actions |
 
@@ -35,6 +35,20 @@ contract, the page a key of a closed list, the image a ready `cover` image of th
 removed id is the same bare 404). `PUT /v1/social/admin/explorar-banner/enabled` is the switch: it takes the same lock, turns the banner ON only while the four saved parts are present and valid (otherwise `incomplete`, nothing changes), turns it OFF always and keeps every saved part. The routes are guarded by `requireAuth`, both module guards and the admin-only
 `social.banner.manage`, and a refusal is `400 VALIDATION_FAILED` with `details.banner` set to a word of
 `SOCIAL_BANNER_ISSUES`.
+
+**The Explorar banner's member read (12.9-04).** `GET /v1/social/explorar-banner` answers `{ banner: null }` or `{ banner:
+{ imageAssetId, text, label, href, external } }` and nothing else, the whole banner or nothing, so the Explorar page
+never decides access, validity or availability itself. It is guarded by `requireAuth`, both module guards and
+`requirePermission(social.participate, moderation.manage)` (the rule the web's Explorar tab applies: a member, the
+moderator and the tenant admin read it, `support_tenant` is `403`, `social` or `feed` off is `404 MODULE_DISABLED`).
+"Nothing to show" is a `200` with `banner: null`, never a `404`: no saved banner, a banner that is off, an incomplete or
+invalid one (the link is re-checked with `isCheckoutLink` at read time) and a banner whose page's module is off for the
+tenant right now, which comes back by itself when the module returns, the stored row untouched. A page's `href` is the
+closed list's path (`cursos` is `/area-membros`) and never the row's; a link's `href` is the stored https address with
+`external: true`. The read costs ONE statement on `social_explorar_banner` (no join, no feed table; the module set is
+read before the transaction opens) and every answer of the four banner routes, an error included, carries
+`Cache-Control: no-store`, so a read right after a save sees the saved content. The permission names come from the
+shared `@rede-social/contracts/moderation` (`KERNEL_PERMISSIONS.moderationManage`), not from the kernel package.
 
 The follow graph is member to member only (D-467). Counts are public and lists are private (D-468):
 the RLS select policy shows a lane only the rows it is a party to, and another member's counts come

@@ -14795,6 +14795,13 @@ describe('phase 12.9 sweep (12.9-03)', () => {
         'rede-demo has no row before its own first write',
       ).toBeNull();
 
+      // 12.9-04 (BANNER-19, T-12.9-17): B reading BEFORE any write of its own sees nothing of A's banner. The lab banner
+      // is off here, so the member answer is the one `{ banner: null }`.
+      const readPath = '/v1/social/explorar-banner';
+      const emptyDemoMember = await send('GET', readPath, tokens.demoMember, HOSTS.demo);
+      expect(emptyDemoMember.status).toBe(200);
+      expect(await emptyDemoMember.text()).toBe('{"banner":null}');
+
       // Negative: a rede-demo session on the lab host is refused, the lab row is untouched.
       await expectHostRefused(
         await send(
@@ -14888,6 +14895,44 @@ describe('phase 12.9 sweep (12.9-03)', () => {
       expect(demoOff.status).toBe(200);
       expect(await row(tenantIds.demo)).toMatchObject({ enabled: false });
       expect(await row(tenantIds.lab), 'B switching never changed A').toEqual(labOnRow);
+
+      // 12.9-04 (BANNER-19, T-12.9-17): both banners ON, each tenant's member and admin read ONLY their own. The lab
+      // member never receives the demo image id, the demo member never the lab one, and the wrong host is refused on
+      // both read routes, beside the 200 each session gets at home.
+      const demoBackOn = await send('PUT', enabledPath, tokens.demoAdmin, HOSTS.demo, {
+        enabled: true,
+      });
+      expect(demoBackOn.status).toBe(200);
+      const readOf = async (token: string, host: string, p = readPath) => {
+        const res = await send('GET', p, token, host);
+        expect(res.status, `${host} ${p}`).toBe(200);
+        return res.text();
+      };
+      const labSees = await readOf(tokens.labMember, HOSTS.lab);
+      expect(JSON.parse(labSees).banner).toMatchObject({
+        imageAssetId: labImage,
+        text: 'Texto novo do lab',
+        href: 'https://example.com/varredura',
+        external: true,
+      });
+      expect(labSees, 'the lab member never receives the demo image id').not.toContain(demoImage);
+      const demoSees = await readOf(tokens.demoMember, HOSTS.demo);
+      expect(JSON.parse(demoSees).banner).toMatchObject({
+        imageAssetId: demoImage,
+        text: sameText,
+      });
+      expect(demoSees, 'the demo member never receives the lab image id').not.toContain(labImage);
+      expect(demoSees).not.toContain('Texto novo do lab');
+      for (const p of [readPath]) {
+        await expectHostRefused(
+          await send('GET', p, tokens.demoMember, HOSTS.lab),
+          `demo session on the lab host, GET ${p}`,
+        );
+        await expectHostRefused(
+          await send('GET', p, tokens.labMember, HOSTS.demo),
+          `lab session on the demo host, GET ${p}`,
+        );
+      }
     } finally {
       await adminSql`
         delete from public.social_explorar_banner

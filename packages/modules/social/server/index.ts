@@ -7,6 +7,7 @@ export { socialRoutes } from './routes';
 export {
   followMember,
   followState,
+  getExplorarBannerForMember,
   getMemberSocial,
   listFollowers,
   listFollowing,
