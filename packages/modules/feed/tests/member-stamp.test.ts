@@ -34,6 +34,11 @@ vi.mock('@rede-social/core/server/media/member-policy', () => ({
   memberMediaPolicyFor: async () => policy.current,
 }));
 
+/** 12.10 (D-973): `createPost` reads the tenant's module set from the flags cache before its transaction. */
+vi.mock('@rede-social/core/server/modules/flags-cache', () => ({
+  moduleFlags: { isEnabled: async () => true, enabledKeys: async () => new Set<string>() },
+}));
+
 vi.mock('@rede-social/core/db/tenant-tx', () => ({
   withTenantTx: <T>(_ctx: unknown, fn: (tx: unknown) => Promise<T>): Promise<T> => {
     lane.opened += 1;

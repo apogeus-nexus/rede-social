@@ -24,7 +24,7 @@ vi.mock('@rede-social/core/db/tenant-tx', () => ({
 }));
 
 vi.mock('@rede-social/core/server/modules/flags-cache', () => ({
-  moduleFlags: { isEnabled: async () => true },
+  moduleFlags: { isEnabled: async () => true, enabledKeys: async () => new Set<string>() },
 }));
 
 const { listCommunityFeed } = await import('../server/service');
