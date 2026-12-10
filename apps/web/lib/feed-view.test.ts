@@ -14,6 +14,7 @@ import {
   postCardBase,
   postCardView,
 } from '@/lib/feed-view';
+import { postCardLabels } from '@/lib/registry';
 
 /**
  * 06-09 — every tenant timestamp on the tenant's clock (UI-D-203, D-66).
@@ -563,5 +564,50 @@ describe('postCardView carries the per-post fact (11.1-14)', () => {
     );
     expect(closed.community).toEqual(open.community);
     expect(closed.ariaLabel).toBe(open.ariaLabel);
+  });
+});
+
+describe('postCardView — the admin button (12.10-06, REDIR-18, REDIR-31, REDIR-32, D-971)', () => {
+  const BUTTON = { label: 'Saiba mais', href: '/loja', external: false };
+
+  it('omits the redirect key when the wire has none, as an older API sends it', () => {
+    const view = postCardView(post(), NOW, tf, null, SP);
+    expect('redirect' in view).toBe(false);
+    // The wire object an older API would send: no `redirect` key at all.
+    const older = { ...post() } as Record<string, unknown>;
+    expect('redirect' in older).toBe(false);
+    expect('redirect' in postCardView(older as unknown as FeedPost, NOW, tf, null, SP)).toBe(false);
+  });
+
+  it('carries exactly label, href and external when it has one', () => {
+    const view = postCardView({ ...post(), redirect: BUTTON }, NOW, tf, null, SP);
+    expect(Object.keys(view.redirect ?? {}).sort()).toEqual(['external', 'href', 'label']);
+    expect(view.redirect).toEqual(BUTTON);
+  });
+
+  it('never carries the admin author draft, even when the wire has it (T-12.10-25)', () => {
+    const wire = {
+      ...post(),
+      redirect: BUTTON,
+      redirectDraft: {
+        label: 'Saiba mais',
+        destinationKind: 'page',
+        pageKey: 'store',
+        linkUrl: null,
+        pageAvailable: true,
+      },
+    } as FeedPost;
+    const view = postCardView(wire, NOW, tf, null, SP) as Record<string, unknown>;
+    expect('redirectDraft' in view).toBe(false);
+    expect(JSON.stringify(view)).not.toContain('pageKey');
+  });
+
+  it('postCardBase (the Reel mapping) never carries it', () => {
+    const base = postCardBase({ ...post(), redirect: BUTTON }, NOW, tf, null);
+    expect('redirect' in base).toBe(false);
+  });
+
+  it('postCardLabels hands the card the catalog sentence of the new-tab suffix', () => {
+    expect(postCardLabels(tf).redirectNewTab).toBe(' (abre em uma nova aba)');
   });
 });

@@ -246,6 +246,27 @@ describe('reelView — the feed card mapping, reused (REELS-05, FEED-07)', () =>
   });
 });
 
+describe('a Reel never carries the post button (12.10-06, D-971, REDIR-18)', () => {
+  it('a view built from a wire post that has a button holds neither its label nor its address', async () => {
+    const view = reelView(
+      post({
+        redirect: {
+          label: 'rótulo-do-botão-secreto',
+          href: 'https://destino-secreto.test/x',
+          external: true,
+        },
+      }),
+      await feedTranslator(),
+      ORIGIN,
+    );
+    expect(view).not.toBeNull();
+    const serialised = JSON.stringify(view);
+    expect(serialised).not.toContain('rótulo-do-botão-secreto');
+    expect(serialised).not.toContain('destino-secreto.test');
+    expect(serialised).not.toContain('redirect');
+  });
+});
+
 describe('the authors’ Instagram, looked up by both loaders (2026-10-09)', () => {
   const BIO = 'Corro aos domingos.\n\nInstagram: @ana.souza';
 
