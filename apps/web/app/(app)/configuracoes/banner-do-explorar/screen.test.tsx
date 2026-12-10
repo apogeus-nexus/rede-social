@@ -127,7 +127,7 @@ const label = () => screen.getByLabelText('Texto do botão') as HTMLInputElement
 const save = () =>
   screen.getByRole('button', { name: /Salvar banner|Salvando/ }) as HTMLButtonElement;
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
-const before = (a: Element, b: Element) =>
+const precedes = (a: Element, b: Element) =>
   Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 beforeEach(() => {
@@ -152,7 +152,7 @@ describe('the admin screen: order and frame (UI-D-945, UIC-E3 populated)', () =>
       save(),
     ];
     for (let i = 0; i < parts.length - 1; i++) {
-      expect(before(parts[i] as Element, parts[i + 1] as Element), `part ${i}`).toBe(true);
+      expect(precedes(parts[i] as Element, parts[i + 1] as Element), `part ${i}`).toBe(true);
     }
   });
 
@@ -160,7 +160,7 @@ describe('the admin screen: order and frame (UI-D-945, UIC-E3 populated)', () =>
     await renderScreen(VIEW);
     expect(screen.queryByRole('status')).toBeNull();
     expect(
-      before(screen.getByRole('switch'), screen.getByRole('group', { name: 'Prévia do banner' })),
+      precedes(screen.getByRole('switch'), screen.getByRole('group', { name: 'Prévia do banner' })),
     ).toBe(true);
   });
 
