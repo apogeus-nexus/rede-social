@@ -218,3 +218,167 @@ describe('createPostAction - the refused word is the member lane only (11.1-20, 
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * 12.10-08 (D-968, REDIR-28, REDIR-36, T-12.10-41, T-12.10-42): the redirect button through the create action.
+ *
+ *  - a parse failure of the shared schema whose issue is a redirect word returns the redirect failure and
+ *    never makes a request; it is read after the media and community words and BEFORE `empty_post`;
+ *  - an API refusal (`details.redirect`) returns the same failure and revalidates nothing;
+ *  - the body handed to `createPost` carries the button in INPUT form (`destinationKind`, only the chosen
+ *    kind's value), never the parse's stored shape (`kind`, nulls), which the API's strict schema refuses
+ *    (the latent bug plan 07 handed on); no button means the key is ABSENT, never null.
+ */
+describe('createPostAction - the redirect button (12.10-08)', () => {
+  const PAGE_BUTTON = { label: 'Ver a loja', destinationKind: 'page', pageKey: 'loja' };
+  const LINK_BUTTON = {
+    label: 'Saiba mais',
+    destinationKind: 'link',
+    linkUrl: 'https://exemplo.com.br/oferta',
+  };
+  const CAPTION = { caption: 'Novidade da semana.' };
+
+  const okPost = { id: '0e1d2d3f-8b52-4d63-8e4b-1f7a2c3d4e51' };
+
+  beforeEach(() => {
+    mocks.createPost.mockResolvedValue(okPost);
+  });
+
+  it('B1. a page button reaches createPost in input form: destinationKind and pageKey, no linkUrl, no kind', async () => {
+    const result = await createPostAction({ ...CAPTION, redirect: PAGE_BUTTON });
+
+    expect(result.ok).toBe(true);
+    expect(mocks.createPost).toHaveBeenCalledTimes(1);
+    expect(mocks.createPost.mock.calls[0]?.[0]).toEqual({
+      ...CAPTION,
+      redirect: { label: 'Ver a loja', destinationKind: 'page', pageKey: 'loja' },
+    });
+  });
+
+  it('B2. a link button reaches createPost in input form: destinationKind and linkUrl, no pageKey, no kind', async () => {
+    await createPostAction({ ...CAPTION, redirect: LINK_BUTTON });
+
+    expect(mocks.createPost.mock.calls[0]?.[0]).toEqual({
+      ...CAPTION,
+      redirect: {
+        label: 'Saiba mais',
+        destinationKind: 'link',
+        linkUrl: 'https://exemplo.com.br/oferta',
+      },
+    });
+  });
+
+  it('B3. no button: the redirect key is ABSENT from the body, not null', async () => {
+    await createPostAction(CAPTION);
+
+    const sent = mocks.createPost.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(sent).toEqual(CAPTION);
+    expect('redirect' in sent).toBe(false);
+  });
+
+  it('B4. the label is forwarded as the schema normalised it (the same rule the API applies)', async () => {
+    await createPostAction({
+      ...CAPTION,
+      redirect: { ...PAGE_BUTTON, label: '  Ver   a\nloja ' },
+    });
+
+    expect(
+      (mocks.createPost.mock.calls[0]?.[0] as { redirect: { label: string } }).redirect.label,
+    ).toBe('Ver a loja');
+  });
+
+  it('P1. an empty label returns label_required and never calls the API', async () => {
+    const result = await createPostAction({
+      ...CAPTION,
+      redirect: { ...PAGE_BUTTON, label: '   ' },
+    });
+
+    expect(result).toEqual({ ok: false, code: 'redirect', redirect: 'label_required' });
+    expect(mocks.createPost).not.toHaveBeenCalled();
+  });
+
+  it('P2. a page kind with no page returns page_required', async () => {
+    const result = await createPostAction({
+      ...CAPTION,
+      redirect: { label: 'Ver', destinationKind: 'page' },
+    });
+
+    expect(result).toEqual({ ok: false, code: 'redirect', redirect: 'page_required' });
+    expect(mocks.createPost).not.toHaveBeenCalled();
+  });
+
+  it('P3. a 25-character label returns label_too_long', async () => {
+    const result = await createPostAction({
+      ...CAPTION,
+      redirect: { ...PAGE_BUTTON, label: 'a'.repeat(25) },
+    });
+
+    expect(result).toEqual({ ok: false, code: 'redirect', redirect: 'label_too_long' });
+    expect(mocks.createPost).not.toHaveBeenCalled();
+  });
+
+  it('P4. a typed invalid button with an empty caption is the redirect failure, not empty_post', async () => {
+    const result = await createPostAction({
+      caption: '',
+      redirect: { ...PAGE_BUTTON, label: '' },
+    });
+
+    expect(result).toEqual({ ok: false, code: 'redirect', redirect: 'label_required' });
+  });
+
+  it('P5. a media issue still wins over a redirect issue', async () => {
+    const image = '8a1d2d3f-8b52-4d63-8e4b-1f7a2c3d4e51';
+    const video = '9b1d2d3f-8b52-4d63-8e4b-1f7a2c3d4e51';
+    const result = await createPostAction({
+      ...CAPTION,
+      imageAssetIds: [image],
+      videoAssetId: video,
+      redirect: { ...PAGE_BUTTON, label: '' },
+    });
+
+    expect(result).toEqual({ ok: false, code: 'gallery_and_video' });
+    expect(mocks.createPost).not.toHaveBeenCalled();
+  });
+
+  it('P6. a forged key outside the strict input (an href) never reaches the API', async () => {
+    const result = await createPostAction({
+      ...CAPTION,
+      redirect: { ...PAGE_BUTTON, href: '/loja' },
+    });
+
+    expect(result.ok).toBe(false);
+    expect(mocks.createPost).not.toHaveBeenCalled();
+  });
+
+  it('A1. an API 400 with details.redirect = page_unavailable is the redirect failure and revalidates nothing', async () => {
+    mocks.createPost.mockRejectedValue(
+      new ApiClientError(400, 'VALIDATION_FAILED', { redirect: 'page_unavailable' }),
+    );
+
+    const result = await createPostAction({ ...CAPTION, redirect: PAGE_BUTTON });
+
+    expect(result).toEqual({ ok: false, code: 'redirect', redirect: 'page_unavailable' });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it('A2. details.member = member_no_redirect is the member word', async () => {
+    mocks.createPost.mockRejectedValue(
+      new ApiClientError(400, 'VALIDATION_FAILED', { member: 'member_no_redirect' }),
+    );
+
+    const result = await createPostAction({ ...CAPTION, redirect: PAGE_BUTTON });
+
+    expect(result).toEqual({ ok: false, code: 'member_no_redirect' });
+  });
+
+  it('A3. an unknown details.redirect word is generic and nothing of it is forwarded', async () => {
+    mocks.createPost.mockRejectedValue(
+      new ApiClientError(400, 'VALIDATION_FAILED', { redirect: '<b>x</b>' }),
+    );
+
+    const result = await createPostAction({ ...CAPTION, redirect: PAGE_BUTTON });
+
+    expect(result).toEqual({ ok: false, code: 'generic' });
+  });
+});

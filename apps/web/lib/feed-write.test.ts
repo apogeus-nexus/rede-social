@@ -1,3 +1,4 @@
+import { REDIRECT_ISSUES } from '@rede-social/contracts/redirect-button';
 import { FEED_MEDIA_ISSUES, FEED_MEMBER_ISSUES } from '@rede-social/module-feed/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -5,9 +6,8 @@ vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 
 const { ApiClientError } = await import('@/lib/bootstrap');
-const { asMemberIssue, attemptPostWrite, isRefusedWrite, postWriteIssue } = await import(
-  '@/lib/feed-write'
-);
+const { asMemberIssue, asRedirectIssue, attemptPostWrite, isRefusedWrite, postWriteIssue } =
+  await import('@/lib/feed-write');
 
 /**
  * 09-09 (UI-D-504 h, T-04-42, T-09-35): the composer's refusal vocabulary gains the CLOSED member
@@ -221,5 +221,73 @@ describe('attemptPostWrite - the lane predicate of mapRefused (11.1-20)', () => 
       code: 'generic',
     });
     spy.mockRestore();
+  });
+});
+
+/**
+ * 12.10-08 (D-968, REDIR-28, T-12.10-42): the redirect button's refusal words, read from `details.redirect`
+ * and matched BY VALUE against the kernel's closed set. An unknown string is never forwarded, so nothing the
+ * server controls can reach the DOM; the reader runs before the media, community and member readers and does
+ * not disturb them.
+ */
+describe('attemptPostWrite - the redirect words (12.10-08, D-968)', () => {
+  const failing = (error: unknown) => () => Promise.reject(error);
+  const refused = (details: unknown) => new ApiClientError(400, 'VALIDATION_FAILED', details);
+
+  it.each(REDIRECT_ISSUES)(
+    'T1. details.redirect = %s is { ok: false, code: redirect, redirect: word }',
+    async (word) => {
+      const out = await attemptPostWrite(failing(refused({ redirect: word })));
+
+      expect(out).toEqual({
+        result: { ok: false, code: 'redirect', redirect: word },
+        refusal: null,
+      });
+    },
+  );
+
+  it.each([
+    ['an unknown string', 'something_new'],
+    ['a non-string', { code: 1 }],
+    ['a number', 7],
+    ['an absent key', undefined],
+  ])('T1. %s is never forwarded: the generic path answers', async (_name, value) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const out = await attemptPostWrite(failing(refused({ redirect: value })));
+
+    expect(out.result).toEqual({ ok: false, code: 'generic' });
+    spy.mockRestore();
+  });
+
+  it('T1. the reader runs before the others, and a media word without a redirect word is still the media code', async () => {
+    const both = await attemptPostWrite(
+      failing(refused({ redirect: 'label_required', media: 'too_many_images' })),
+    );
+    expect(both.result).toEqual({ ok: false, code: 'redirect', redirect: 'label_required' });
+
+    const media = await attemptPostWrite(failing(refused({ media: 'too_many_images' })));
+    expect(media.result).toEqual({ ok: false, code: 'too_many_images' });
+    const community = await attemptPostWrite(failing(refused({ community: 'archived' })));
+    expect(community.result).toEqual({ ok: false, code: 'archived' });
+  });
+
+  it('T2. details.member = member_no_redirect rides the existing member vocabulary', async () => {
+    const out = await attemptPostWrite(failing(refused({ member: 'member_no_redirect' })));
+
+    expect(out.result).toEqual({ ok: false, code: 'member_no_redirect' });
+  });
+
+  it('T1. asRedirectIssue accepts exactly the kernel set', () => {
+    for (const word of REDIRECT_ISSUES) expect(asRedirectIssue(word)).toBe(word);
+    expect(asRedirectIssue('too_many_images')).toBeNull();
+    expect(asRedirectIssue(undefined)).toBeNull();
+    expect(asRedirectIssue(42)).toBeNull();
+  });
+
+  it('T1. a bare 404 is still not_found (the reader never shadows it)', async () => {
+    const out = await attemptPostWrite(failing(new ApiClientError(404, 'NOT_FOUND')));
+
+    expect(out.result).toEqual({ ok: false, code: 'not_found' });
   });
 });
