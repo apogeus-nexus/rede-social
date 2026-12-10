@@ -14,7 +14,10 @@ import {
 } from '@rede-social/module-notifications/contracts';
 import { PAYMENTS_PERMISSIONS } from '@rede-social/module-payments/contracts';
 import { PROFILE_FORM_PERMISSIONS } from '@rede-social/module-profile-form/contracts';
-import { SOCIAL_MAX_PHOTOS_PER_POST } from '@rede-social/module-social/contracts';
+import {
+  SOCIAL_MAX_PHOTOS_PER_POST,
+  SOCIAL_PERMISSIONS,
+} from '@rede-social/module-social/contracts';
 import { STORE_PERMISSIONS } from '@rede-social/module-store/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -91,11 +94,13 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
       'stories',
     ]);
     // D-482 (09-01): `social` is the module switch for member authoring. It spends no tab (D-479),
-    // requires `feed` (D-121) and composes `social.participate` for the member role only.
+    // requires `feed` (D-121) and composes `social.participate` for the member role only. 12.9-02 (D-956) adds the
+    // admin-only `social.banner.manage` and nothing for `support_tenant`.
     expect(MODULE_REGISTRY.social?.nav).toBeUndefined();
     expect(MODULE_REGISTRY.social?.requires).toEqual(['feed']);
     expect(MODULE_REGISTRY.social?.defaultRolePermissions).toEqual({
       member: ['social.participate'],
+      admin_tenant: ['social.banner.manage'],
     });
     // D-40 / UI-D-268 (07-01): the bell is a TOPBAR slot at order 10, badged by the unread count.
     expect(MODULE_REGISTRY.notifications?.nav).toEqual({
@@ -585,10 +590,21 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
         ).toBe(role === 'member');
       }
     }
-    // The composed set of both staff roles is identical with and without `social`.
-    for (const role of ['admin_tenant', 'support_tenant'] as const) {
-      expect(permissionsFor(role, everything)).toEqual(permissionsFor(role, withoutSocial));
-    }
+    // `support_tenant` composes the same set with and without `social`. 12.9-02 (D-956): the ONE thing `social` adds
+    // for `admin_tenant` is the admin-only `social.banner.manage` (case 30); `social.participate` stays member-only.
+    expect(permissionsFor('support_tenant', everything)).toEqual(
+      permissionsFor('support_tenant', withoutSocial),
+    );
+    expect(
+      permissionsFor('admin_tenant', everything).filter(
+        (permission) => !permissionsFor('admin_tenant', withoutSocial).includes(permission),
+      ),
+    ).toEqual(['social.banner.manage']);
+    expect(
+      permissionsFor('admin_tenant', withoutSocial).filter(
+        (permission) => !permissionsFor('admin_tenant', everything).includes(permission),
+      ),
+    ).toEqual([]);
   });
 
   it('17. 09-01 EP-06/EP-07: the composed set is sorted, de-duplicated and idempotent', () => {
@@ -888,5 +904,58 @@ describe('11-08 D-719: `chat.direct` is composed in the app tier for a member wi
     // Turning `social` off revokes it together with the authoring keys.
     const noSocial = new Set<ModuleKey>(TOGGLEABLE_MODULES.filter((key) => key !== 'social'));
     expect(permissionsFor('member', noSocial)).not.toContain(DIRECT);
+  });
+});
+
+describe('12.9-02 D-956/BANNER-11: `social.banner.manage` is composed for the tenant admin alone', () => {
+  const BANNER = SOCIAL_PERMISSIONS.bannerManage;
+
+  it('30. admin_tenant holds it only while `social` AND `feed` are effective; member and support never, whatever the settings say', () => {
+    expect(BANNER).toBe('social.banner.manage');
+    const everything = new Set<ModuleKey>(TOGGLEABLE_MODULES);
+    const generous = settingsFor([
+      ['feed', { postingPolicy: 'members' }],
+      ['social', { managers: ['support_tenant', 'member'], participants: ['admin_tenant'] }],
+    ]);
+    for (const role of TENANT_ROLES) {
+      for (const settings of [new Map<ModuleKey, Record<string, unknown>>(), generous]) {
+        expect(
+          permissionsFor(role, everything, settings).includes(BANNER),
+          `${role}: ${BANNER}`,
+        ).toBe(role === 'admin_tenant');
+      }
+    }
+    // `social` off, `feed` off (which takes `social` with it, D-121) and `social` alone (its requirement missing):
+    // nobody holds it, the admin included.
+    const noSocial = new Set<ModuleKey>(TOGGLEABLE_MODULES.filter((key) => key !== 'social'));
+    const noFeed = new Set<ModuleKey>(TOGGLEABLE_MODULES.filter((key) => key !== 'feed'));
+    for (const role of TENANT_ROLES) {
+      for (const off of [noSocial, noFeed, new Set<ModuleKey>(['social'])]) {
+        expect(permissionsFor(role, off).includes(BANNER), `${role}: off`).toBe(false);
+      }
+    }
+    // `social` and `feed` alone are enough for the admin.
+    expect(permissionsFor('admin_tenant', new Set<ModuleKey>(['feed', 'social']))).toContain(
+      BANNER,
+    );
+    // The participate key stays member-only next to it.
+    expect(permissionsFor('admin_tenant', everything)).not.toContain('social.participate');
+    expect(permissionsFor('member', everything)).not.toContain(BANNER);
+  });
+
+  it('31. composing twice yields the same sorted set with the key once, and turning `social` off and on again yields the same set', () => {
+    const forward = new Set<ModuleKey>(['feed', 'social', 'store', 'chat']);
+    const reverse = new Set<ModuleKey>(['chat', 'store', 'social', 'feed']);
+    const first = permissionsFor('admin_tenant', forward);
+    expect(permissionsFor('admin_tenant', forward)).toEqual(first);
+    expect(permissionsFor('admin_tenant', reverse)).toEqual(first);
+    expect(first).toEqual([...first].sort());
+    expect(first.filter((permission) => permission === BANNER)).toHaveLength(1);
+    expect(new Set(first).size).toBe(first.length);
+    const snapshot = [...forward];
+    const off = new Set<ModuleKey>([...forward].filter((key) => key !== 'social'));
+    expect(permissionsFor('admin_tenant', off)).not.toContain(BANNER);
+    expect(permissionsFor('admin_tenant', forward)).toEqual(first);
+    expect([...forward]).toEqual(snapshot);
   });
 });

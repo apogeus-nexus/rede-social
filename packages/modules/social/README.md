@@ -21,7 +21,7 @@ The package's `exports` map is the whole public surface; nothing else may be imp
 | Subpath | What it holds |
 |---|---|
 | `./module` | `socialModule`, the manifest |
-| `./contracts` | `SOCIAL_MODULE_KEY`, `SOCIAL_PERMISSIONS` (`social.participate`), `SOCIAL_FOLLOW_ISSUES`, `SOCIAL_NOTIFICATION_KINDS` (`social.followed`, 11-11), `followResultSchema`, the list, batch state and social profile schemas, and the member media settings: `socialSettingsSchema` (tolerant read), `socialSettingsPatchSchema` (strict), `socialSettingsAnswerSchema`, `SOCIAL_SETTINGS_DEFAULTS` and the four caps taken from the admin limits |
+| `./contracts` | `SOCIAL_MODULE_KEY`, `SOCIAL_PERMISSIONS` (`social.participate`, `social.banner.manage`), `SOCIAL_FOLLOW_ISSUES`, `SOCIAL_NOTIFICATION_KINDS` (`social.followed`, 11-11), `followResultSchema`, the list, batch state and social profile schemas, and the member media settings: `socialSettingsSchema` (tolerant read), `socialSettingsPatchSchema` (strict), `socialSettingsAnswerSchema`, `SOCIAL_SETTINGS_DEFAULTS` and the four caps taken from the admin limits |
 | `./server` | `socialRoutes` (`PUT` and `DELETE /v1/social/follows/{membershipId}`, `POST /v1/social/follows/state`, `GET /v1/social/me/followers`, `GET /v1/social/me/following`, `GET /v1/social/members/{membershipId}`), the service functions behind them and `socialNotificationSources` (11-11) |
 | `./db` | `socialFollows`, the follow table with its own-row policies |
 | `./ui` | `FollowButton`, `FollowCounts`, `FollowListRow`, `LockedPost`: props-only Seguir / Seguindo button, counts row and person row (09-10) and the "Siga para ver" card (09-11); no words, no route, no fetch, the host owns the optimistic state, the refresh and the actions |
@@ -53,7 +53,9 @@ The member authoring permissions `feed.post.create` and `feed.post.manage` are c
 `member` by the app-tier registry (`permissionsFor` in `apps/api/src/modules/registry.ts`) while
 `social` is effective, because naming a feed permission here would be a module-to-module edge
 (MOD-02). `social.participate` is member-only by construction: the routes authorise by the
-permission, the database by the member role.
+permission, the database by the member role. `social.banner.manage` (12.9-02, D-956) is the mirrored admin-only
+key of the Explorar banner: composed for `admin_tenant` only, never for `member` or `support_tenant`, and only while
+`social` and `feed` are effective.
 
 ## Events emitted
 
@@ -119,7 +121,7 @@ is a kernel contract this package does not import: the host fills it.
 
 The worked example of mounting a module lives in `packages/reuse-fixture` (it mounts the events
 module; this module mounts the same way). A host app must provide: `setPermissionResolver` with the
-kernel grants plus `defaultRolePermissions` (`member`: `social.participate`); the registry branch that
+kernel grants plus `defaultRolePermissions` (`member`: `social.participate`; `admin_tenant`: `social.banner.manage`); the registry branch that
 grants `feed.post.create` and `feed.post.manage` to role `member` while `social` and `feed` are both
 enabled; and the member media policy, filled from this module's settings blob only while `social` is
 effective. The module needs the `feed` module to be mounted, and the database needs the kernel's

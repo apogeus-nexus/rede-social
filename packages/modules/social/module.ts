@@ -24,7 +24,9 @@ import { socialNotificationSources } from './server/notifications';
  *
  * `defaultRolePermissions`: only `member` holds `social.participate`. **It is member-only BY
  * CONSTRUCTION** (see `SOCIAL_PERMISSIONS`): the routes authorise by the permission, the database by
- * the member role, and the two agree only while it is composed for that role and nobody else.
+ * the member role, and the two agree only while it is composed for that role and nobody else. 12.9-02
+ * (D-956) gives `admin_tenant` the one mirrored key `social.banner.manage` (the Explorar banner, admin-only by
+ * construction); `support_tenant` is granted nothing.
  *
  * The member authoring permissions `feed.post.create` / `feed.post.manage` are NOT named here: they
  * are composed by the app-tier registry when `social` is effective, because naming a feed permission
@@ -37,5 +39,6 @@ export const socialModule = defineModule({
   notificationSources: socialNotificationSources,
   defaultRolePermissions: {
     member: [SOCIAL_PERMISSIONS.participate],
+    admin_tenant: [SOCIAL_PERMISSIONS.bannerManage],
   },
 });

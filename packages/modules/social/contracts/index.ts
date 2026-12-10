@@ -21,8 +21,19 @@ export const SOCIAL_MODULE_KEY = 'social' as const;
  * directory answer shaped for a member. Widen the SQL in the same change or never compose it
  * elsewhere; `apps/api/tests/unit/registry.test.ts` (case 16) fails first. The store's
  * `store.product.manage` carries the mirrored warning (admin-only by construction).
+ *
+ * 12.9-02 (D-956, BANNER-11): `social.banner.manage` is the MIRRORED admin-only key, the shape of
+ * `store.product.manage` and `profile_form.manage`. It is composed for `admin_tenant` ONLY, never for
+ * `member` or `support_tenant` (the `support_tenant` set is identical with and without `social`), and only
+ * while `social` and `feed` are both effective (D-947, `requires: ['feed']`). The Explorar banner routes, the
+ * screen gate and the table's admin policies all key on the tenant admin, so a staff or member grant through
+ * settings would open a write the database refuses; case 16 and the admin-only case of the registry test
+ * fail first.
  */
-export const SOCIAL_PERMISSIONS = { participate: 'social.participate' } as const;
+export const SOCIAL_PERMISSIONS = {
+  participate: 'social.participate',
+  bannerManage: 'social.banner.manage',
+} as const;
 
 /**
  * The closed refusal vocabulary of a follow (D-467). Today it has ONE word: the caller named their

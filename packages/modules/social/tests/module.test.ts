@@ -5,7 +5,7 @@ import { socialModule } from '../module';
 /**
  * 09-01 (SOCIAL-01, SOCIAL-02, D-482, D-121) - the `social` manifest, as data (MOD-01).
  *
- * The module owns one permission, one notification source (11-11) and no navigation. Each omitted key is asserted ABSENT, not
+ * The module owns two permissions (one per role), one notification source (11-11) and no navigation. Each omitted key is asserted ABSENT, not
  * `undefined`, so "declares none" and "declares an empty one" stay two different statements.
  */
 describe('socialModule - the manifest (D-482)', () => {
@@ -18,10 +18,13 @@ describe('socialModule - the manifest (D-482)', () => {
     expect(socialModule.requires).toEqual(['feed']);
   });
 
-  it('grants social.participate to the member role and to no staff role', () => {
+  it('grants social.participate to the member role only and social.banner.manage to the admin only (D-956)', () => {
     expect(SOCIAL_PERMISSIONS.participate).toBe('social.participate');
-    expect(socialModule.defaultRolePermissions).toEqual({ member: ['social.participate'] });
-    expect(socialModule.defaultRolePermissions).not.toHaveProperty('admin_tenant');
+    expect(SOCIAL_PERMISSIONS.bannerManage).toBe('social.banner.manage');
+    expect(socialModule.defaultRolePermissions).toEqual({
+      member: ['social.participate'],
+      admin_tenant: ['social.banner.manage'],
+    });
     expect(socialModule.defaultRolePermissions).not.toHaveProperty('support_tenant');
   });
 
