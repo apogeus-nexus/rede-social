@@ -10,7 +10,7 @@ import { getTranslations } from 'next-intl/server';
 import { apiFetch } from '@/lib/api';
 import { ApiClientError, bootstrapRedirectPath, requireBootstrap } from '@/lib/bootstrap';
 import { getHostTenant } from '@/lib/tenant-host';
-import { saveExplorarBannerAction } from './actions';
+import { saveExplorarBannerAction, setExplorarBannerEnabledAction } from './actions';
 import { BannerForm } from './BannerForm';
 
 /**
@@ -90,7 +90,12 @@ export default async function ExplorarBannerAdminPage() {
         backLabel={ta('back')}
         className="md:static md:px-0"
       />
-      <BannerForm view={view} pageLabels={pageLabels} action={saveExplorarBannerAction} />
+      <BannerForm
+        view={view}
+        pageLabels={pageLabels}
+        action={saveExplorarBannerAction}
+        setEnabledAction={setExplorarBannerEnabledAction}
+      />
     </div>
   );
 }

@@ -50,7 +50,10 @@ vi.mock('@/lib/bootstrap', () => {
       error.code === 'MEMBERSHIP_BLOCKED' ? '/auth/blocked' : null,
   };
 });
-vi.mock('./actions', () => ({ saveExplorarBannerAction: vi.fn() }));
+vi.mock('./actions', () => ({
+  saveExplorarBannerAction: vi.fn(),
+  setExplorarBannerEnabledAction: vi.fn(),
+}));
 vi.mock('./BannerForm', () => ({ BannerForm: () => null }));
 vi.mock('next-intl/server', async () => {
   const { createTranslator } = await import('next-intl');

@@ -6,6 +6,7 @@ import {
   EXPLORAR_BANNER_LABEL_MAX,
   EXPLORAR_BANNER_TEXT_MAX,
   type ExplorarBannerAdminAnswer,
+  explorarBannerSaveBodySchema,
   normalizeBannerText,
   type SocialBannerIssue,
 } from '@rede-social/module-social/contracts';
@@ -16,10 +17,11 @@ import {
   Input,
   SectionTitle,
   SegmentedControl,
+  Switch,
   Textarea,
   useToast,
 } from '@rede-social/ui';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
@@ -27,7 +29,12 @@ import { CoverField } from '@/app/(app)/cursos/CoverField';
 import { CoverSizeHint } from '@/components/media/CoverSizeHint';
 import { useCoverPreview } from '@/components/media/useCoverPreview';
 import { useSignedUpload } from '@/components/media/useSignedUpload';
-import type { SaveExplorarBannerResult, saveExplorarBannerAction } from './actions';
+import type {
+  SaveExplorarBannerResult,
+  SetExplorarBannerEnabledResult,
+  saveExplorarBannerAction,
+  setExplorarBannerEnabledAction,
+} from './actions';
 
 export interface BannerFormProps {
   /** The admin view the API answered (`GET /v1/social/admin/explorar-banner`): the saved content and the flags. */
@@ -35,12 +42,15 @@ export interface BannerFormProps {
   /** The nav catalog's own word for each page key (`<module>.nav`), resolved on the server. */
   pageLabels: Record<string, string>;
   action: typeof saveExplorarBannerAction;
+  /** The switch's own write (`PUT /v1/social/admin/explorar-banner/enabled`), at once and on its own request. */
+  setEnabledAction: typeof setExplorarBannerEnabledAction;
 }
 
 const IMAGE_ACCEPT = mediaAcceptFor('image', 'cover');
 /** The upload's progress is announced at these quarters, as every cover field does. */
 const QUARTILES = [25, 50, 75, 100];
 
+const SWITCH_STATUS_ID = 'explorar-banner-switch-status';
 const TEXT_FIELD_ID = 'explorar-banner-text';
 const LABEL_FIELD_ID = 'explorar-banner-label';
 const PAGE_FIELD_ID = 'explorar-banner-page';
@@ -60,6 +70,18 @@ const DESTINATION_WORDS: ReadonlySet<SocialBannerIssue> = new Set([
   'link_required',
   'link_invalid',
 ]);
+
+/**
+ * Whether the SAVED content could be turned on: the four parts all present (image, text, label and a destination that
+ * has its value) and the whole content passing the shared save schema (caps, one https rule, closed page list). Only a
+ * convenience for the switch's `disabled` and its reason line: the API's `incomplete` answer is the control.
+ */
+function isCompleteForSwitchOn(content: Content): boolean {
+  if (!content.imageAssetId || !content.text || !content.label) return false;
+  const value = content.destinationKind === 'page' ? content.pageKey : content.linkUrl;
+  if (content.destinationKind === null || !value) return false;
+  return explorarBannerSaveBodySchema.safeParse(content).success;
+}
 
 /** The one refusal word of the API that lands on the image field. */
 const IMAGE_WORDS: ReadonlySet<SocialBannerIssue> = new Set(['image_invalid']);
@@ -97,13 +119,20 @@ const PAGE_ISSUES: ReadonlySet<DestinationIssue> = new Set(['pageRequired', 'pag
  * no value. The admin never types a path: the picker lists only the pages the API's view marks available (plus the
  * saved one, marked "(desligada)", while it is the draft's choice), and the link uses the shared https rule.
  */
-export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
+export function BannerForm({ view, pageLabels, action, setEnabledAction }: BannerFormProps) {
   const t = useTranslations('admin.explorarBanner');
   const ta = useTranslations('admin.errors');
   const tm = useTranslations('media');
   const toast = useToast();
   const router = useRouter();
   const [savedView, setSavedView] = useState<ExplorarBannerAdminAnswer>(view);
+  // A fresh server render (a refresh after another tab, a revalidation) brings a new view: the status, the notice and
+  // the while-on rules follow it. The typed draft is never touched.
+  const [seenView, setSeenView] = useState(view);
+  if (view !== seenView) {
+    setSeenView(view);
+    setSavedView(view);
+  }
   const saved = savedView.content;
   const enabled = savedView.enabled;
   // The draft's image id: only ever the saved one or one that reached `completed` (the hook calls `onCompleted` last).
@@ -120,6 +149,7 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
   const [labelTouched, setLabelTouched] = useState(false);
   const [refusal, setRefusal] = useState<SocialBannerIssue | null>(null);
   const [pending, startTransition] = useTransition();
+  const [switching, startSwitch] = useTransition();
 
   // The image: the Phase 3 machine (`useSignedUpload`, purpose `cover`) straight to Storage, never through the API
   // process (D-959). The picked file shows at once through the local object URL (`imagePreviewUrl`, read by the Prévia).
@@ -200,6 +230,7 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
     body.destinationKind === null;
   const canSave =
     !pending &&
+    !switching &&
     !imageUploading &&
     dirty &&
     !allEmpty &&
@@ -220,7 +251,7 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
       : undefined;
 
   const save = () => {
-    if (pending) return;
+    if (pending || switching) return;
     if (!canSave) {
       // A save attempt shows what is wrong; nothing leaves the form.
       setTextTouched(true);
@@ -263,6 +294,32 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
         router.refresh();
       } else {
         toast.show({ tone: 'error', message: t('errors.save') });
+      }
+    });
+  };
+
+  // The switch (D-946, D-958): one request at a time, on the SAVED content, at once. The switch is a controlled view of
+  // the saved flag, so a refusal leaves it where it was; the API's answer decides, never a client guess.
+  const turnOnPossible = isCompleteForSwitchOn(saved);
+  const pageOff = enabled && !savedView.showing && savedView.reason === 'page_off';
+  const pageOffName = saved.pageKey ? (pageLabels[saved.pageKey] ?? saved.pageKey) : '';
+  const toggle = (next: boolean) => {
+    if (pending || switching) return;
+    startSwitch(async () => {
+      let result: SetExplorarBannerEnabledResult;
+      try {
+        result = await setEnabledAction({ enabled: next });
+      } catch {
+        result = { ok: false, code: 'failed' };
+      }
+      if (result.ok) {
+        setSavedView(result.view);
+        toast.show({ tone: 'success', message: t(next ? 'toast.on' : 'toast.off') });
+      } else if (result.code === 'forbidden') {
+        toast.show({ tone: 'error', message: ta('forbidden') });
+        router.refresh();
+      } else {
+        toast.show({ tone: 'error', message: t(next ? 'errors.switchOn' : 'errors.switchOff') });
       }
     });
   };
@@ -321,6 +378,38 @@ export function BannerForm({ view, pageLabels, action }: BannerFormProps) {
         save();
       }}
     >
+      <Card className="flex flex-col gap-3 p-4 md:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <SectionTitle variant="group">{t('switch.label')}</SectionTitle>
+          <Switch
+            label={t('switch.label')}
+            checked={enabled}
+            busy={switching || pending}
+            disabled={!enabled && !turnOnPossible}
+            aria-describedby={SWITCH_STATUS_ID}
+            onChange={toggle}
+          />
+        </div>
+        <div id={SWITCH_STATUS_ID} aria-live="polite" className="flex flex-col gap-1">
+          <p className="text-xs font-normal text-text-secondary">
+            {enabled ? t('status.on') : turnOnPossible ? t('status.off') : t('status.incomplete')}
+          </p>
+          {dirty ? (
+            <p className="text-xs font-normal text-text-secondary">{t('status.unsaved')}</p>
+          ) : null}
+        </div>
+      </Card>
+      {pageOff ? (
+        <Card
+          role="status"
+          className="flex items-start gap-3 border-warning/40 bg-warning/10 p-4 md:p-6"
+        >
+          <TriangleAlert aria-hidden size={20} className="shrink-0 text-warning" />
+          <p className="text-sm font-normal text-text">
+            {t('notice.pageOff', { page: pageOffName })}
+          </p>
+        </Card>
+      ) : null}
       <Card className="flex flex-col gap-4 p-4 md:p-6">
         <SectionTitle variant="group">{t('content.title')}</SectionTitle>
         {/* The 16:9 frame (never the 4:1 banner one). No remove control: replacing is always possible, removing is
