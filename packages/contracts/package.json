@@ -24,6 +24,7 @@
     "./profiles": "./src/profiles.ts",
     "./projects": "./src/projects.ts",
     "./realtime": "./src/realtime.ts",
+    "./redirect-button": "./src/redirect-button.ts",
     "./rules": "./src/rules.ts",
     "./text": "./src/text.ts"
   },

@@ -1,6 +1,14 @@
-import type { ModuleKey } from '@rede-social/contracts';
 import { MEDIA_LIMITS } from '@rede-social/contracts/media';
 import { isCheckoutLink } from '@rede-social/contracts/payments';
+import {
+  normalizeRedirectText,
+  REDIRECT_LABEL_MAX,
+  REDIRECT_PAGE_KEY_SET,
+  REDIRECT_PAGE_KEYS,
+  REDIRECT_PAGES,
+  type RedirectPage,
+  type RedirectPageKey,
+} from '@rede-social/contracts/redirect-button';
 import { z } from 'zod';
 
 /**
@@ -347,63 +355,27 @@ export const socialSettingsAnswerSchema = z
 
 /** The longest banner text and action label, in code points after normalisation (D-951; the table CHECKs repeat them). */
 export const EXPLORAR_BANNER_TEXT_MAX = 140;
-export const EXPLORAR_BANNER_LABEL_MAX = 24;
+/** Alias of the kernel's label cap (12.10, D-968): the banner and the buttons share one definition. */
+export const EXPLORAR_BANNER_LABEL_MAX = REDIRECT_LABEL_MAX;
 
 /**
- * The closed list of app pages a banner may point at (D-953), in the order the admin picker renders them. A key is
- * lowercase ASCII (`^[a-z]{1,24}$`, the table CHECK `social_explorar_banner_page_key_chk`); `module` is the module
- * whose flag decides whether the page exists for the tenant; `href` is the member-facing path.
- *
- * Each `href` equals that module's manifest `nav` href, with ONE documented exception: `cursos` points at
- * `/area-membros`, because the manifest's `/cursos` is the ADMIN hub and the member side lives under
- * `/area-membros`. `apps/api/tests/unit/explorar-banner-pages.test.ts` reads the real module registry and fails the
- * day this list and a manifest drift (MOD-02: this package cannot import another module, so the equality is proved
- * in the app tier).
+ * The closed list of app pages a banner may point at (D-953), in the order the admin picker renders them. Since
+ * Phase 12.10 (D-968) the list, its types, the per-page module and href (with the `cursos` to `/area-membros`
+ * exception) and the one-paragraph normaliser are DEFINED once in the kernel (`@rede-social/contracts/redirect-button`)
+ * and these names are aliases of those values: the same array and the same function, so the banner, the post button
+ * and the story button cannot drift. `apps/api/tests/unit/explorar-banner-pages.test.ts` reads the real module
+ * registry and fails the day this list and a manifest drift.
  */
-export const EXPLORAR_BANNER_PAGE_KEYS = [
-  'loja',
-  'eventos',
-  'cursos',
-  'comunidades',
-  'reels',
-] as const;
-export type ExplorarBannerPageKey = (typeof EXPLORAR_BANNER_PAGE_KEYS)[number];
+export const EXPLORAR_BANNER_PAGE_KEYS = REDIRECT_PAGE_KEYS;
+export type ExplorarBannerPageKey = RedirectPageKey;
+export type ExplorarBannerPage = RedirectPage;
+export const EXPLORAR_BANNER_PAGES = REDIRECT_PAGES;
 
-export interface ExplorarBannerPage {
-  key: ExplorarBannerPageKey;
-  module: ModuleKey;
-  href: string;
-}
+/** The closed key list as a Set, for the save body's page-key guard (the kernel's set). */
+const EXPLORAR_BANNER_PAGE_KEY_SET: ReadonlySet<string> = REDIRECT_PAGE_KEY_SET;
 
-export const EXPLORAR_BANNER_PAGES = [
-  { key: 'loja', module: 'store', href: '/loja' },
-  { key: 'eventos', module: 'events', href: '/eventos' },
-  { key: 'cursos', module: 'courses', href: '/area-membros' },
-  { key: 'comunidades', module: 'communities', href: '/comunidades' },
-  { key: 'reels', module: 'reels', href: '/reels' },
-] as const satisfies readonly ExplorarBannerPage[];
-
-/** The closed key list as a Set, for the save body's page-key guard. */
-const EXPLORAR_BANNER_PAGE_KEY_SET: ReadonlySet<string> = new Set(EXPLORAR_BANNER_PAGE_KEYS);
-
-// biome-ignore lint/suspicious/noControlCharactersInRegex: folding control characters into a space is the point
-const BANNER_SPACE_RUN = /[\s\u0000-\u001f\u007f]+/gu;
-const BANNER_UNPAIRED_SURROGATE =
-  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
-
-/**
- * One paragraph of plain text: every run of whitespace (CR, LF, tabs, no-break and other Unicode spaces) becomes ONE
- * space, a control character or an unpaired surrogate (neither can be stored) becomes a space too, then the value is
- * trimmed and composed to NFC. It runs BEFORE any length count, so a newline folds into a space first and a decomposed
- * accent counts once. A value with nothing left is the empty string; the save schema stores it as null.
- */
-export function normalizeBannerText(value: string): string {
-  return value
-    .replace(BANNER_UNPAIRED_SURROGATE, ' ')
-    .replace(BANNER_SPACE_RUN, ' ')
-    .trim()
-    .normalize('NFC');
-}
+/** The one-paragraph normaliser: an alias of the kernel's `normalizeRedirectText` (the same function). */
+export const normalizeBannerText = normalizeRedirectText;
 
 /**
  * The closed refusal vocabulary of the banner API, in the order the first-failing-part rule reads it. The route's
