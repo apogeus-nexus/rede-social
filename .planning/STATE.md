@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: "12.8"
-current_phase_name: Busca de publicações pela lupa do header
-current_plan: 13
-status: verifying
-stopped_at: Phase 12.9 UI-SPEC approved
-last_updated: "2026-12-10T11:54:16.754Z"
-last_activity: 2026-12-01
-last_activity_desc: Phase 12.8 execution started
-state_head: 8b6d72406ffe1325a41d191ef82ffc972aa7df23
+current_phase: "12.9"
+current_phase_name: Banner configurável no topo do Explorar
+current_plan: 2
+status: executing
+stopped_at: Completed 12.9-01-PLAN.md
+last_updated: "2026-12-10T14:19:14.193Z"
+last_activity: 2026-12-10
+last_activity_desc: Phase 12.9 execution started
+state_head: 9358ba04dc9ffb633ca30c46fae57d9b59c3d5f3
 progress:
   total_phases: 40
   completed_phases: 0
-  total_plans: 572
-  completed_plans: 544
+  total_plans: 581
+  completed_plans: 545
   percent: 0
 ---
 
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-19)
 
 **Core value:** A tenant's members open one branded app and feel it is their organization's community: the tenant's identity everywhere, the tenant's content in the feed, and zero leakage between tenants.
-**Current focus:** Phase 12.8 — Busca de publicações pela lupa do header
+**Current focus:** Phase 12.9 — Banner configurável no topo do Explorar
 
 ## Current Position
 
-Phase: 12.8 (Busca de publicações pela lupa do header) — EXECUTING
-Current Plan: 13
-Total Plans in Phase: 13
-Plan: 13 of 13
-Status: Phase complete — ready for verification
-Last activity: 2026-12-01 — Phase 12.8 execution started
+Phase: 12.9 (Banner configurável no topo do Explorar) — EXECUTING
+Current Plan: 2
+Total Plans in Phase: 9
+Plan: 2 of 9
+Status: Ready to execute
+Last activity: 2026-12-10 — Phase 12.9 execution started
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
@@ -443,6 +443,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.8 P11 | 11 min | 3 tasks | 4 files |
 | Phase 12.8 P12 | 8 min | 3 tasks | 7 files |
 | Phase 12.8 P13 | 11 min | 3 tasks | 4 files |
+| Phase 12.9 P01 | 5 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -1276,6 +1277,7 @@ Recent decisions affecting current work:
 - [Phase 12.8]: 12.8-11: the e2e of the lupa and /busca is written, listed, typechecked and registered but NOT run (Chromium 1223 installed, 1243 expected); every case is an owner ledger row for 12.8-13, none recorded as passed
 - [Phase 12.8]: Phase 12.8 release order is web first, then API and worker, with no migration step: the lupa nav entry travels in GET /v1/me/bootstrap — An API ahead of the web shows a lupa that opens a 404 on the old web; the pipeline does not enforce web before API, so docs/DEPLOY.md tells the developer to wait for the Vercel deployment before the production approval
 - [Phase 12.8]: 12.8-13 exit gate: Nyquist flags of 12.8-VALIDATION.md stay false — pgTAP is FAIL for 10 files outside the phase (130-reels t10-13 new, probably planner statistics left by rolled-back analyzed fixtures), 3 integration files are red for local identities and seed drift, and the browser proof was never run: ledger rows P8-P11
+- [Phase 12.9]: 12.9-01: banner table lives inside packages/modules/social (no new module); destination CHECK stays strict and guards the nullable kind with is not null
 
 ### Pending Todos
 
@@ -1426,6 +1428,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T11:54:15.726Z
-Stopped at: Phase 12.9 UI-SPEC approved
-Resume file: .planning/phases/12.9-banner-configuravel-no-topo-do-explorar/12.9-UI-SPEC.md
+Last session: 2026-12-10T14:19:13.788Z
+Stopped at: Completed 12.9-01-PLAN.md
+Resume file: None
