@@ -162,6 +162,22 @@ describe('/inicio?aba=explorar: the banner (UI-D-938)', () => {
   });
 });
 
+describe('/inicio?aba=explorar: an external banner (UI-D-939, UI-D-954)', () => {
+  it('4. a link outside the app is the same card, opening in a new tab with the hidden suffix from the catalog', async () => {
+    respond(200, { banner: { ...BANNER, href: 'https://exemplo.com/oferta', external: true } });
+
+    const html = await render();
+
+    expect(html).toContain('href="https://exemplo.com/oferta"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain('(abre em uma nova aba)');
+    // The app-page card carries no suffix: the positive control beside it.
+    respond(200, { banner: BANNER });
+    expect(await render()).not.toContain('abre em uma nova aba');
+  });
+});
+
 describe("/inicio?aba=explorar: no banner is today's page (UI-D-941, BANNER-29)", () => {
   it("5. { banner: null } leaves exactly today's markup, byte for byte", async () => {
     respond(200, { banner: null });
