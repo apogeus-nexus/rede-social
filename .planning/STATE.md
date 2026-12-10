@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.9"
 current_phase_name: Banner configurável no topo do Explorar
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 12.9-01-PLAN.md
-last_updated: "2026-12-10T14:19:14.193Z"
+stopped_at: Completed 12.9-02-PLAN.md
+last_updated: "2026-12-10T14:27:17.367Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.9 execution started
-state_head: 9358ba04dc9ffb633ca30c46fae57d9b59c3d5f3
+state_head: 5c5bbb0e46b3fccd83e64bcbd79a7e1782074c2d
 progress:
   total_phases: 40
   completed_phases: 0
   total_plans: 581
-  completed_plans: 545
+  completed_plans: 546
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.9 (Banner configurável no topo do Explorar) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 9
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 12.9 execution started
 
@@ -444,6 +444,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.8 P12 | 8 min | 3 tasks | 7 files |
 | Phase 12.8 P13 | 11 min | 3 tasks | 4 files |
 | Phase 12.9 P01 | 5 min | 3 tasks | 8 files |
+| Phase 12.9 P02 | 8 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -1278,6 +1279,7 @@ Recent decisions affecting current work:
 - [Phase 12.8]: Phase 12.8 release order is web first, then API and worker, with no migration step: the lupa nav entry travels in GET /v1/me/bootstrap — An API ahead of the web shows a lupa that opens a 404 on the old web; the pipeline does not enforce web before API, so docs/DEPLOY.md tells the developer to wait for the Vercel deployment before the production approval
 - [Phase 12.8]: 12.8-13 exit gate: Nyquist flags of 12.8-VALIDATION.md stay false — pgTAP is FAIL for 10 files outside the phase (130-reels t10-13 new, probably planner statistics left by rolled-back analyzed fixtures), 3 integration files are red for local identities and seed drift, and the browser proof was never run: ledger rows P8-P11
 - [Phase 12.9]: 12.9-01: banner table lives inside packages/modules/social (no new module); destination CHECK stays strict and guards the nullable kind with is not null
+- [Phase 12.9]: Explorar banner: social.banner.manage is composed for the tenant admin only; the page list is a closed list pinned to the navigation registry (cursos points at /area-membros) — Plan 12.9-02 contracts
 
 ### Pending Todos
 
@@ -1428,6 +1430,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T14:19:13.788Z
-Stopped at: Completed 12.9-01-PLAN.md
+Last session: 2026-12-10T14:27:13.940Z
+Stopped at: Completed 12.9-02-PLAN.md
 Resume file: None

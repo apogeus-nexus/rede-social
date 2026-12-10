@@ -657,7 +657,7 @@ Added by Phase 12.9 planning (2026-12-10). The tenant admin sets up ONE banner (
 - [ ] **BANNER-08**: an app-page destination is a key of the closed list; an unknown key is `page_invalid`; a key newly chosen or changed whose module is off for the tenant is `page_unavailable` (re-saving the stored key passes); no free app path is ever accepted or stored *(D-953, D-954)*
 - [ ] **BANNER-09**: the image must be a `ready` `cover` image of the caller's tenant: an unknown, another tenant's or removed asset is the bare 404 (one body for all three), any other asset is `details.banner = image_invalid`; replacing the image leaves the old asset untouched *(D-959)*
 - [ ] **BANNER-10**: `PUT /v1/social/admin/explorar-banner/enabled` turns the banner on only when all four saved parts are present and valid (`details.banner = incomplete` otherwise); turning it off keeps the content; both take effect at once with no draft step and are idempotent *(D-946, D-958)*
-- [ ] **BANNER-11**: a new permission `social.banner.manage` is composed for `admin_tenant` only, only while `social` and `feed` are effective, never for `member` or `support_tenant`, and `social.participate` stays member-only; the admin routes chain `requireAuth`, `requireModule('feed')`, `requireModule('social')` and `requirePermission`: a member or `support_tenant` is 403 `FORBIDDEN`, a module off is 404 `MODULE_DISABLED` *(D-956, D-947)*
+- [x] **BANNER-11**: a new permission `social.banner.manage` is composed for `admin_tenant` only, only while `social` and `feed` are effective, never for `member` or `support_tenant`, and `social.participate` stays member-only; the admin routes chain `requireAuth`, `requireModule('feed')`, `requireModule('social')` and `requirePermission`: a member or `support_tenant` is 403 `FORBIDDEN`, a module off is 404 `MODULE_DISABLED` *(D-956, D-947)*
 - [ ] **BANNER-12**: `GET /v1/social/admin/explorar-banner` answers the saved content, `enabled`, `showing`, the reason (`page_off` or null) and the pages `{ key, available }` in list order, to the admin only, and an empty view for a tenant with no row *(D-954, D-955)*
 - [ ] **BANNER-13**: `GET /v1/social/explorar-banner` answers `{ banner: null }` or `{ banner: { imageAssetId, text, label, href, external } }`: whole or nothing, never the page key, the stored kind, `enabled` or a partial banner; "nothing" is a 200, never a 404 *(D-946, UI-D-941)*
 - [ ] **BANNER-14**: the member read answers a banner only when it is on, its four parts are present and valid (the link is re-checked) and, for an app page, that page's module is effective at read time; a page whose module is off drops the banner without deleting anything and it returns when the module returns *(D-954)*
@@ -666,9 +666,9 @@ Added by Phase 12.9 planning (2026-12-10). The tenant admin sets up ONE banner (
 - [ ] **BANNER-17**: the member read costs one statement against `social_explorar_banner`, reads no feed table, joins nothing, adds nothing to `FEED_LIST_STATEMENT_BUDGET = 1` and changes no feed order or cursor *(D-947)*
 - [ ] **BANNER-18**: every banner answer carries `Cache-Control: no-store` and no cross-request cache exists, so a save is visible on the next read *(D-958)*
 - [ ] **BANNER-19**: a tenant-A session never receives tenant B's banner or a B image id over HTTP, beside the positive control and the wrong-host 403, and every new route has its `isolation-inventory.ts` entry and an isolation case *(TENANT-05, D-956)*
-- [ ] **BANNER-20**: no tap count, view count, schedule field, dismiss state or editor identity is stored, accepted or returned, and the key set of every schema is pinned by a unit test *(D-960, D-961, D-962)*
-- [ ] **BANNER-21**: the caps (140 and 24), the closed page list, the text normaliser, the closed refusal vocabulary and the strict schemas are exported from `@rede-social/module-social/contracts` and the web imports them instead of repeating literals *(D-951)*
-- [ ] **BANNER-22**: each page of the closed list names its owning module key and a path equal to that module's navigation href (`cursos` points at `/area-membros`, the member side), pinned by a unit test against the real registry *(D-953)*
+- [x] **BANNER-20**: no tap count, view count, schedule field, dismiss state or editor identity is stored, accepted or returned, and the key set of every schema is pinned by a unit test *(D-960, D-961, D-962)*
+- [x] **BANNER-21**: the caps (140 and 24), the closed page list, the text normaliser, the closed refusal vocabulary and the strict schemas are exported from `@rede-social/module-social/contracts` and the web imports them instead of repeating literals *(D-951)*
+- [x] **BANNER-22**: each page of the closed list names its owning module key and a path equal to that module's navigation href (`cursos` points at `/area-membros`, the member side), pinned by a unit test against the real registry *(D-953)*
 - [ ] **BANNER-23**: the social README and manifest document the permission, the four routes, the table and the new kernel imports, and the MOD-05 README test, `pnpm boundaries` and the registry tests stay green *(MOD-01..05)*
 - [ ] **BANNER-24**: `/inicio?aba=explorar` draws the card between the chip row and the stories row for a viewer with Explorar when the API sends a banner, and draws nothing, with markup identical to today's, otherwise *(D-947, D-950, UI-D-938, UI-D-941)*
 - [ ] **BANNER-25**: the card is one anchor around the image, the text and the action row; an app page opens in the same tab through the app's link, an external link has `target="_blank"` and `rel="noopener noreferrer"` and a visually hidden "(abre em uma nova aba)" *(D-952, D-953, UI-D-954)*
@@ -1541,7 +1541,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BANNER-08 | Phase 12.9 (plan 03) | Pending |
 | BANNER-09 | Phase 12.9 (plan 03) | Pending |
 | BANNER-10 | Phase 12.9 (plan 03) | Pending |
-| BANNER-11 | Phase 12.9 (plan 02) | Pending |
+| BANNER-11 | Phase 12.9 (plan 02) | Complete |
 | BANNER-12 | Phase 12.9 (plan 04) | Pending |
 | BANNER-13 | Phase 12.9 (plan 04) | Pending |
 | BANNER-14 | Phase 12.9 (plan 04) | Pending |
@@ -1550,9 +1550,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BANNER-17 | Phase 12.9 (plan 04) | Pending |
 | BANNER-18 | Phase 12.9 (plan 04) | Pending |
 | BANNER-19 | Phase 12.9 (plans 03, 04) | Pending |
-| BANNER-20 | Phase 12.9 (plan 02) | Pending |
-| BANNER-21 | Phase 12.9 (plan 02) | Pending |
-| BANNER-22 | Phase 12.9 (plan 02) | Pending |
+| BANNER-20 | Phase 12.9 (plan 02) | Complete |
+| BANNER-21 | Phase 12.9 (plan 02) | Complete |
+| BANNER-22 | Phase 12.9 (plan 02) | Complete |
 | BANNER-23 | Phase 12.9 (plan 04) | Pending |
 | BANNER-24 | Phase 12.9 (plan 05) | Pending |
 | BANNER-25 | Phase 12.9 (plan 05) | Pending |
