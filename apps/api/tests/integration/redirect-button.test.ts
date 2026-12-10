@@ -583,3 +583,36 @@ describe('12.10-03 Test 6: the surface and the order (REDIR-10, REDIR-16, REDIR-
     expect(keysOf(detail)).not.toContain('redirect');
   });
 });
+
+describe('12.10-05 tracer: the admin asks which pages the button may point at (REDIR-35)', () => {
+  it('1. REDIR-35: GET /v1/feed/redirect-pages answers the closed list in order with the tenant availability, no-store, to the admin only', async () => {
+    const res = await call('GET', '/v1/feed/redirect-pages', tokens.labAdmin);
+    const text = await res.text();
+    expect(res.status, text).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const body = JSON.parse(text) as { pages: { key: string; available: boolean }[] };
+    expect(Object.keys(body)).toEqual(['pages']);
+    for (const entry of body.pages) expect(Object.keys(entry).sort()).toEqual(['available', 'key']);
+    expect(body.pages.map((entry) => entry.key)).toEqual([
+      'loja',
+      'eventos',
+      'cursos',
+      'comunidades',
+      'reels',
+    ]);
+    // The seed turns events and reels ON for rede-lab and store, courses and communities OFF.
+    expect(Object.fromEntries(body.pages.map((entry) => [entry.key, entry.available]))).toEqual({
+      loja: false,
+      eventos: true,
+      cursos: false,
+      comunidades: false,
+      reels: true,
+    });
+
+    for (const token of [tokens.labMember, tokens.labSupport]) {
+      const refused = await call('GET', '/v1/feed/redirect-pages', token);
+      expect(refused.status).toBe(403);
+      expect((await envelope(refused)).error.code).toBe('FORBIDDEN');
+    }
+  });
+});

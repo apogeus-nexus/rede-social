@@ -2,6 +2,8 @@ import type { AccessRefusal, PostAccess } from '@rede-social/contracts/access';
 import type { ReportSubjectType } from '@rede-social/contracts/moderation';
 import {
   type RedirectEnabledModules,
+  redirectDraftOf,
+  redirectPageList,
   reducePostRedirect,
   resolveRedirectHref,
 } from '@rede-social/contracts/redirect-button';
@@ -41,6 +43,7 @@ import type {
   FeedPinResult,
   FeedPost,
   FeedQuery,
+  FeedRedirectPagesAnswer,
   LikeResult,
   LinkPreview,
   LinkPreviewProvider,
@@ -1619,6 +1622,18 @@ function memberRules(
   if (input.images.length > policy.photosPerPost) {
     throw new ApiError(400, 'VALIDATION_FAILED', { media: 'too_many_images' });
   }
+}
+
+/**
+ * 12.10 (D-968, D-973, REDIR-35): the closed list of pages a post button may point at, with whether each page's module is
+ * on for the caller's tenant, for the composer's picker. Admin only: the role test is `!== 'admin_tenant'` (a member and a
+ * support user are the house 403), the same rule as the write. It reads ONE thing, the tenant's module set from the 30 s
+ * flags cache (outside any transaction), and no table: it opens no transaction and costs no statement. It exists beside
+ * the social banner's own list so the composer works while `social` is off. The page LABELS are web copy.
+ */
+export async function listRedirectPages(ctx: RequestContext): Promise<FeedRedirectPagesAnswer> {
+  if (ctx.role !== 'admin_tenant') throw new ApiError(403, 'FORBIDDEN');
+  return { pages: redirectPageList(await moduleFlags.enabledKeys(ctx)) };
 }
 
 /**

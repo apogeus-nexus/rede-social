@@ -24,6 +24,7 @@ import {
   feedPinResultSchema,
   feedPostSchema,
   feedQuerySchema,
+  feedRedirectPagesAnswerSchema,
   likeResultSchema,
   repliesQuerySchema,
   updatePostSchema,
@@ -42,6 +43,7 @@ import {
   listComments,
   listCommunityFeed,
   listFeed,
+  listRedirectPages,
   listReplies,
   listSearch,
   listVideoCommunities,
@@ -173,6 +175,30 @@ const authorCountRoute = createRoute({
     404: {
       description:
         'The same bare 404 as the grid for an unknown id, another tenant’s, a blocked or removed member and an `admin_tenant` or `support_tenant` membership that is not the caller’s own; 404 `MODULE_DISABLED` for a member target while `social` is off.',
+    },
+  },
+});
+
+/**
+ * 12.10 (D-968, D-973, REDIR-35): the admin picker's list of pages. A sibling of the post routes (a fixed segment, never
+ * captured by `/posts/{postId}`), guarded by the router's `requireAuth` and `requireModule('feed')`, the manage permission
+ * and the service's `admin_tenant` role check, so a member and a support user are 403. It lives here, not in the social
+ * banner's routes, so the composer works with `social` off.
+ */
+const redirectPagesRoute = createRoute({
+  method: 'get',
+  path: '/redirect-pages',
+  // The literal, not `FEED_PERMISSIONS.manage`: this string is the one thing a reviewer greps for.
+  middleware: [requirePermission('feed.post.manage')] as const,
+  responses: {
+    200: {
+      description:
+        "The closed list of app pages a post's redirect button may point at, as `{ pages: [{ key, available }] }` in the list's order (`loja`, `eventos`, `cursos`, `comunidades`, `reels`), where `available` is true when the page's owning module is on for the tenant right now. It exists so the composer works while `social` is off (the Explorar banner's own list is a `social` route). The labels are web copy keyed by `key`, so the answer carries none. Read from the tenant's module flags (a cache of up to 30 seconds) and no table: no statement. `Cache-Control: no-store`.",
+      content: { 'application/json': { schema: feedRedirectPagesAnswerSchema } },
+    },
+    403: {
+      description:
+        'The caller is not an `admin_tenant` (a member, or a support user, or a role without `feed.post.manage`): `FORBIDDEN`.',
     },
   },
 });
@@ -617,6 +643,11 @@ export const feedRoutes = feed
       }),
       200,
     );
+  })
+  .openapi(redirectPagesRoute, async (c) => {
+    // A decision the browser must never cache: it follows the tenant's module switches.
+    c.header('Cache-Control', 'no-store');
+    return c.json(await listRedirectPages(c.get('ctx')), 200);
   })
   .openapi(getPostRoute, async (c) => {
     const { postId } = c.req.valid('param');

@@ -649,6 +649,36 @@ export const feedPostRedirectSchema = z
   .strict();
 export type FeedPostRedirect = z.infer<typeof feedPostRedirectSchema>;
 
+/**
+ * 12.10 (D-980, REDIR-34): the ADMIN AUTHOR's pre-fill of the edit form, the saved button in the body's own names. It is
+ * the one place the stored kind, page key and raw address leave the server, and it is emitted only to the `admin_tenant`
+ * who wrote the post, on the single-post read alone (never on a list, a search or Explorar). `pageAvailable` is false
+ * only for a saved page whose module is off for the tenant right now (the web's "desligada" note). The key set is pinned
+ * as a literal array in `redirect-contracts.test.ts`.
+ */
+export const feedPostRedirectDraftSchema = z
+  .object({
+    label: z.string(),
+    destinationKind: z.enum(['page', 'link']),
+    pageKey: z.string().nullable(),
+    linkUrl: z.string().nullable(),
+    pageAvailable: z.boolean(),
+  })
+  .strict();
+export type FeedPostRedirectDraft = z.infer<typeof feedPostRedirectDraftSchema>;
+
+/**
+ * 12.10 (D-968, D-973, REDIR-35): the answer of `GET /v1/feed/redirect-pages`, the closed list of app pages a post button
+ * may point at, in list order, with whether each page's module is on for the tenant. The page LABELS are web copy keyed by
+ * `key`, so the answer carries none.
+ */
+export const feedRedirectPagesAnswerSchema = z
+  .object({
+    pages: z.array(z.object({ key: z.string(), available: z.boolean() }).strict()),
+  })
+  .strict();
+export type FeedRedirectPagesAnswer = z.infer<typeof feedRedirectPagesAnswerSchema>;
+
 /** Authorship as the card renders it (D-52): the PERSON, reached through their membership. */
 export const feedPostAuthorSchema = z
   .object({
@@ -791,6 +821,13 @@ export const feedPostSchema = z
      * 08.2 Pitfall 10 rule, as `canReport`). A link button is never dropped by a module flag.
      */
     redirect: feedPostRedirectSchema.optional(),
+    /**
+     * 12.10 (D-980, REDIR-34): the admin author's pre-fill of the edit form. Emitted ONLY on the single-post read
+     * (`GET /v1/feed/posts/{postId}`), ONLY to the `admin_tenant` who wrote the post, and only when the post has a button;
+     * OMITTED, never `null`, otherwise. No member, support user or list ever receives the kind, the page key or the
+     * raw address.
+     */
+    redirectDraft: feedPostRedirectDraftSchema.optional(),
   })
   .strict();
 export type FeedPost = z.infer<typeof feedPostSchema>;
