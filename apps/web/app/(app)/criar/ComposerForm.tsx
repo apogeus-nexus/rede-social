@@ -17,6 +17,7 @@ import {
   firstUrlIn,
   updatePostSchema,
 } from '@rede-social/module-feed/contracts';
+import { RedirectRow } from '@rede-social/module-feed/ui';
 import type { SocialSettings } from '@rede-social/module-social/contracts';
 import {
   Button,
@@ -25,6 +26,7 @@ import {
   IconButton,
   PageHeader,
   SectionTitle,
+  SegmentedControl,
   Textarea,
   useToast,
 } from '@rede-social/ui';
@@ -62,7 +64,11 @@ import { MediaImage } from '@/components/media/MediaImage';
 import { useAssetReadiness } from '@/components/media/useAssetReadiness';
 import { formatMediaLimit, useSignedUpload } from '@/components/media/useSignedUpload';
 import { VideoPlayer } from '@/components/media/VideoPlayer';
-import { RedirectLabelField, RedirectLinkField } from '@/components/redirect-button/RedirectFields';
+import {
+  RedirectLabelField,
+  RedirectLinkField,
+  RedirectPageField,
+} from '@/components/redirect-button/RedirectFields';
 import type { ComposerDraft } from '@/lib/feed-view';
 import { leaveForm, replaceFormWith, returnAfterSave } from '@/lib/form-exit';
 import {
@@ -124,6 +130,13 @@ export type ComposerDestination = {
   coverVariantWidths: number[];
 };
 
+/**
+ * 12.10-07 (D-973): one app page the button may point at, as the server supplies it (the API's order, the nav
+ * catalog's label). Only the `available` ones are offered; the web never decides availability and never trusts this
+ * list as the control (the API refuses an unavailable page on the write).
+ */
+export type ComposerRedirectPage = { key: string; label: string; available: boolean };
+
 export type ComposerFormProps = {
   mode: ComposerMode;
   /** Edit mode only: which post is being saved. */
@@ -166,6 +179,12 @@ export type ComposerFormProps = {
    * is in no Início and no Explorar list, so the screen never promises Explorar).
    */
   memberCommunity?: { id: string; name: string };
+  /**
+   * 12.10-07 (D-973): the pages the post button may point at, for the ADMINISTRATOR composer (plan 08 feeds it from
+   * the API). Absent (the read failed, or the member variant) or with no available page, the picker shows its
+   * placeholder only and the admin uses the link kind.
+   */
+  redirectPages?: ComposerRedirectPage[];
 };
 
 type PickedImage = {
@@ -222,6 +241,7 @@ export function ComposerForm({
   initialCommunityId = null,
   memberLimits,
   memberCommunity: memberCommunityProp,
+  redirectPages,
 }: ComposerFormProps) {
   /**
    * 11.1-17 (UI-D-893, A-UI-15): the community a pinned composer posts into is fixed at the FIRST paint.
@@ -296,7 +316,16 @@ export function ComposerForm({
    */
   const redirectBlock = !member && mode === 'create';
   const [redirectOpen, setRedirectOpen] = useState(false);
-  const [redirectForm, setRedirectForm] = useState<RedirectFormState>(EMPTY_REDIRECT_FORM);
+  const availablePages = useMemo(
+    () => (redirectPages ?? []).filter((page) => page.available),
+    [redirectPages],
+  );
+  /** The block opens on the page kind when the tenant has a page on, else on the link kind. */
+  const initialRedirectForm: RedirectFormState = {
+    ...EMPTY_REDIRECT_FORM,
+    kind: availablePages.length > 0 ? 'page' : 'link',
+  };
+  const [redirectForm, setRedirectForm] = useState<RedirectFormState>(initialRedirectForm);
   /** The polite announcement of "Botão removido."; empty otherwise (the preview is never announced). */
   const [redirectAnnouncement, setRedirectAnnouncement] = useState('');
   const redirectLabelInput = useRef<HTMLInputElement>(null);
@@ -443,6 +472,10 @@ export function ComposerForm({
     [redirectBlock, redirectOpen, redirectForm],
   );
   const redirectInvalid = redirectOutcome.status === 'invalid';
+  const destinationError =
+    redirectOutcome.status === 'invalid' && redirectOutcome.destinationIssue
+      ? t(`composer.redirect.errors.${redirectOutcome.destinationIssue}`)
+      : undefined;
 
   // Focus follows the block: the label field when it opens, the "Adicionar botão" row when it collapses.
   useEffect(() => {
@@ -459,7 +492,7 @@ export function ComposerForm({
 
   /** Local until the screen's own submit: clears the fields, collapses, announces, returns focus. No dialog. */
   const removeRedirect = () => {
-    setRedirectForm(EMPTY_REDIRECT_FORM);
+    setRedirectForm(initialRedirectForm);
     setRedirectAnnouncement(t('composer.redirect.removed'));
     redirectFocus.current = true;
     setRedirectOpen(false);
@@ -1267,19 +1300,66 @@ export function ComposerForm({
                   }
                   inputRef={redirectLabelInput}
                 />
-                <RedirectLinkField
-                  id="composer-redirect-link"
-                  label={t('composer.redirect.destination.linkLabel')}
-                  placeholder={t('composer.redirect.destination.linkPlaceholder')}
-                  helper={t('composer.redirect.destination.linkHelper')}
-                  value={redirectForm.linkUrl}
-                  onChange={(linkUrl) => setRedirectForm((previous) => ({ ...previous, linkUrl }))}
-                  error={
-                    redirectOutcome.status === 'invalid' && redirectOutcome.destinationIssue
-                      ? t(`composer.redirect.errors.${redirectOutcome.destinationIssue}`)
-                      : undefined
+                {/* A-UI-14: each segment keeps its own value in state; only the chosen kind is read. */}
+                <SegmentedControl
+                  label={t('composer.redirect.destination.group')}
+                  wrap
+                  options={[
+                    { value: 'page', label: t('composer.redirect.destination.page') },
+                    { value: 'link', label: t('composer.redirect.destination.link') },
+                  ]}
+                  value={redirectForm.kind}
+                  onChange={(value) =>
+                    setRedirectForm((previous) => ({
+                      ...previous,
+                      kind: value === 'page' ? 'page' : 'link',
+                    }))
                   }
                 />
+                {redirectForm.kind === 'page' ? (
+                  <RedirectPageField
+                    id="composer-redirect-page"
+                    label={t('composer.redirect.destination.pageLabel')}
+                    placeholder={t('composer.redirect.destination.pagePlaceholder')}
+                    helper={t('composer.redirect.destination.pageHelper')}
+                    value={redirectForm.pageKey}
+                    onChange={(pageKey) =>
+                      setRedirectForm((previous) => ({ ...previous, pageKey }))
+                    }
+                    options={availablePages.map((page) => ({ key: page.key, text: page.label }))}
+                    error={destinationError}
+                  />
+                ) : (
+                  <RedirectLinkField
+                    id="composer-redirect-link"
+                    label={t('composer.redirect.destination.linkLabel')}
+                    placeholder={t('composer.redirect.destination.linkPlaceholder')}
+                    helper={t('composer.redirect.destination.linkHelper')}
+                    value={redirectForm.linkUrl}
+                    onChange={(linkUrl) =>
+                      setRedirectForm((previous) => ({ ...previous, linkUrl }))
+                    }
+                    error={destinationError}
+                  />
+                )}
+                {/* UI-D-968: the member's own row in its inert mode, drawn only when the button is complete. */}
+                {redirectOutcome.status === 'complete' ? (
+                  <fieldset
+                    aria-label={t('composer.redirect.preview.group')}
+                    className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0"
+                  >
+                    <RedirectRow
+                      mode="preview"
+                      label={redirectOutcome.value.label}
+                      href=""
+                      external={redirectOutcome.value.destinationKind === 'link'}
+                      newTabLabel=""
+                    />
+                    <p className="text-xs font-normal text-text-tertiary">
+                      {t('composer.redirect.preview.caption')}
+                    </p>
+                  </fieldset>
+                ) : null}
               </div>
             ) : (
               pickerRow(

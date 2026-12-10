@@ -1,6 +1,7 @@
 'use client';
 
 import { cn, Input } from '@rede-social/ui';
+import { ChevronDown } from 'lucide-react';
 import type { Ref } from 'react';
 
 /**
@@ -106,6 +107,79 @@ export function RedirectLinkField({
       <p id={helperId} className="text-xs text-text-tertiary">
         {helper}
       </p>
+    </div>
+  );
+}
+
+export interface RedirectPageFieldProps {
+  id: string;
+  label: string;
+  placeholder: string;
+  helper: string;
+  /** The chosen page key, or the empty string for the placeholder. */
+  value: string;
+  onChange: (value: string) => void;
+  /** The pages offered, already filtered and labelled by the host, in the order to show. */
+  options: { key: string; text: string }[];
+  error?: string | undefined;
+}
+
+/**
+ * The page picker: the native styled `<select>` of the Explorar banner (first option the placeholder). The admin never
+ * types a path; the host decides which pages are listed (D-973) and the API refuses an unavailable one on the write.
+ */
+export function RedirectPageField({
+  id,
+  label,
+  placeholder,
+  helper,
+  value,
+  onChange,
+  options,
+  error,
+}: RedirectPageFieldProps) {
+  const helperId = `${id}-helper`;
+  const errorId = `${id}-error`;
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-sm font-normal text-text-secondary">
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          id={id}
+          name="redirect-page"
+          value={value}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={[helperId, error ? errorId : null].filter(Boolean).join(' ')}
+          onChange={(event) => onChange(event.target.value)}
+          className={cn(
+            'w-full min-w-0 appearance-none rounded-xl border border-border bg-bg-input py-3 pr-10 pl-4 text-base text-text transition-colors',
+            'focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20',
+            error && 'border-danger focus:border-danger focus:ring-danger/20',
+          )}
+        >
+          <option value="">{placeholder}</option>
+          {options.map((option) => (
+            <option key={option.key} value={option.key}>
+              {option.text}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden
+          size={18}
+          className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-text-tertiary"
+        />
+      </div>
+      <p id={helperId} className="text-xs text-text-tertiary">
+        {helper}
+      </p>
+      {error ? (
+        <p id={errorId} role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
