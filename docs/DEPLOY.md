@@ -7047,3 +7047,209 @@ web step: load Explorar as a member on the web of the previous release; it must 
 ### Manual proofs (hosted)
 
 See the ledger named at the top. A row becomes `passed` only with the evidence you paste and your own date.
+
+## Phase 12.10 release (post redirect button)
+
+**Every step below is run by the developer, by hand, in this order.** No plan has run any of them: an agent pushed,
+deployed and applied nothing of Phase 12.10 to a hosted project, and no agent touches homolog or production. No command
+here prints a secret. Phase 12.10 ships ON TOP of the Phase 12.9 release (post Explorar banner) and of every release
+above it. It is **expand-only**: ONE migration, `20261210212119_redirect_button_columns.sql`, adds six nullable columns
+(four on `feed_posts`, two on `stories`) and ten CHECK constraints, each added `NOT VALID` and then validated in the same
+file; nothing that exists is altered, dropped, renamed, re-typed or made mandatory, and no row of any table is rewritten.
+The proofs only the owner can run (the sketch 031 approval record and the defaults A-UI-1 to A-UI-14, the label and
+chevron contrast under every brand preset, a real phone for the post row, the story pill, the story composer row and the
+sheet over the keyboard, the screen-reader names, the "Concluir" word, the single-spec Playwright run, the whole pgTAP
+suite and the touched integration files on a clean and correctly seeded local database, the full `pnpm verify`, every
+hosted release step and the first-day checks, the module-off then on behaviour, a tenant move that carries the columns,
+the old-web and new-web windows, and the planner's decisions you may overturn) are in the ledger
+`.planning/phases/12.10-botao-de-redirecionamento-em-posts-e-stories/12.10-MANUAL-PROOFS.md`; it ships with every row
+`pending`, and a row becomes `passed` only with the evidence you paste and your own date.
+
+**No tenant sees any change on the day of the release.** Every stored button is empty, the API leaves the `redirect` key
+out of every answer of a post or story that has none, and the screens that add a button exist only in the new web, for
+the administrator. A button appears only after an administrator, in the post composer or the story composer, adds one and
+publishes.
+
+**The design gate.** Every web plan of this phase (plans 06 to 12) refused to run until sketch 031 carried
+`approved: true`. No plan of this phase wrote that line and none touched `.planning/sketches/`: it carries your
+provisional approval of 2026-12-10 (commit f1f12d3e), the same kind as sketches 028 to 030, and the designer's review is
+still pending. It is not a hands-on approval of the shipped screens, and the ledger holds your record of it.
+
+### What ships
+
+- **One migration** (`supabase/migrations/20261210212119_redirect_button_columns.sql`, generated, in the TENANT set,
+  applied to every tenant project; it is not in the central set and the central project holds no table of this phase):
+  `feed_posts` gains `redirect_label`, `redirect_kind`, `redirect_page_key` and `redirect_url`; `stories` gains
+  `redirect_label` and `redirect_url`; six CHECK constraints on the posts (label length and no line break, the
+  destination shape, all-or-none, the https shape of the link, the page key shape, a button only on a `tenant` audience
+  row) and four on the stories (the same label, link, all-or-none and audience rules). Every constraint is added
+  `NOT VALID` and validated afterwards, so no long lock is taken and a project that already holds posts is checked once.
+  The member update door stays shut by the EXISTING allow-list guards (a member writing a button column is refused with
+  42501), and no new table, policy, grant or trigger exists.
+- **The API and the worker (one image, deployed together).** No new permission, queue, job name, push hint, Realtime topic,
+  package, credential or environment variable. The post create body (`POST /v1/feed/posts`) and update body
+  (`PATCH /v1/feed/posts/{postId}`) take ONE nested optional key `redirect`; the story publish body
+  (`POST /v1/stories`) takes the same key in its story form (an https link only). The post and story answers carry
+  `redirect` (`{ label, href, external }` for a post, `{ label, href }` for a story) only when a button exists and, for a
+  page button, only while the page's module is on. The administrator author's single-post read (`GET
+  /v1/feed/posts/{postId}`) also carries `redirectDraft`, the pre-fill of the edit screen. A new read,
+  `GET /v1/feed/redirect-pages`, lists the closed set of app pages a button may name and whether each is on, for an
+  administrator only (`feed.post.manage`; a member and a support user are refused 403). A non-administrator naming the
+  key at all, a button or an explicit null, is refused 400 with `details.member = member_no_redirect` before any write.
+  The worker has no source change of its own; it is rebuilt from the same image build so the two never differ.
+- **The web.** The "Adicionar botão" block of the post composer and of the edit screen (administrator only), the row under
+  the caption of a post card and of the post page (a plain same-tab anchor for an app page, a new-tab anchor with
+  `rel="noopener noreferrer"` for a link), the "Botão" row and sheet of the story composer, the pill over the story in
+  the viewer (a tap pauses the story and opens the link in a new tab), the "Com botão" marker in the administrator's story
+  history, and the catalog strings under `feed.composer.redirect`, `feed.card.redirectNewTab`, `stories.publish.redirect`,
+  `stories.viewer.redirectNewTab` and `stories.history.hasRedirect`.
+- **No new module key and no platform toggle.** A post button needs `feed`; a story button needs `stories`; a tenant with
+  either off has no surface for it.
+- **The expand-only grep prints NOTHING** (this phase has no allowed destructive statement):
+  `grep -inE 'drop (table|column)|rename|set not null|alter column .* type' supabase/migrations/*redirect_button*.sql`.
+- **Local checks that need no project** (a9aafe31 is the last commit before the phase's plans):
+  `git log --diff-filter=ACMR --name-only --format= a9aafe31..HEAD -- supabase/migrations` lists exactly the file above
+  plus its snapshot and the journal; `pnpm db:generate` and `pnpm db:generate:central` print `No schema changes`;
+  `pnpm db:migrate-all -- --dry-run` lists the pending version per project and writes nothing. Every local command of this
+  phase carried `--local`: a `supabase` command without it would reach the hosted project the CLI is linked to.
+
+### Read-only check on EVERY hosted project (run before anything else)
+
+Run these on each hosted tenant project, **including the one that holds several tenants (project 0)**, in the Supabase
+SQL editor or with `psql` and a read-only role. They only read. Paste the shapes and counts in the ledger; never a project
+reference, a tenant name or a member's e-mail.
+
+```sql
+-- A. Do the columns already exist on the project? (expected before the release: no row)
+select table_name, column_name from information_schema.columns
+ where table_schema = 'public' and column_name like 'redirect\_%' order by table_name, column_name;
+-- B. Is the version already recorded? (expected before the release: no row)
+select version from supabase_migrations.schema_migrations where version = '20261210212119';
+```
+
+If query A returns a row (a project that already took the migration), run queries C to E of "After the migration" first.
+The central project needs no check.
+
+### Order
+
+1. **Migrations** on every tenant database first (project 0 included), through the ledgered fan-out (the Phase 09.2
+   Cloud Run Job `migrateAll`, databases before the services). The runner is serialised per database and idempotent, so a
+   re-run is safe and reports nothing pending. **The whole set runs in one sitting through `pnpm db:migrate-all`, one
+   project at a time, and never two runs at once.**
+2. **API and worker** second, together, from the same image build, once every project is current.
+3. **Web** last, once the new API answers.
+
+**Why the web goes last.** The authoring screens exist only in the new web, so no button can exist until the web ships;
+the web last order therefore guarantees that, whenever a button exists, the API and the database already carry it. The two
+strict parse sites of the web (`feedPostSchema` in `apps/web/lib/feed.ts`, `storySummarySchema` in
+`apps/web/lib/stories.ts`) are `.strict()` objects: an answer that carries an unknown `redirect` key is REFUSED by a web
+of the previous release (window 6 below). The new contracts declare `redirect` optional and the API omits the key for
+a post or story with no button, so a web of either release parses today's answers whatever the API is.
+
+**How this maps onto the shipped pipeline.** One push to `master` starts the Vercel production build of the web and the
+API workflow (`.github/workflows/deploy-api.yml`) side by side; the workflow, once it passes `checks` and the single
+`production` approval, runs the migrations, then the migrate Job, then the API, then the worker. **Web last is NOT
+guaranteed by the pipeline**: Vercel builds on the push without waiting for your approval, so the web is normally live
+first. That is window 3 below, which is harmless: an administrator sees the new block but a button cannot be published
+until the API step is done, and members see today's feed. Give the `production` approval without delay.
+
+### What each window does
+
+| Window | What happens | Failing part |
+|--------|--------------|--------------|
+| Window 1: migrations applied, old API and old web | Nothing changes: nothing in the old API or web names the new columns. | None. |
+| Window 2: new API, old web, no button yet | Nothing changes on screen. The API leaves `redirect` out of every answer of a post or story with no button, so the old web's strict parse sees exactly today's shape. | None visible. |
+| Window 3: new web, old API | Members see today's feed and strip (the new web reads `redirect` as optional). An administrator's composer shows the "Adicionar botão" block, but the page list read answers 404 (the web turns it into an empty list and logs one line with a status and an error name only, so the picker offers nothing and the external link still types), and a publish that carries a button is refused 400 by the old API's strict body; the typed values stay on the screen and nothing is stored. | The administrator's button, until the API step ends. |
+| Window 4: new API against an UNMIGRATED database | The new code reads the new columns; the schema gate holds that project out `updating` instead of letting a member meet the error. | Everything of that tenant. **Never release the API before the migrations reach every project.** |
+| Window 5: all three live | The button works for every tenant with `feed` (posts) and `stories` (stories) on. | None. |
+| Window 6: the WEB rolled back (or held back) AFTER a button exists | The old web's strict parse refuses every feed page, post page or story strip whose answer holds a post or story with a button: the feed list, the post page and the story strip of that tenant fail to render until the button is gone or the web is current again. | The feed and the strip of every tenant that has a button. **Never roll the web back alone once a button exists.** |
+| Window 7: the API rolled back while the web stays | The old API ignores the columns and never emits `redirect`, so every answer is today's shape: no row, no pill, no error. The stored buttons stay in the database untouched. The administrator's publish with a button is refused as in window 3. | None visible. |
+| Window 8: a member's tab open from before the release, after the first button | The two parse sites run only in the web's server code (route handlers, server components and server actions; no client component imports either schema), and the card's data is built field by field by the web's view code, so the old page in the tab never meets the new key; its next server call is served by the new web. The browser may ask for a reload after a deploy like after any web deploy. | None specific to this phase. |
+
+**The safe rollback after a button exists** is to roll the API back WITH the web (window 7 for the API alone is safe, so
+the pair is safe), or, if only the web must go back, to clear the buttons first. The hand statement, run on the project
+that holds the tenant, one tenant at a time with its id filled in by you (never a project-wide update; the CHECK
+constraints require the columns to clear together, so each statement names all of them):
+
+```sql
+update public.feed_posts
+   set redirect_label = null, redirect_kind = null, redirect_page_key = null, redirect_url = null
+ where tenant_id = '<tenant id>'::uuid and redirect_label is not null;
+update public.stories
+   set redirect_label = null, redirect_url = null
+ where tenant_id = '<tenant id>'::uuid and redirect_label is not null;
+```
+
+This erases the buttons of that tenant for good (the posts and stories stay); take the counts first with the two `select
+count(*)` forms of the same filters and paste the counts, never the labels or addresses, in the ledger.
+
+- **A project that is down while the others are migrated** catches up on its next migrate run: the file is expand-only
+  and independent of the code, applied once per project by the Supabase history, and a second run applies nothing.
+- **Two runs of `db:migrate-all` must never overlap** (the same rule as every migration release above).
+
+### Per-tenant effect
+
+- **A page button** is not returned to members while its page's module is off for the tenant (the row disappears, the
+  post stays) and returns the moment the module is switched on. The five pages are the Loja, Eventos, Cursos, Comunidades
+  and Reels pages. The administrator's edit screen says the page is off and keeps the button.
+- **An external link button** is never dropped by a module flag.
+- **A tenant with `feed` off** has no post button surface and a tenant with `stories` off has no story button surface;
+  the module guards of the existing routes answer as they do today.
+- **Other tenants never see it:** every read takes the tenant from the session, and the columns sit on rows that already
+  carry `tenant_id` and its row level security.
+- **A button follows its story into a highlight** (the highlight's items read the same column); removing a post button
+  changes nothing else of the post except the edited marker. A story's button is fixed at publish (no story edit route).
+- **A tenant move** copies rows by introspecting columns, so the six columns travel with their rows; no move code names
+  them.
+
+### Rollback limit
+
+- **Migrations are never rolled back** (forward-only; there is no down migration). A fix is a new migration.
+- **Rolling the API back below this phase** leaves the columns and every stored button in place and unread (window 7).
+  Rolling the web back is safe only before the first button exists, or after the buttons are cleared (window 6).
+- Nothing of this phase counts taps or views, so there is no data to preserve beyond the buttons themselves.
+
+### After the migration: read-only checks (every project)
+
+```sql
+-- C. The six columns exist and are nullable. Expected: six rows, all YES.
+select table_name, column_name, is_nullable from information_schema.columns
+ where table_schema = 'public' and column_name like 'redirect\_%' order by table_name, column_name;
+-- D. The ten constraints exist and are validated. Expected: ten rows, convalidated t.
+select conrelid::regclass as table_name, conname, convalidated from pg_constraint
+ where conname like '%\_redirect\_%\_chk' order by 1, 2;
+-- E. No row of either table has a button on the day of the release. Expected: 0 and 0.
+select (select count(*) from public.feed_posts where redirect_label is not null) as posts_with_button,
+       (select count(*) from public.stories where redirect_label is not null) as stories_with_button;
+```
+
+None of these prints a secret, a member's e-mail or a project reference.
+
+### After the release: first-day checks
+
+Do these on a hosted tenant with `feed` and `stories` on, once all three steps are live, as an observation each:
+
+1. The six columns and ten validated constraints exist and no button is stored yet (queries C to E).
+2. As the tenant's administrator, the post composer offers "Adicionar botão" and the story composer offers the "Botão" row;
+   as a member of the same tenant, neither does.
+3. An administrator publishes a text-only post with a button to an app page and another with an external link; a member
+   sees the row under the caption; the page button opens in the same tab without opening the post, and the link button
+   opens a new tab on a real phone (the ledger row).
+4. An administrator publishes a story with a button; a member sees the pill, a tap pauses the story and opens the link in a
+   new tab, and the administrator's history shows the "Com botão" marker.
+5. Switching the destination page's module off hides the page row for members and switching it back on returns it.
+6. The admin-only page list answers an administrator and refuses a member (403).
+7. A member's forged write that names a button is refused (400, `member_no_redirect`) and stores nothing.
+8. A member of ANOTHER tenant sees no button.
+
+### Smoke checks (on the homolog host once it serves this release)
+
+On a homolog tenant with `feed` and `stories` on, one administrator and one member, on a phone and on a desktop browser
+(the real-device walks are ledger rows). The single-spec Playwright run
+(`playwright test e2e/redirect-button.spec.ts` on the phone project, local stack only) is the owner's, on a machine whose
+browser matches Playwright.
+
+### Manual proofs (hosted)
+
+See the ledger `12.10-MANUAL-PROOFS.md` named at the top. A row becomes `passed` only with the evidence you paste and your
+own date.
