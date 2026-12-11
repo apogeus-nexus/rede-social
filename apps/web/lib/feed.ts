@@ -22,7 +22,7 @@ import {
   type PostLockedAuthor,
   postLockedAuthorSchema,
   REPLIES_PAGE_SIZE,
-  type UpdatePost,
+  type UpdatePostInput,
 } from '@rede-social/module-feed/contracts';
 import { redirect } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
@@ -433,7 +433,7 @@ export async function createPost(input: CreatePostInput): Promise<FeedPost> {
  * the form loading and the save (T-04-57). The authority is the API's own `author_user_id`
  * predicate; nothing here decides it.
  */
-export async function updatePost(postId: string, input: UpdatePost): Promise<FeedPost> {
+export async function updatePost(postId: string, input: UpdatePostInput): Promise<FeedPost> {
   const res = await apiFetch(`/v1/feed/posts/${encodeURIComponent(postId)}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },

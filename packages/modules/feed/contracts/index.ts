@@ -640,6 +640,12 @@ export const updatePostSchema = z
     }
   });
 export type UpdatePost = z.infer<typeof updatePostSchema>;
+/**
+ * 12.10-09: the update body AS IT TRAVELS (the schema's INPUT side), for the same reason as `CreatePostInput`: the
+ * button's parse output is the stored shape and the API validates the input form. `redirect` ABSENT leaves the stored
+ * button alone, `null` removes it, an object replaces it.
+ */
+export type UpdatePostInput = z.input<typeof updatePostSchema>;
 
 /**
  * 12.10 (D-982, REDIR-16): what a READER of a post receives of its button, and nothing more: the label, the resolved

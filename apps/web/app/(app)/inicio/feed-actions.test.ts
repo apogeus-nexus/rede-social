@@ -243,14 +243,14 @@ describe('updatePostAction - the button (12.10-09)', () => {
       redirect: {
         label: '  Ver   a loja ',
         destinationKind: 'page',
-        pageKey: 'store',
+        pageKey: 'loja',
         linkUrl: 'https://x.com',
       },
     });
     expect(sent().redirect).toEqual({
       label: 'Ver a loja',
       destinationKind: 'page',
-      pageKey: 'store',
+      pageKey: 'loja',
     });
   });
 

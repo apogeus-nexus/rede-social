@@ -33,10 +33,12 @@ import {
 import { commentView, postAdminLabel, postCardView } from '@/lib/feed-view';
 import {
   asMediaIssue,
+  asRedirectIssue,
   attemptPostWrite,
   isRefusedWrite,
   type PostDeleteResult,
   type PostWriteResult,
+  redirectToWire,
 } from '@/lib/feed-write';
 import { primaryHostOrigin } from '@/lib/tenant-host';
 
@@ -275,11 +277,27 @@ export async function updatePostAction(postId: string, input: unknown): Promise<
   if (!body.success) {
     const media = body.error.issues.map((issue) => asMediaIssue(issue.message)).find(Boolean);
     if (media) return { ok: false, code: media };
+    // 12.10-09 (D-968, REDIR-28, T-12.10-44): a button the shared update schema refused, named by the kernel's closed
+    // word, so a typed but invalid button is reported as itself and not as an empty post. AFTER the media words and
+    // BEFORE `empty_post`; nothing of the typed label or address travels.
+    const redirectWord = body.error.issues
+      .map((issue) => asRedirectIssue(issue.message))
+      .find(Boolean);
+    if (redirectWord) return { ok: false, code: 'redirect', redirect: redirectWord };
     const empty = body.error.issues.some((issue) => issue.message === 'empty_post');
     return { ok: false, code: empty ? 'empty_post' : 'generic' };
   }
 
-  const { result, refusal } = await attemptPostWrite(() => updatePost(id.data, body.data));
+  // 12.10-09 (D-980, D-981, REDIR-11, REDIR-12): the PATCH carries the button with its own semantics: the key ABSENT
+  // leaves the stored button alone, `null` removes it, an object replaces it. The parse OUTPUT holds the button in its
+  // stored shape, which the API's strict input rule refuses, so it travels mapped back to input form.
+  const { redirect: button, ...rest } = body.data;
+  const wire =
+    button === undefined
+      ? rest
+      : { ...rest, redirect: button === null ? null : redirectToWire(button) };
+
+  const { result, refusal } = await attemptPostWrite(() => updatePost(id.data, wire));
   // The edited caption has to reach every server-rendered read of it, including the post's own
   // page, which a member may already be holding a share link to.
   if (result.ok) {

@@ -1,5 +1,10 @@
-import { REDIRECT_ISSUE_SET, type RedirectIssue } from '@rede-social/contracts/redirect-button';
 import {
+  REDIRECT_ISSUE_SET,
+  type RedirectIssue,
+  type RedirectPostInput,
+} from '@rede-social/contracts/redirect-button';
+import {
+  type CreatePostInput,
   FEED_COMMUNITY_ISSUE_SET,
   FEED_MEDIA_ISSUES,
   FEED_MEMBER_ISSUES,
@@ -204,4 +209,19 @@ export async function attemptPostWrite(
     if (!refusal) console.error('feed.post.write_failed', { error: String(error) });
     return { result: { ok: false, code: 'generic' }, refusal };
   }
+}
+
+/**
+ * 12.10-08 / 12.10-09 (the latent wire-shape bug): the shared create and update schemas OUTPUT the button in its STORED
+ * shape (`{ label, kind, pageKey, linkUrl }`), but the API validates the INPUT shape (`destinationKind`, strict), so a
+ * parse output forwarded as it is would make the API refuse every button as `incomplete`. This maps a parsed button
+ * back to input form for BOTH actions: the label as the kernel normalised it, `destinationKind`, and ONLY the chosen
+ * kind's value.
+ */
+export function redirectToWire(
+  button: RedirectPostInput,
+): NonNullable<CreatePostInput['redirect']> {
+  return button.kind === 'page'
+    ? { label: button.label, destinationKind: 'page', pageKey: button.pageKey }
+    : { label: button.label, destinationKind: 'link', linkUrl: button.linkUrl };
 }
