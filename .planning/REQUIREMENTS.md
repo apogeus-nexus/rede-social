@@ -713,18 +713,18 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [x] **REDIR-18**: the post card renders the row on Início, Explorar, a community's feed, the post page and the search results, and does not render it on the profile publications grid tile or on Reels *(D-971)*
 - [x] **REDIR-19**: the row is its own single anchor; a tap on it never also opens the post; an app page opens in the same tab and an external link has `target="_blank"`, `rel="noopener noreferrer"` and a visually hidden new-tab suffix *(D-970, D-972)*
 - [x] **REDIR-20**: the row sits under the visual band (gallery or video) when the post has one and under the caption when it has none *(D-970)*
-- [ ] **REDIR-21**: the admin publishes a story with a label (at most 24) and an https link, from the story composer's "Botão" row and sheet; the strip, `/stories/[storyId]`, a highlight and the admin's history all return `redirect { label, href }` for it *(D-974, D-979)*
-- [ ] **REDIR-22**: a half-filled story button, a non-https link, a link with userinfo or whitespace and a label over 24 are refused by the contract, the API, the table and the composer's own rule (which agrees with the kernel on every case); nothing is stored *(D-974)*
-- [ ] **REDIR-23**: a member's story publish that names a button is refused with 400 `VALIDATION_FAILED` and `details.story = member_no_redirect`; no row is written, and the story composer has no row for a member *(D-966, D-967)*
+- [x] **REDIR-21**: the admin publishes a story with a label (at most 24) and an https link, from the story composer's "Botão" row and sheet; the strip, `/stories/[storyId]`, a highlight and the admin's history all return `redirect { label, href }` for it *(D-974, D-979)*
+- [x] **REDIR-22**: a half-filled story button, a non-https link, a link with userinfo or whitespace and a label over 24 are refused by the contract, the API, the table and the composer's own rule (which agrees with the kernel on every case); nothing is stored *(D-974)*
+- [x] **REDIR-23**: a member's story publish that names a button is refused with 400 `VALIDATION_FAILED` and `details.story = member_no_redirect`; no row is written, and the story composer has no row for a member *(D-966, D-967)*
 - [x] **REDIR-24**: the table refuses the member lane that sets the story button columns (the update guard is an allow-list and an insert CHECK ties the button to `visibility = 'tenant'`) *(D-967)*
-- [ ] **REDIR-25**: no route and no web action edits a published story: the button is fixed at publish, a wrong link is fixed by deleting the story and publishing again, and the admin's history marks the stories that carry a button *(D-978)*
+- [x] **REDIR-25**: no route and no web action edits a published story: the button is fixed at publish, a wrong link is fixed by deleting the story and publishing again, and the admin's history marks the stories that carry a button *(D-978)*
 - [x] **REDIR-26**: the story pill is a sibling OUTSIDE the gesture stage; a tap on it neither advances nor goes back, pauses the story and opens the link in a new tab with `rel="noopener noreferrer"`, and the pause is released when the member returns *(D-975, D-976)*
 - [x] **REDIR-27**: a story saved in a highlight keeps its button: the highlight read and the highlight viewer return the same `redirect` *(D-979)*
-- [ ] **REDIR-28**: the "Botão" row and sheet of the story composer and the "Botão" block of the post composer and edit screen are drawn for the administrator only; the block is all or none, a refusal keeps every typed value and names the field, and "Remover botão" is local until the screen's own submit *(D-966, D-967, D-977, D-980)*
+- [x] **REDIR-28**: the "Botão" row and sheet of the story composer and the "Botão" block of the post composer and edit screen are drawn for the administrator only; the block is all or none, a refusal keeps every typed value and names the field, and "Remover botão" is local until the screen's own submit *(D-966, D-967, D-977, D-980)*
 - [x] **REDIR-29**: the Explorar banner's behaviour and tests are unchanged after the shared rule is lifted to the kernel: names, limits, issue words and parse results of the banner are identical *(D-968)*
 - [x] **REDIR-30**: the destination rule has ONE definition (the kernel); `feed`, `stories` and `social` import it from there and no module imports another *(MOD-01..05)*
-- [ ] **REDIR-31**: a post or a story without a button reads and renders exactly as today: the `redirect` key is OMITTED, never null *(D-982)*
-- [ ] **REDIR-32**: an older web against the new API and a newer web against an older API keep working: the new read keys are optional on parse and a missing key reads as "no button" *(D-982)*
+- [x] **REDIR-31**: a post or a story without a button reads and renders exactly as today: the `redirect` key is OMITTED, never null *(D-982)*
+- [x] **REDIR-32**: an older web against the new API and a newer web against an older API keep working: the new read keys are optional on parse and a missing key reads as "no button" *(D-982)*
 - [ ] **REDIR-33**: a tenant move carries the button columns with their rows and no other surface (share link, notification, push text, search snippet) carries the button *(D-982)*
 - [x] **REDIR-34**: the post's button reaches the edit screen only for an `admin_tenant` who can manage the post, as `redirectDraft` on the detail read, stating which saved page is switched off; no member receives it *(D-980)*
 - [x] **REDIR-35**: `GET /v1/feed/redirect-pages` answers the pages `{ key, available }` in list order to the administrator only (a member or support user is 403), with `Cache-Control: no-store`, has its isolation-inventory entry and case, and feeds the composer's page picker *(D-967, D-973)*
@@ -1636,18 +1636,18 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-18 | Phase 12.10 (plan 06) | Complete |
 | REDIR-19 | Phase 12.10 (plan 06) | Complete |
 | REDIR-20 | Phase 12.10 (plan 06) | Complete |
-| REDIR-21 | Phase 12.10 (plans 04, 10, 11, 12) | Pending |
-| REDIR-22 | Phase 12.10 (plans 01, 02, 04, 11, 12) | Pending |
-| REDIR-23 | Phase 12.10 (plans 04, 11, 12) | Pending |
+| REDIR-21 | Phase 12.10 (plans 04, 10, 11, 12) | Complete |
+| REDIR-22 | Phase 12.10 (plans 01, 02, 04, 11, 12) | Complete |
+| REDIR-23 | Phase 12.10 (plans 04, 11, 12) | Complete |
 | REDIR-24 | Phase 12.10 (plan 02) | Complete |
-| REDIR-25 | Phase 12.10 (plans 04, 12) | Pending |
+| REDIR-25 | Phase 12.10 (plans 04, 12) | Complete |
 | REDIR-26 | Phase 12.10 (plan 10) | Complete |
 | REDIR-27 | Phase 12.10 (plans 04, 10) | Complete |
-| REDIR-28 | Phase 12.10 (plans 07, 08, 09, 11, 12) | Pending |
+| REDIR-28 | Phase 12.10 (plans 07, 08, 09, 11, 12) | Complete |
 | REDIR-29 | Phase 12.10 (plan 01) | Complete |
 | REDIR-30 | Phase 12.10 (plan 01) | Complete |
-| REDIR-31 | Phase 12.10 (plans 03, 04, 06, 10, 12) | Pending |
-| REDIR-32 | Phase 12.10 (plans 03, 04, 06, 08, 09, 10, 12) | Pending |
+| REDIR-31 | Phase 12.10 (plans 03, 04, 06, 10, 12) | Complete |
+| REDIR-32 | Phase 12.10 (plans 03, 04, 06, 08, 09, 10, 12) | Complete |
 | REDIR-33 | Phase 12.10 (plans 02, 13) | Pending |
 | REDIR-34 | Phase 12.10 (plans 05, 09) | Complete |
 | REDIR-35 | Phase 12.10 (plans 05, 08) | Complete |

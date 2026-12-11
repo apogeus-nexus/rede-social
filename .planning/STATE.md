@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.10"
 current_phase_name: Botão de redirecionamento em posts e stories
-current_plan: 12
+current_plan: 13
 status: executing
-stopped_at: Completed 12.10-09-PLAN.md
-last_updated: "2026-12-11T11:06:17.470Z"
+stopped_at: Completed 12.10-12-PLAN.md
+last_updated: "2026-12-11T11:13:31.409Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.10 execution started
-state_head: e00ca005d26641fb9c7678353f0b2fd7ee0ea6ed
+state_head: 68c3ebd09fd49e63243a7c5f40d347dd9dd066cd
 progress:
   total_phases: 41
   completed_phases: 0
   total_plans: 594
-  completed_plans: 564
+  completed_plans: 565
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.10 (Botão de redirecionamento em posts e stories) — EXECUTING
-Current Plan: 12
+Current Plan: 13
 Total Plans in Phase: 13
-Plan: 12 of 13
+Plan: 13 of 13
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 12.10 execution started
 
@@ -463,6 +463,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.10 P08 | 9 min | 3 tasks | 12 files |
 | Phase 12.10 P11 | 9 min | 2 tasks | 7 files |
 | Phase 12.10 P09 | 11 min | 3 tasks | 14 files |
+| Phase 12.10 P12 | 24 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -1315,6 +1316,7 @@ Recent decisions affecting current work:
 - [Phase 12.10]: 12.10-10: story pill = brand buttonClasses md + rounded-full max-w-full h-auto min-h-11 py-2 (sketch addition); one linkPaused source OR-ed into paused, released by visibility, window focus, a skip and unmount; storyViewerItem is the one place the wire redirect enters the viewer — Keeps the pill outside the gesture stage and the button identical on every story surface
 - [Phase 12.10]: 12.10-07: the post button block is create-only until plan 09; the create action gets the button as typed (destinationKind), the server action's second hop is plan 08's to fix
 - [Phase 12.10]: 12.10-09: the update PATCH names redirect only when the button changed (input-form object, null after a removal, absent otherwise); redirectToWire in lib/feed-write.ts is the one stored-to-input mapping for create and update
+- [Phase 12.10]: 12.10-12: the member word shows the frame card with the role sentence and no ring; page words and incomplete show card and ring only; the history marker separator is a hairline span — A member has no row to ring; a story has no page picker; Biome noJsxLiterals refuses a text separator
 
 ### Pending Todos
 
@@ -1466,6 +1468,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11T11:06:13.222Z
-Stopped at: Completed 12.10-09-PLAN.md
+Last session: 2026-12-11T11:13:31.008Z
+Stopped at: Completed 12.10-12-PLAN.md
 Resume file: None

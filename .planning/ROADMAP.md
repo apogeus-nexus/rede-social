@@ -2597,7 +2597,7 @@ Plans:
 **Goal:** O admin do tenant adiciona um botão de redirecionamento a um post e a um story. No post o botão funciona como o do banner do Explorar (12.9): rótulo próprio e destino, link externo https ou página do app. No story o admin escolhe o texto do botão e a URL para onde ele leva. O membro toca no botão e é levado ao destino; post ou story sem botão ficam exatamente como hoje.
 **Requirements**: REDIR-01..REDIR-39 (the shared destination rule, the six button columns and the member-lane backstops, the admin-only write on posts and stories, the omit-not-null reads, the post card row, the story pill and composer sheet, the composer blocks and the history marker, the release notes, the sketch gate and the e2e spec)
 **Depends on:** Phase 12.9 (reaproveita a regra do botão do banner: rótulo, lista fechada de páginas, link https), Phase 05 (posts e stories), Phase 05.2 (stories)
-**Plans:** 11/13 plans executed
+**Plans:** 12/13 plans executed
 
 Plans:
 
@@ -2629,7 +2629,7 @@ Plans:
 **Wave 6** *(blocked on Wave 5 completion)*
 
 - [x] 12.10-09-PLAN.md — The post edit screen: draft pre-fill, update, removal and the page-off note
-- [ ] 12.10-12-PLAN.md — The story composer, part 2: the refusal UI and the history marker
+- [x] 12.10-12-PLAN.md — The story composer, part 2: the refusal UI and the history marker
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
