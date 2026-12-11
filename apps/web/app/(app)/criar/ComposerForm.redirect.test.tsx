@@ -841,3 +841,213 @@ describe('ComposerForm - the edit screen pre-fills the button (REDIR-34, REDIR-3
     expect(screen.queryByLabelText(redirect.label)).toBeNull();
   });
 });
+
+/** Plan 09 Task 2: the update semantics (omit, object, null), the change check and the page-off note. */
+const SAVE = composer.save as string;
+const saveButton = () => screen.getByRole('button', { name: SAVE }) as HTMLButtonElement;
+const SETTLE = { timeout: 5000 };
+const PAGE_OFF_SUFFIX = (page: string) =>
+  (redirect.destination as unknown as { pageOff: string }).pageOff.replace('{page}', page);
+const PAGE_OFF_NOTE = (page: string) =>
+  (redirect as unknown as { pageOffNote: string }).pageOffNote.replace('{page}', page);
+
+/** What the form handed the update action on its first call: [postId, body]. */
+const sentUpdate = () => (updatePost.mock.calls[0]?.[1] ?? {}) as Record<string, unknown>;
+
+function renderEdit(saved: typeof LINK_DRAFT | typeof PAGE_DRAFT | null, pages = PAGES) {
+  return render(
+    <ComposerForm
+      mode="edit"
+      postId="OLD_POST"
+      tenantName="Rede Demo"
+      initial={{ ...EDIT_BASE, redirect: saved }}
+      redirectPages={pages}
+    />,
+  );
+}
+
+async function save() {
+  fireEvent.click(saveButton());
+  await waitFor(() => expect(updatePost).toHaveBeenCalledTimes(1), SETTLE);
+}
+
+describe('ComposerForm - the update body names `redirect` only when the button changed (REDIR-11, D-980)', () => {
+  it('U1 (omit): a caption-only save on a post with a button sends no `redirect` key', async () => {
+    renderEdit(LINK_DRAFT);
+    typeCaption('Legenda nova');
+    await save();
+
+    expect(sentUpdate()).not.toHaveProperty('redirect');
+    expect(sentUpdate().caption).toBe('Legenda nova');
+  });
+
+  it('U1 (omit): the same on a post whose saved page is now off sends no key and the save is not blocked', async () => {
+    renderEdit({ ...PAGE_DRAFT, pageKey: 'eventos', pageAvailable: false });
+    typeCaption('Legenda nova');
+    expect(saveButton().disabled).toBe(false);
+    await save();
+
+    expect(sentUpdate()).not.toHaveProperty('redirect');
+  });
+
+  it('U1 (omit): a caption-only save on a post with no button sends no key either', async () => {
+    renderEdit(null);
+    typeCaption('Legenda nova');
+    await save();
+
+    expect(sentUpdate()).not.toHaveProperty('redirect');
+  });
+
+  it('U2 (object): editing the label sends the whole nested object in the input form', async () => {
+    renderEdit(LINK_DRAFT);
+    type(labelField(), 'Ver a oferta');
+    await save();
+
+    expect(sentUpdate().redirect).toEqual({
+      label: 'Ver a oferta',
+      destinationKind: 'link',
+      linkUrl: LINK,
+    });
+  });
+
+  it('U2 (object): switching a link button to a page sends the page key and no address', async () => {
+    renderEdit(LINK_DRAFT);
+    fireEvent.click(segment(redirect.destination.page));
+    fireEvent.change(pageSelect(), { target: { value: 'loja' } });
+    await save();
+
+    expect(sentUpdate().redirect).toEqual({
+      label: LABEL,
+      destinationKind: 'page',
+      pageKey: 'loja',
+    });
+  });
+
+  it('U2 (object): adding a button to a post that had none sends the nested object', async () => {
+    renderEdit(null);
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+    await save();
+
+    expect(sentUpdate().redirect).toEqual({ label: LABEL, destinationKind: 'link', linkUrl: LINK });
+  });
+
+  it('U3 (null, REDIR-12): "Remover botão" then save sends `redirect: null` and no other new key', async () => {
+    renderEdit(LINK_DRAFT);
+    typeCaption('Legenda nova');
+    fireEvent.click(screen.getByRole('button', { name: redirect.remove }));
+
+    // local until the screen's own submit: the block collapsed, the action was not called, no dialog
+    expect(updatePost).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText(redirect.label)).toBeNull();
+    expect(document.activeElement).toBe(addRow());
+    expect(screen.getByText(redirect.removed)).toBeTruthy();
+
+    await save();
+    expect(sentUpdate().redirect).toBeNull();
+    expect(Object.keys(sentUpdate()).sort()).toEqual(
+      ['attachmentAssetIds', 'caption', 'imageAssetIds', 'redirect', 'videoAssetId'].sort(),
+    );
+  });
+
+  it('U3 (null): removing then re-adding the identical button before saving sends no `redirect` key', async () => {
+    renderEdit(LINK_DRAFT);
+    typeCaption('Legenda nova');
+    fireEvent.click(screen.getByRole('button', { name: redirect.remove }));
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+    await save();
+
+    expect(sentUpdate()).not.toHaveProperty('redirect');
+  });
+
+  it('U3 (null): a post with no button offers no remove control', () => {
+    renderEdit(null);
+    expect(screen.queryByRole('button', { name: redirect.remove })).toBeNull();
+    fireEvent.click(addRow());
+    // the open block of a NEW button can still be taken back (the create screen's own control)
+    expect(screen.getByRole('button', { name: redirect.remove })).toBeTruthy();
+  });
+
+  it('U4 (half-filled): an edit that leaves the block half filled disables the save', () => {
+    renderEdit(LINK_DRAFT);
+    type(linkField(), '');
+
+    expect(screen.getByText(redirect.errors.linkRequired).getAttribute('role')).toBe('alert');
+    expect(saveButton().disabled).toBe(true);
+  });
+});
+
+describe('ComposerForm - an edited button counts in dirty (D-980)', () => {
+  it('Y1: an untouched pre-filled screen closes without the discard question', () => {
+    renderEdit(LINK_DRAFT);
+    fireEvent.click(screen.getByRole('button', { name: CLOSE }));
+    expect(screen.queryByText(DISCARD_TITLE)).toBeNull();
+  });
+
+  it('Y1: an edited button asks it', () => {
+    renderEdit(LINK_DRAFT);
+    type(labelField(), 'Ver a oferta');
+    fireEvent.click(screen.getByRole('button', { name: CLOSE }));
+    expect(screen.getByText(DISCARD_TITLE)).toBeTruthy();
+  });
+
+  it('Y1: a removed button asks it', () => {
+    renderEdit(LINK_DRAFT);
+    fireEvent.click(screen.getByRole('button', { name: redirect.remove }));
+    fireEvent.click(screen.getByRole('button', { name: CLOSE }));
+    expect(screen.getByText(DISCARD_TITLE)).toBeTruthy();
+  });
+
+  it('Y1: removing then restoring the identical button is not a change', () => {
+    renderEdit(LINK_DRAFT);
+    fireEvent.click(screen.getByRole('button', { name: redirect.remove }));
+    fireEvent.click(addRow());
+    type(labelField(), LABEL);
+    type(linkField(), LINK);
+    fireEvent.click(screen.getByRole('button', { name: CLOSE }));
+    expect(screen.queryByText(DISCARD_TITLE)).toBeNull();
+  });
+});
+
+describe('ComposerForm - a saved page that is now off (UI-D-969, D-973, UIC-E3)', () => {
+  const OFF = { ...PAGE_DRAFT, label: 'Ver eventos', pageKey: 'eventos', pageAvailable: false };
+
+  it('G1: the saved page stays selected with the catalog suffix, and the note names it in a status line', () => {
+    renderEdit(OFF);
+
+    expect(pageSelect().value).toBe('eventos');
+    expect(optionTexts()).toContain(PAGE_OFF_SUFFIX('Eventos'));
+    const note = screen.getByText(PAGE_OFF_NOTE('Eventos'));
+    expect(note.closest('[role="status"]')).not.toBeNull();
+    // neutral ink with a warning glyph: the sentence itself is never warning- or danger-coloured
+    expect(note.className).not.toMatch(/text-(warning|danger)/);
+    expect(note.closest('[role="status"]')?.querySelector('svg.text-warning')).not.toBeNull();
+  });
+
+  it('G1: the unavailable page is not offered once another page is chosen, and the note goes', () => {
+    renderEdit(OFF);
+    fireEvent.change(pageSelect(), { target: { value: 'loja' } });
+
+    expect(optionTexts()).not.toContain(PAGE_OFF_SUFFIX('Eventos'));
+    expect(optionTexts()).not.toContain('Eventos');
+    expect(screen.queryByText(PAGE_OFF_NOTE('Eventos'))).toBeNull();
+  });
+
+  it('G1: with an empty page list the page key stands in for the label, never an empty option', () => {
+    renderEdit(OFF, []);
+
+    expect(pageSelect().value).toBe('eventos');
+    expect(optionTexts()).toContain(PAGE_OFF_SUFFIX('eventos'));
+    expect(optionTexts().every((text) => (text ?? '').length > 0)).toBe(true);
+    expect(screen.getByText(PAGE_OFF_NOTE('eventos'))).toBeTruthy();
+  });
+
+  it('G1: a saved page that is on shows no note', () => {
+    renderEdit({ ...PAGE_DRAFT, pageAvailable: true });
+    expect(screen.queryByText(PAGE_OFF_NOTE('Loja'))).toBeNull();
+    expect(pageSelect().value).toBe('loja');
+  });
+});

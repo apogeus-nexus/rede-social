@@ -7,6 +7,7 @@ import {
   type RedirectFormState,
   redirectLabelCount,
   redirectOutcomesEqual,
+  redirectStatesEqual,
 } from './redirect-form';
 
 /**
@@ -277,4 +278,49 @@ describe('evaluateStoryRedirect agrees with the kernel redirectStoryInputSchema 
       }
     });
   }
+});
+
+describe('redirectStatesEqual - the edit screen change check (12.10-09, D-980, REDIR-11)', () => {
+  const saved = link({ label: 'Saiba mais', linkUrl: URL_OK });
+
+  it('Q1: an unchanged pre-filled state equals its baseline, and both empty are equal', () => {
+    expect(redirectStatesEqual(saved, { ...saved })).toBe(true);
+    expect(redirectStatesEqual(EMPTY_REDIRECT_FORM, EMPTY_REDIRECT_FORM)).toBe(true);
+    // the default segment of an empty block is not a change
+    expect(redirectStatesEqual(page(), link())).toBe(true);
+  });
+
+  it('Q2: a changed label, kind, page or address is different', () => {
+    expect(redirectStatesEqual(saved, link({ label: 'Outro', linkUrl: URL_OK }))).toBe(false);
+    expect(
+      redirectStatesEqual(saved, link({ label: 'Saiba mais', linkUrl: 'https://exemplo.com/b' })),
+    ).toBe(false);
+    expect(redirectStatesEqual(saved, page({ label: 'Saiba mais', pageKey: 'loja' }))).toBe(false);
+    const pageSaved = page({ label: 'Ver a loja', pageKey: 'loja' });
+    expect(redirectStatesEqual(pageSaved, page({ label: 'Ver a loja', pageKey: 'cursos' }))).toBe(
+      false,
+    );
+  });
+
+  it('Q3: removing the button (empty) or adding one to none is different from the baseline', () => {
+    expect(redirectStatesEqual(saved, EMPTY_REDIRECT_FORM)).toBe(false);
+    expect(redirectStatesEqual(EMPTY_REDIRECT_FORM, saved)).toBe(false);
+  });
+
+  it('Q4: an invalid half-filled state is different from every complete or empty baseline', () => {
+    const half = link({ label: 'Saiba mais' });
+    expect(redirectStatesEqual(half, saved)).toBe(false);
+    expect(redirectStatesEqual(half, EMPTY_REDIRECT_FORM)).toBe(false);
+    expect(redirectStatesEqual(half, half)).toBe(false);
+  });
+
+  it('Q5: the unchosen kind remembered value, a trailing space and a decomposed accent are not changes', () => {
+    expect(redirectStatesEqual(saved, { ...saved, pageKey: 'loja' })).toBe(true);
+    expect(redirectStatesEqual(saved, { ...saved, label: 'Saiba mais ', linkUrl: `${URL_OK} ` })).toBe(
+      true,
+    );
+    const composed = link({ label: 'Opção', linkUrl: URL_OK });
+    const decomposed = link({ label: 'Opc\u0327a\u0303o', linkUrl: URL_OK });
+    expect(redirectStatesEqual(composed, decomposed)).toBe(true);
+  });
 });
