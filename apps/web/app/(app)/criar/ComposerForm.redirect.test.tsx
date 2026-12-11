@@ -127,6 +127,11 @@ const LINK = 'https://exemplo.com/oferta';
 
 const form = () => document.querySelector('form[data-composer]') as HTMLFormElement;
 const publishButton = () => screen.getByRole('button', { name: PUBLISH }) as HTMLButtonElement;
+// After a refused submit the error line renders BEFORE the submit transition clears, so "Publicar" is still
+// "Publicando…" for a moment (seen under load in the phase gates): wait for the label to come back, never read it
+// synchronously.
+const settledPublishButton = async () =>
+  (await screen.findByRole('button', { name: PUBLISH }, { timeout: 5000 })) as HTMLButtonElement;
 const addRow = () => screen.getByRole('button', { name: redirect.add });
 const labelField = () => screen.getByLabelText(redirect.label) as HTMLInputElement;
 const linkField = () => screen.getByLabelText(redirect.destination.linkLabel) as HTMLInputElement;
@@ -665,7 +670,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
       expect(labelField().value).toBe(LABEL);
       expect(linkField().value).toBe(LINK);
       expect(caption().value).toBe('Olá, comunidade');
-      expect(publishButton().disabled).toBe(false);
+      expect((await settledPublishButton()).disabled).toBe(false);
     },
   );
 
@@ -687,7 +692,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
       expect(labelField().value).toBe(LABEL);
       expect(pageSelect().value).toBe('loja');
       expect(caption().value).toBe('Olá, comunidade');
-      expect(publishButton().disabled).toBe(false);
+      expect((await settledPublishButton()).disabled).toBe(false);
     },
   );
 
@@ -701,7 +706,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
     expect(labelField().value).toBe(LABEL);
     expect(linkField().value).toBe(LINK);
     expect(caption().value).toBe('Olá, comunidade');
-    expect(publishButton().disabled).toBe(false);
+    expect((await settledPublishButton()).disabled).toBe(false);
   });
 
   it('E2. `member_no_redirect` lands in the alert card with the role sentence, values kept', async () => {
@@ -713,7 +718,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
     expect(screen.queryByText(PUBLISH_ERROR)).toBeNull();
     expect(labelField().value).toBe(LABEL);
     expect(linkField().value).toBe(LINK);
-    expect(publishButton().disabled).toBe(false);
+    expect((await settledPublishButton()).disabled).toBe(false);
   });
 
   it('E3. editing the field a line names clears that line, and the next submit sends the edited value', async () => {
