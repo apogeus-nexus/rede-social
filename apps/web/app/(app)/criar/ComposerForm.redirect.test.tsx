@@ -754,3 +754,90 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
     expect(screen.queryByText(redirect.errors.linkInvalid)).toBeNull();
   });
 });
+
+/** Plan 09 Task 1: the edit screen opens the block pre-filled from the admin's own read (REDIR-34, REDIR-32). */
+const EDIT_BASE = {
+  caption: 'Legenda salva',
+  images: [],
+  video: null,
+  attachments: [],
+  hasLinkPreview: false,
+  community: null,
+};
+const LINK_DRAFT = {
+  label: LABEL,
+  kind: 'link' as const,
+  pageKey: null,
+  linkUrl: LINK,
+  pageAvailable: true,
+};
+const PAGE_DRAFT = {
+  label: 'Ver a loja',
+  kind: 'page' as const,
+  pageKey: 'loja',
+  linkUrl: null,
+  pageAvailable: true,
+};
+
+describe('ComposerForm - the edit screen pre-fills the button (REDIR-34, REDIR-32, D-967, D-980)', () => {
+  it('T1: a post with a link button opens the block already open, label and address filled, no add row', () => {
+    render(
+      <ComposerForm
+        mode="edit"
+        postId="OLD_POST"
+        tenantName="Rede Demo"
+        initial={{ ...EDIT_BASE, redirect: LINK_DRAFT }}
+        redirectPages={PAGES}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: redirect.add })).toBeNull();
+    expect(labelField().value).toBe(LABEL);
+    expect(linkField().value).toBe(LINK);
+  });
+
+  it('T1: a post with a page button opens on the page kind with the saved page selected', () => {
+    render(
+      <ComposerForm
+        mode="edit"
+        postId="OLD_POST"
+        tenantName="Rede Demo"
+        initial={{ ...EDIT_BASE, redirect: PAGE_DRAFT }}
+        redirectPages={PAGES}
+      />,
+    );
+
+    expect(labelField().value).toBe('Ver a loja');
+    expect(pageSelect().value).toBe('loja');
+  });
+
+  it('T1: a post with no button shows the collapsed row and no field', () => {
+    render(
+      <ComposerForm
+        mode="edit"
+        postId="OLD_POST"
+        tenantName="Rede Demo"
+        initial={{ ...EDIT_BASE, redirect: null }}
+        redirectPages={PAGES}
+      />,
+    );
+
+    expect(addRow()).toBeTruthy();
+    expect(screen.queryByLabelText(redirect.label)).toBeNull();
+  });
+
+  it('T1: the member variant of the edit screen has neither the row nor any field', () => {
+    render(
+      <ComposerForm
+        mode="edit"
+        postId="OLD_POST"
+        tenantName="Rede Lab"
+        memberLimits={MEMBER_LIMITS}
+        initial={{ ...EDIT_BASE, redirect: null }}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: redirect.add })).toBeNull();
+    expect(screen.queryByLabelText(redirect.label)).toBeNull();
+  });
+});

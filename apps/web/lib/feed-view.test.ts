@@ -7,6 +7,7 @@ import type { AdminIconChoice } from '@/lib/admin-icon';
 import {
   absoluteTimeFormatter,
   commentView,
+  composerDraft,
   composerEntryFor,
   isMemberComposer,
   postActionsView,
@@ -609,5 +610,54 @@ describe('postCardView — the admin button (12.10-06, REDIR-18, REDIR-31, REDIR
 
   it('postCardLabels hands the card the catalog sentence of the new-tab suffix', () => {
     expect(postCardLabels(tf).redirectNewTab).toBe(' (abre em uma nova aba)');
+  });
+});
+
+describe('composerDraft - the edit screen pre-fill of the button (12.10-09, REDIR-34, REDIR-32, D-967, D-980)', () => {
+  it('maps a link draft to label, kind, address and the availability flag, no page key', () => {
+    const wire = {
+      ...post(),
+      redirectDraft: {
+        label: 'Saiba mais',
+        destinationKind: 'link',
+        pageKey: null,
+        linkUrl: 'https://exemplo.com/oferta',
+        pageAvailable: true,
+      },
+    } as FeedPost;
+    expect(composerDraft(wire, tf).redirect).toEqual({
+      label: 'Saiba mais',
+      kind: 'link',
+      pageKey: null,
+      linkUrl: 'https://exemplo.com/oferta',
+      pageAvailable: true,
+    });
+  });
+
+  it('maps a page draft to the page key and keeps pageAvailable false for a page that is now off', () => {
+    const wire = {
+      ...post(),
+      redirectDraft: {
+        label: 'Ver a loja',
+        destinationKind: 'page',
+        pageKey: 'store',
+        linkUrl: null,
+        pageAvailable: false,
+      },
+    } as FeedPost;
+    expect(composerDraft(wire, tf).redirect).toEqual({
+      label: 'Ver a loja',
+      kind: 'page',
+      pageKey: 'store',
+      linkUrl: null,
+      pageAvailable: false,
+    });
+  });
+
+  it('reads a wire post with no draft (a member view, a button-less post, an older API) as no button', () => {
+    expect(composerDraft(post(), tf).redirect).toBeNull();
+    // Even the published button alone never invents a draft: the draft is the only source.
+    const readerOnly = { ...post(), redirect: { label: 'x', href: '/loja', external: false } };
+    expect(composerDraft(readerOnly as FeedPost, tf).redirect).toBeNull();
   });
 });
