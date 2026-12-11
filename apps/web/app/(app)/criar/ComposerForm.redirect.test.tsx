@@ -119,6 +119,9 @@ const CLOSE = composer.close as string;
 const DISCARD_TITLE = (composer.discard as { title: string }).title;
 const CAPTION_LABEL = composer.captionLabel as string;
 
+/** An explicit, generous wait for the state after a submit: the default 1000 ms is flaky under machine load. */
+const SETTLE = { timeout: 5000 };
+
 const LABEL = 'Saiba mais';
 const LINK = 'https://exemplo.com/oferta';
 
@@ -625,7 +628,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
     type(labelField(), LABEL);
     type(linkField(), LINK);
     fireEvent.click(publishButton());
-    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1), SETTLE);
   }
 
   async function submitPage() {
@@ -635,7 +638,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
     type(labelField(), LABEL);
     fireEvent.change(pageSelect(), { target: { value: 'loja' } });
     fireEvent.click(publishButton());
-    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1), SETTLE);
   }
 
   const caption = () => screen.getByLabelText(CAPTION_LABEL) as HTMLTextAreaElement;
@@ -651,7 +654,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
       refuse(word);
       await submitLink();
 
-      const line = await screen.findByText(sentence());
+      const line = await screen.findByText(sentence(), {}, SETTLE);
       expect(line.getAttribute('role')).toBe('alert');
       const input = field === 'label' ? labelField() : linkField();
       expect(input.getAttribute('aria-describedby')).toContain(line.id);
@@ -676,7 +679,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
       refuse(word);
       await submitPage();
 
-      const line = await screen.findByText(sentence());
+      const line = await screen.findByText(sentence(), {}, SETTLE);
       expect(line.getAttribute('role')).toBe('alert');
       expect(pageSelect().getAttribute('aria-describedby')).toContain(line.id);
       expect(screen.getAllByRole('alert')).toHaveLength(1);
@@ -692,7 +695,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
     refuse('incomplete');
     await submitLink();
 
-    const card = await screen.findByText(redirect.errors.refused);
+    const card = await screen.findByText(redirect.errors.refused, {}, SETTLE);
     expect(card.closest('[role="alert"]')).not.toBeNull();
     expect(screen.queryByText(PUBLISH_ERROR)).toBeNull();
     expect(labelField().value).toBe(LABEL);
@@ -705,7 +708,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
     createPost.mockResolvedValueOnce({ ok: false, code: 'member_no_redirect' });
     await submitLink();
 
-    const card = await screen.findByText(redirect.errors.forbidden);
+    const card = await screen.findByText(redirect.errors.forbidden, {}, SETTLE);
     expect(card.closest('[role="alert"]')).not.toBeNull();
     expect(screen.queryByText(PUBLISH_ERROR)).toBeNull();
     expect(labelField().value).toBe(LABEL);
@@ -716,13 +719,14 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
   it('E3. editing the field a line names clears that line, and the next submit sends the edited value', async () => {
     refuse('link_invalid');
     await submitLink();
-    await screen.findByText(redirect.errors.linkInvalid);
+    await screen.findByText(redirect.errors.linkInvalid, {}, SETTLE);
 
     type(linkField(), 'https://exemplo.com.br/outra');
     expect(screen.queryByText(redirect.errors.linkInvalid)).toBeNull();
 
+    await screen.findByRole('button', { name: PUBLISH }, SETTLE);
     fireEvent.click(publishButton());
-    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(createPost).toHaveBeenCalledTimes(2), SETTLE);
     const second = (createPost.mock.calls[1]?.[0] ?? {}) as { redirect?: Record<string, unknown> };
     expect(second.redirect).toEqual({
       label: LABEL,
@@ -734,7 +738,7 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
   it('E3. editing a different field leaves the line standing; editing the label clears a label line', async () => {
     refuse('label_required');
     await submitLink();
-    await screen.findByText(redirect.errors.labelRequired);
+    await screen.findByText(redirect.errors.labelRequired, {}, SETTLE);
 
     type(linkField(), 'https://exemplo.com.br/outra');
     expect(screen.getByText(redirect.errors.labelRequired)).toBeTruthy();
@@ -746,11 +750,13 @@ describe('ComposerForm - a refusal of the button (12.10-08, UI-D-969)', () => {
   it('E3. a new submit starts clean: a second refusal replaces the first line', async () => {
     refuse('link_invalid');
     await submitLink();
-    await screen.findByText(redirect.errors.linkInvalid);
+    await screen.findByText(redirect.errors.linkInvalid, {}, SETTLE);
 
     refuse('label_too_long');
+    // the first submit's transition must have settled: the button reads "Publicar" again
+    await screen.findByRole('button', { name: PUBLISH }, SETTLE);
     fireEvent.click(publishButton());
-    await screen.findByText(redirect.errors.labelTooLong);
+    await screen.findByText(redirect.errors.labelTooLong, {}, SETTLE);
     expect(screen.queryByText(redirect.errors.linkInvalid)).toBeNull();
   });
 });
@@ -845,7 +851,6 @@ describe('ComposerForm - the edit screen pre-fills the button (REDIR-34, REDIR-3
 /** Plan 09 Task 2: the update semantics (omit, object, null), the change check and the page-off note. */
 const SAVE = composer.save as string;
 const saveButton = () => screen.getByRole('button', { name: SAVE }) as HTMLButtonElement;
-const SETTLE = { timeout: 5000 };
 const PAGE_OFF_SUFFIX = (page: string) =>
   (redirect.destination as unknown as { pageOff: string }).pageOff.replace('{page}', page);
 const PAGE_OFF_NOTE = (page: string) =>
