@@ -316,9 +316,9 @@ describe('redirectStatesEqual - the edit screen change check (12.10-09, D-980, R
 
   it('Q5: the unchosen kind remembered value, a trailing space and a decomposed accent are not changes', () => {
     expect(redirectStatesEqual(saved, { ...saved, pageKey: 'loja' })).toBe(true);
-    expect(redirectStatesEqual(saved, { ...saved, label: 'Saiba mais ', linkUrl: `${URL_OK} ` })).toBe(
-      true,
-    );
+    expect(
+      redirectStatesEqual(saved, { ...saved, label: 'Saiba mais ', linkUrl: `${URL_OK} ` }),
+    ).toBe(true);
     const composed = link({ label: 'Opção', linkUrl: URL_OK });
     const decomposed = link({ label: 'Opc\u0327a\u0303o', linkUrl: URL_OK });
     expect(redirectStatesEqual(composed, decomposed)).toBe(true);
