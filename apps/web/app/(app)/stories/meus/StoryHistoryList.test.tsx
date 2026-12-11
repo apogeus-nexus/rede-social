@@ -427,3 +427,97 @@ describe('StoryHistoryList — the buyer’s checklist (11.1-16, UI-D-891)', () 
     expect(within(again).queryByRole('button', { name: 'Destacar' })).toBeNull();
   });
 });
+
+/**
+ * Phase 12.10 plan 12 (REDIR-25, REDIR-31, REDIR-32, REDIR-36, D-978, D-982): the marker of a story that carries a
+ * button reaches the row, survives the list's live replacement of the highlight indicator, appears on that row only,
+ * and never on a list whose stories carry no button.
+ */
+describe('StoryHistoryList - the "has a button" marker (12.10-12, UI-D-972)', () => {
+  const MARKER = 'Com botão';
+  const OTHER = '0d000000-0000-4000-8000-0000000000d2';
+  const markers = () =>
+    Array.from(document.querySelectorAll('[data-testid="story-history-redirect"]'));
+  const rowOf = (storyAlt: string) =>
+    screen
+      .getByRole('button', { name: storyAlt })
+      .closest('[data-story-history-row]') as HTMLElement;
+
+  it('K1. the marker word shows once, on the marked row only, and a highlight toggle on that row keeps it', async () => {
+    const marked = row({ redirectMarker: MARKER });
+    const plain = row({
+      id: OTHER,
+      actionLabel: 'Opções do story de 11 nov',
+      viewHref: `/stories/${OTHER}`,
+    });
+    list({ items: [marked, plain], member: { canHighlight: true } });
+
+    expect(markers()).toHaveLength(1);
+    expect(markers()[0]?.textContent).toBe(MARKER);
+    expect(rowOf('Opções do story de 10 nov').contains(markers()[0] as Node)).toBe(true);
+    const plainBefore = rowOf('Opções do story de 11 nov').outerHTML;
+
+    loadSheet.mockResolvedValue({
+      ok: true,
+      places: [
+        {
+          key: COMMUNITY,
+          label: 'Minha comunidade',
+          communityId: COMMUNITY,
+          rows: [{ id: HIGHLIGHT, title: 'Bastidores', cover: null }],
+        },
+      ],
+      selectedIds: [],
+    });
+    const menu = await openMenu();
+    await act(async () => {
+      fireEvent.click(within(menu).getByRole('button', { name: 'Destacar' }));
+    });
+    const sheet = await screen.findByRole('dialog', { name: 'Destacar story' });
+    fireEvent.click(
+      within(sheet).getByRole('switch', { name: 'Destacar em Bastidores, Minha comunidade' }),
+    );
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Mostrar este story na comunidade?',
+    });
+    await act(async () => {
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Mostrar na comunidade' }));
+    });
+    await waitFor(() => expect(addToHighlight).toHaveBeenCalled(), { timeout: 5000 });
+    // The indicator replaced the row's highlight state; the marker is still there, once.
+    await waitFor(
+      () => expect(screen.getAllByTestId('story-history-highlighted')).toHaveLength(1),
+      { timeout: 5000 },
+    );
+    expect(markers()).toHaveLength(1);
+    expect(markers()[0]?.textContent).toBe(MARKER);
+    expect(rowOf('Opções do story de 11 nov').outerHTML).toBe(plainBefore);
+  });
+
+  it('K2. a member’s own history, whose stories carry no button, shows no marker anywhere', () => {
+    list({ member: { canHighlight: false }, items: [row(), row({ id: OTHER, actionLabel: 'x' })] });
+    expect(markers()).toHaveLength(0);
+    expect(screen.queryByText(MARKER)).toBeNull();
+  });
+
+  it('K3. the marker word of the real catalog is the UI-SPEC one and carries none of the UI-D-959 words', () => {
+    const word = lookup('history.hasRedirect');
+    expect(word).toBe('Com botão');
+    const fold = word.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const FORBIDDEN = [
+      'anunci',
+      'propaganda',
+      'publicidade',
+      'patrocin',
+      'promo',
+      'campanha',
+      'cta',
+      'toque',
+      'clique',
+      'visualiza',
+      'fech',
+      'dispens',
+    ];
+    for (const bad of FORBIDDEN) expect([bad, fold.includes(bad)]).toEqual([bad, false]);
+  });
+});
