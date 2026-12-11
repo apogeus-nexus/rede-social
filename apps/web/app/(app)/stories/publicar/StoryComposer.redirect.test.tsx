@@ -620,3 +620,133 @@ describe('StoryComposer - the words (12.10-11, REDIR-36)', () => {
     expect(shown).not.toContain(LINK);
   });
 });
+
+/* ── Plan 12: a refused button is named on the row, the line and the frame's card (REDIR-22, REDIR-28, UI-D-970) ── */
+
+describe('StoryComposer - a refused button (12.10-12, D-967, D-974)', () => {
+  const errors = redirect as unknown as {
+    errors: { refused: string; forbidden: string };
+  };
+  const CAPTION = 'Uma legenda que fica';
+  const wait = { timeout: 5000 };
+  const alerts = () => screen.queryAllByRole('alert');
+  const lineOf = () => {
+    const id = row()?.getAttribute('aria-describedby');
+    return id ? document.getElementById(id) : null;
+  };
+
+  /** Applies a button, types a caption, taps Publicar with the action answering `answer`, settles it explicitly. */
+  async function refuseWith(answer: unknown) {
+    await picked();
+    await apply();
+    fireEvent.change(screen.getByLabelText(lookup(catalog, 'publish.captionLabel')), {
+      target: { value: CAPTION },
+    });
+    let settle: (value: unknown) => void = () => {};
+    publish.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        }),
+    );
+    await publishTap();
+    await act(async () => {
+      settle(answer);
+    });
+  }
+
+  it('Q1. a field word keeps the button, the caption and the values; the row takes the danger ring; the line names the field; the frame alert carries the refused sentence', async () => {
+    await refuseWith({ ok: false, code: 'redirect', redirect: 'label_too_long' });
+    await waitFor(() => expect(alerts()).toHaveLength(1), wait);
+    expect(alerts()[0]?.textContent).toBe(errors.errors.refused);
+
+    expect(row()?.className).toContain('ring-danger');
+    const line = lineOf();
+    expect(line?.textContent).toBe(ERR.labelTooLong);
+    expect(line?.getAttribute('role')).toBeNull();
+    expect(line?.className).toContain('text-danger');
+    // Announced once: the line is not an alert and the alert is the card alone.
+    expect(alerts().some((node) => node === line)).toBe(false);
+
+    expect(rowValue()).toBe(LABEL);
+    expect(
+      (screen.getByLabelText(lookup(catalog, 'publish.captionLabel')) as HTMLInputElement).value,
+    ).toBe(CAPTION);
+    open();
+    expect(labelField().value).toBe(LABEL);
+    expect(linkField().value).toBe(LINK);
+  });
+
+  it.each([
+    ['label_required', ERR.labelRequired],
+    ['link_required', ERR.linkRequired],
+    ['link_invalid', ERR.linkInvalid],
+  ] as const)('Q2. the word %s names its field with the sheet sentence', async (word, sentence) => {
+    await refuseWith({ ok: false, code: 'redirect', redirect: word });
+    await waitFor(() => expect(lineOf()?.textContent).toBe(sentence), wait);
+    expect(row()?.className).toContain('ring-danger');
+    expect(alerts()[0]?.textContent).toBe(errors.errors.refused);
+  });
+
+  it('Q3. the incomplete word shows the card and the ring and no line', async () => {
+    await refuseWith({ ok: false, code: 'redirect', redirect: 'incomplete' });
+    await waitFor(() => expect(alerts()).toHaveLength(1), wait);
+    expect(alerts()[0]?.textContent).toBe(errors.errors.refused);
+    expect(row()?.className).toContain('ring-danger');
+    expect(lineOf()).toBeNull();
+    expect(row()?.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('Q4. the member word shows the card with the role sentence, not the generic one', async () => {
+    await refuseWith({ ok: false, code: 'member_no_redirect' });
+    await waitFor(() => expect(alerts()).toHaveLength(1), wait);
+    expect(alerts()[0]?.textContent).toBe(errors.errors.forbidden);
+    expect(alerts()[0]?.textContent).not.toBe(lookup(catalog, 'publish.errors.failed'));
+    expect(rowValue()).toBe(LABEL);
+  });
+
+  it('Q5. the next publish clears the ring, the line and the card', async () => {
+    await refuseWith({ ok: false, code: 'redirect', redirect: 'link_invalid' });
+    await waitFor(() => expect(lineOf()).not.toBeNull(), wait);
+    publish.mockResolvedValueOnce({ ok: true });
+    await publishTap();
+    await waitFor(() => expect(alerts()).toHaveLength(0), wait);
+    expect(row()?.className).not.toContain('ring-danger');
+    expect(lineOf()).toBeNull();
+  });
+
+  it('Q6. applying or removing in the sheet clears the ring, the line and the card', async () => {
+    await refuseWith({ ok: false, code: 'redirect', redirect: 'label_too_long' });
+    await waitFor(() => expect(lineOf()).not.toBeNull(), wait);
+    open();
+    type(labelField(), 'Outro texto');
+    fireEvent.click(done());
+    await closed();
+    expect(alerts()).toHaveLength(0);
+    expect(row()?.className).not.toContain('ring-danger');
+    expect(lineOf()).toBeNull();
+    expect(rowValue()).toBe('Outro texto');
+
+    publish.mockResolvedValueOnce({ ok: false, code: 'redirect', redirect: 'link_invalid' });
+    await publishTap();
+    await waitFor(() => expect(lineOf()).not.toBeNull(), wait);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: sheet.remove }));
+    await closed();
+    expect(alerts()).toHaveLength(0);
+    expect(lineOf()).toBeNull();
+    expect(row()?.className).not.toContain('ring-danger');
+    expect(rowValue()).toBe(redirect.none);
+  });
+
+  it('Q7. no alert, line or announcement carries the typed label or address', async () => {
+    await refuseWith({ ok: false, code: 'redirect', redirect: 'link_invalid' });
+    await waitFor(() => expect(lineOf()).not.toBeNull(), wait);
+    const shown = `${alerts()
+      .map((node) => node.textContent)
+      .join('|')}|${lineOf()?.textContent}`;
+    expect(shown).not.toContain(LABEL);
+    expect(shown).not.toContain(LINK);
+    expect(JSON.stringify(toast.show.mock.calls)).not.toContain(LABEL);
+  });
+});

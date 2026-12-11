@@ -388,3 +388,93 @@ describe('publishStoryAction - the button on the wire (12.10-11)', () => {
     expect(JSON.stringify(sent)).not.toContain('redirect');
   });
 });
+
+/**
+ * Phase 12.10 plan 12 (REDIR-22, REDIR-25, REDIR-28, D-974, T-12.10-46..48): a refused story button reaches the
+ * composer as ONE closed word. The parse side maps a kernel word of the shared schema before any request; the API
+ * side reads `details.redirect` (matched by value against the kernel's closed set) and the member word through the
+ * story vocabulary. Nothing about the button's label or address is logged, and no action edits a published story.
+ */
+describe('publishStoryAction - a refused button (12.10-12)', () => {
+  const MEDIA = '0b000000-0000-4000-8000-000000000001';
+  const LABEL = 'Rotulo-Secreto-77';
+  const URL_SECRET = 'https://segredo-exemplo.test/caminho-77';
+  const base = { mediaAssetId: MEDIA, mediaKind: 'image', caption: 'ola' };
+  const refusal = (details: Record<string, unknown>) =>
+    status(400, { error: { code: 'VALIDATION_FAILED', message: 'x', details } });
+
+  it('R1. an http address is answered with the invalid-link word and NO request is sent', async () => {
+    const result = await publishStoryAction({
+      ...base,
+      redirect: { label: LABEL, url: 'http://segredo-exemplo.test/x' },
+    });
+    expect(result).toEqual({ ok: false, code: 'redirect', redirect: 'link_invalid' });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('R1b. a missing label and a missing address are named by their own words, before any request', async () => {
+    await expect(
+      publishStoryAction({ ...base, redirect: { label: '   ', url: URL_SECRET } }),
+    ).resolves.toEqual({ ok: false, code: 'redirect', redirect: 'label_required' });
+    await expect(
+      publishStoryAction({ ...base, redirect: { label: LABEL, url: '' } }),
+    ).resolves.toEqual({ ok: false, code: 'redirect', redirect: 'link_required' });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('R2. an API 400 with a kernel word in details.redirect is that word: no navigation, no revalidation, no log of the values', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(refusal({ redirect: 'label_too_long' }));
+    const result = await publishStoryAction({
+      ...base,
+      redirect: { label: LABEL, url: URL_SECRET },
+    });
+    expect(result).toEqual({ ok: false, code: 'redirect', redirect: 'label_too_long' });
+    expect(redirect).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).not.toContain(LABEL);
+    expect(logged).not.toContain('segredo-exemplo');
+  });
+
+  it('R3. the member word of details.story keeps flowing through the story vocabulary', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(refusal({ story: 'member_no_redirect' }));
+    await expect(
+      publishStoryAction({ ...base, redirect: { label: LABEL, url: URL_SECRET } }),
+    ).resolves.toEqual({ ok: false, code: 'member_no_redirect' });
+  });
+
+  it('R4. an unrecognised string in details.redirect is answered generically and never forwarded', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(refusal({ redirect: '<b>algo novo</b>' }));
+    const result = await publishStoryAction({
+      ...base,
+      redirect: { label: LABEL, url: URL_SECRET },
+    });
+    expect(result).toEqual({ ok: false, code: 'generic' });
+    expect(JSON.stringify(result)).not.toContain('algo novo');
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).not.toContain(LABEL);
+    expect(logged).not.toContain('segredo-exemplo');
+  });
+
+  it('R5. a valid button is ONE POST with the nested redirect, and no export of the module edits a published story (REDIR-25)', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(
+      status(201, {
+        id: '0d000000-0000-4000-8000-0000000000aa',
+        mediaKind: 'image',
+        caption: 'ola',
+        createdAt: '2026-12-10T22:00:00.000Z',
+      }),
+    );
+    await publishStoryAction({ ...base, redirect: { label: LABEL, url: URL_SECRET } });
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    const [, init] = vi.mocked(apiFetch).mock.calls[0] ?? [];
+    expect(JSON.parse(String((init as RequestInit).body)).redirect).toEqual({
+      label: LABEL,
+      url: URL_SECRET,
+    });
+    const actions = await import('./story-actions');
+    expect(
+      Object.keys(actions).filter((name) => /edit|update|patch|replace|change/i.test(name)),
+    ).toEqual([]);
+  });
+});
