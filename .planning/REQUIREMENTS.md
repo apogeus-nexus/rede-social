@@ -703,8 +703,8 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [x] **REDIR-08**: a member's update of their own post that names any button field is refused the same way; the stored button is untouched *(D-965, D-967)*
 - [x] **REDIR-09**: the table refuses the member lane that sets the post button columns: an update of an own post is `42501` (the member update guard is an allow-list that does not name them) and an insert of a `followers` or `community` post with a button is `23514` *(D-967)*
 - [x] **REDIR-10**: no post whose audience is not `tenant` can carry a button (a CHECK ties the button columns to `visibility = 'tenant'`), and the audience is never read from the request body *(D-965, D-967)*
-- [ ] **REDIR-11**: on a post update an ABSENT button key leaves the stored button unchanged and an explicit null removes it; a change or a removal writes `edited_at` so the post shows "editado" *(D-980)*
-- [ ] **REDIR-12**: removing a button clears the button columns and nothing else; likes, comments, caption and media stay *(D-981)*
+- [x] **REDIR-11**: on a post update an ABSENT button key leaves the stored button unchanged and an explicit null removes it; a change or a removal writes `edited_at` so the post shows "editado" *(D-980)*
+- [x] **REDIR-12**: removing a button clears the button columns and nothing else; likes, comments, caption and media stay *(D-981)*
 - [x] **REDIR-13**: when the page a post button points to has its module off for the tenant, members get the post WITHOUT `redirect` while the stored columns are untouched, and the button returns when the module returns *(D-973)*
 - [x] **REDIR-14**: an external-link button is never dropped by a module flag *(D-973)*
 - [x] **REDIR-15**: the button adds no statement to any read: the feed list stays at one statement, the post detail at three, the stories strip at one and a highlight row as it is *(D-968)*
@@ -726,7 +726,7 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [ ] **REDIR-31**: a post or a story without a button reads and renders exactly as today: the `redirect` key is OMITTED, never null *(D-982)*
 - [ ] **REDIR-32**: an older web against the new API and a newer web against an older API keep working: the new read keys are optional on parse and a missing key reads as "no button" *(D-982)*
 - [ ] **REDIR-33**: a tenant move carries the button columns with their rows and no other surface (share link, notification, push text, search snippet) carries the button *(D-982)*
-- [ ] **REDIR-34**: the post's button reaches the edit screen only for an `admin_tenant` who can manage the post, as `redirectDraft` on the detail read, stating which saved page is switched off; no member receives it *(D-980)*
+- [x] **REDIR-34**: the post's button reaches the edit screen only for an `admin_tenant` who can manage the post, as `redirectDraft` on the detail read, stating which saved page is switched off; no member receives it *(D-980)*
 - [x] **REDIR-35**: `GET /v1/feed/redirect-pages` answers the pages `{ key, available }` in list order to the administrator only (a member or support user is 403), with `Cache-Control: no-store`, has its isolation-inventory entry and case, and feeds the composer's page picker *(D-967, D-973)*
 - [ ] **REDIR-36**: every word of the screens lives in the pt-BR catalogs with the UI-SPEC's sentences, none of the words forbidden by UI-D-959 appears and `scripts/check-ui-literals.sh` passes *(UI-D-959)*
 - [ ] **REDIR-37**: `docs/DEPLOY.md` gains a "Phase 12.10 release" section with the order migrations, then API and worker, then web, stated from the parse sites of the web, and the owner's ledger of manual proofs ships with every row pending *(D-982)*
@@ -1626,8 +1626,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-08 | Phase 12.10 (plan 03) | Complete |
 | REDIR-09 | Phase 12.10 (plan 02) | Complete |
 | REDIR-10 | Phase 12.10 (plans 02, 03) | Complete |
-| REDIR-11 | Phase 12.10 (plans 03, 09) | Pending |
-| REDIR-12 | Phase 12.10 (plans 03, 09) | Pending |
+| REDIR-11 | Phase 12.10 (plans 03, 09) | Complete |
+| REDIR-12 | Phase 12.10 (plans 03, 09) | Complete |
 | REDIR-13 | Phase 12.10 (plan 05) | Complete |
 | REDIR-14 | Phase 12.10 (plan 05) | Complete |
 | REDIR-15 | Phase 12.10 (plans 04, 05) | Complete |
@@ -1649,7 +1649,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-31 | Phase 12.10 (plans 03, 04, 06, 10, 12) | Pending |
 | REDIR-32 | Phase 12.10 (plans 03, 04, 06, 08, 09, 10, 12) | Pending |
 | REDIR-33 | Phase 12.10 (plans 02, 13) | Pending |
-| REDIR-34 | Phase 12.10 (plans 05, 09) | Pending |
+| REDIR-34 | Phase 12.10 (plans 05, 09) | Complete |
 | REDIR-35 | Phase 12.10 (plans 05, 08) | Complete |
 | REDIR-36 | Phase 12.10 (plans 06, 07, 08, 09, 10, 11, 12, 13) | Pending |
 | REDIR-37 | Phase 12.10 (plan 13) | Pending |

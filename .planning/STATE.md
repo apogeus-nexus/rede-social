@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.10"
 current_phase_name: Botão de redirecionamento em posts e stories
-current_plan: 11
+current_plan: 12
 status: executing
-stopped_at: Completed 12.10-11-PLAN.md
-last_updated: "2026-12-11T10:52:57.877Z"
+stopped_at: Completed 12.10-09-PLAN.md
+last_updated: "2026-12-11T11:06:17.470Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 12.10 execution started
-state_head: c499cd1ea4000e149ec2955de08cdb962df6006a
+state_head: e00ca005d26641fb9c7678353f0b2fd7ee0ea6ed
 progress:
   total_phases: 41
   completed_phases: 0
   total_plans: 594
-  completed_plans: 563
+  completed_plans: 564
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.10 (Botão de redirecionamento em posts e stories) — EXECUTING
-Current Plan: 11
+Current Plan: 12
 Total Plans in Phase: 13
-Plan: 11 of 13
+Plan: 12 of 13
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 12.10 execution started
 
@@ -462,6 +462,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.10 P07 | 14 min | 3 tasks | 6 files |
 | Phase 12.10 P08 | 9 min | 3 tasks | 12 files |
 | Phase 12.10 P11 | 9 min | 2 tasks | 7 files |
+| Phase 12.10 P09 | 11 min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -1313,6 +1314,7 @@ Recent decisions affecting current work:
 - [Phase 12.10]: 12.10-06: the post row's in-app anchor is a plain same-tab <a> (module convention, MOD-02), not next/link; no-band row sits in a pt-3 (12 px) wrapper; A-UI-1 text-brand kept with the measured contrast failures named
 - [Phase 12.10]: 12.10-10: story pill = brand buttonClasses md + rounded-full max-w-full h-auto min-h-11 py-2 (sketch addition); one linkPaused source OR-ed into paused, released by visibility, window focus, a skip and unmount; storyViewerItem is the one place the wire redirect enters the viewer — Keeps the pill outside the gesture stage and the button identical on every story surface
 - [Phase 12.10]: 12.10-07: the post button block is create-only until plan 09; the create action gets the button as typed (destinationKind), the server action's second hop is plan 08's to fix
+- [Phase 12.10]: 12.10-09: the update PATCH names redirect only when the button changed (input-form object, null after a removal, absent otherwise); redirectToWire in lib/feed-write.ts is the one stored-to-input mapping for create and update
 
 ### Pending Todos
 
@@ -1464,6 +1466,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11T10:52:57.039Z
-Stopped at: Completed 12.10-11-PLAN.md
+Last session: 2026-12-11T11:06:13.222Z
+Stopped at: Completed 12.10-09-PLAN.md
 Resume file: None
