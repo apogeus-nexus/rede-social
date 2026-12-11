@@ -11,6 +11,7 @@ import {
   asRedirectIssue,
   attemptPostWrite,
   type PostWriteResult,
+  redirectToWire,
 } from '@/lib/feed-write';
 
 /**
@@ -25,13 +26,7 @@ function wireBody(data: ReturnType<typeof createPostSchema.parse>): CreatePostIn
   const { redirect: button, ...rest } = data;
   if (button === undefined) return rest;
   if (button === null) return { ...rest, redirect: null };
-  return {
-    ...rest,
-    redirect:
-      button.kind === 'page'
-        ? { label: button.label, destinationKind: 'page', pageKey: button.pageKey }
-        : { label: button.label, destinationKind: 'link', linkUrl: button.linkUrl },
-  };
+  return { ...rest, redirect: redirectToWire(button) };
 }
 
 /**
