@@ -709,7 +709,7 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [x] **REDIR-14**: an external-link button is never dropped by a module flag *(D-973)*
 - [x] **REDIR-15**: the button adds no statement to any read: the feed list stays at one statement, the post detail at three, the stories strip at one and a highlight row as it is *(D-968)*
 - [x] **REDIR-16**: a member never receives the destination in any form other than the anchor's own `href`: no page key, no destination kind, no raw path outside `href`, no editor, no timestamp, no counter; the key sets are pinned as literals (`external`, `href`, `label` for a post, `href`, `label` for a story) *(D-982)*
-- [ ] **REDIR-17**: no tap, view or click counter exists for either button: no table, column, route or event is added for taps, and the migration adds exactly the six button columns *(D-982)*
+- [x] **REDIR-17**: no tap, view or click counter exists for either button: no table, column, route or event is added for taps, and the migration adds exactly the six button columns *(D-982)*
 - [x] **REDIR-18**: the post card renders the row on Início, Explorar, a community's feed, the post page and the search results, and does not render it on the profile publications grid tile or on Reels *(D-971)*
 - [x] **REDIR-19**: the row is its own single anchor; a tap on it never also opens the post; an app page opens in the same tab and an external link has `target="_blank"`, `rel="noopener noreferrer"` and a visually hidden new-tab suffix *(D-970, D-972)*
 - [x] **REDIR-20**: the row sits under the visual band (gallery or video) when the post has one and under the caption when it has none *(D-970)*
@@ -725,13 +725,13 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 - [x] **REDIR-30**: the destination rule has ONE definition (the kernel); `feed`, `stories` and `social` import it from there and no module imports another *(MOD-01..05)*
 - [x] **REDIR-31**: a post or a story without a button reads and renders exactly as today: the `redirect` key is OMITTED, never null *(D-982)*
 - [x] **REDIR-32**: an older web against the new API and a newer web against an older API keep working: the new read keys are optional on parse and a missing key reads as "no button" *(D-982)*
-- [ ] **REDIR-33**: a tenant move carries the button columns with their rows and no other surface (share link, notification, push text, search snippet) carries the button *(D-982)*
+- [x] **REDIR-33**: a tenant move carries the button columns with their rows and no other surface (share link, notification, push text, search snippet) carries the button *(D-982)*
 - [x] **REDIR-34**: the post's button reaches the edit screen only for an `admin_tenant` who can manage the post, as `redirectDraft` on the detail read, stating which saved page is switched off; no member receives it *(D-980)*
 - [x] **REDIR-35**: `GET /v1/feed/redirect-pages` answers the pages `{ key, available }` in list order to the administrator only (a member or support user is 403), with `Cache-Control: no-store`, has its isolation-inventory entry and case, and feeds the composer's page picker *(D-967, D-973)*
-- [ ] **REDIR-36**: every word of the screens lives in the pt-BR catalogs with the UI-SPEC's sentences, none of the words forbidden by UI-D-959 appears and `scripts/check-ui-literals.sh` passes *(UI-D-959)*
-- [ ] **REDIR-37**: `docs/DEPLOY.md` gains a "Phase 12.10 release" section with the order migrations, then API and worker, then web, stated from the parse sites of the web, and the owner's ledger of manual proofs ships with every row pending *(D-982)*
-- [ ] **REDIR-38**: no web plan executes before the owner's `approved: true` is in sketch 031, and no database, API, contract or kernel plan lists the sketch as a dependency *(D-983)*
-- [ ] **REDIR-39**: a Playwright spec drives the administrator publishing a post button and a story button and a member tapping each, registered in the affected map, written and listed but not run (a browser install needs the owner's word) *(D-983)*
+- [x] **REDIR-36**: every word of the screens lives in the pt-BR catalogs with the UI-SPEC's sentences, none of the words forbidden by UI-D-959 appears and `scripts/check-ui-literals.sh` passes *(UI-D-959)*
+- [x] **REDIR-37**: `docs/DEPLOY.md` gains a "Phase 12.10 release" section with the order migrations, then API and worker, then web, stated from the parse sites of the web, and the owner's ledger of manual proofs ships with every row pending *(D-982)*
+- [x] **REDIR-38**: no web plan executes before the owner's `approved: true` is in sketch 031, and no database, API, contract or kernel plan lists the sketch as a dependency *(D-983)*
+- [x] **REDIR-39**: a Playwright spec drives the administrator publishing a post button and a story button and a member tapping each, registered in the affected map, written and listed but not run (a browser install needs the owner's word) *(D-983)*
 
 ### Database per tenant
 
@@ -1632,7 +1632,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-14 | Phase 12.10 (plan 05) | Complete |
 | REDIR-15 | Phase 12.10 (plans 04, 05) | Complete |
 | REDIR-16 | Phase 12.10 (plans 03, 04, 05) | Complete |
-| REDIR-17 | Phase 12.10 (plans 02, 13) | Pending |
+| REDIR-17 | Phase 12.10 (plans 02, 13) | Complete |
 | REDIR-18 | Phase 12.10 (plan 06) | Complete |
 | REDIR-19 | Phase 12.10 (plan 06) | Complete |
 | REDIR-20 | Phase 12.10 (plan 06) | Complete |
@@ -1648,13 +1648,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-30 | Phase 12.10 (plan 01) | Complete |
 | REDIR-31 | Phase 12.10 (plans 03, 04, 06, 10, 12) | Complete |
 | REDIR-32 | Phase 12.10 (plans 03, 04, 06, 08, 09, 10, 12) | Complete |
-| REDIR-33 | Phase 12.10 (plans 02, 13) | Pending |
+| REDIR-33 | Phase 12.10 (plans 02, 13) | Complete |
 | REDIR-34 | Phase 12.10 (plans 05, 09) | Complete |
 | REDIR-35 | Phase 12.10 (plans 05, 08) | Complete |
-| REDIR-36 | Phase 12.10 (plans 06, 07, 08, 09, 10, 11, 12, 13) | Pending |
-| REDIR-37 | Phase 12.10 (plan 13) | Pending |
-| REDIR-38 | Phase 12.10 (plans 07, 08, 09, 10, 11, 12, 13) | Pending |
-| REDIR-39 | Phase 12.10 (plan 13) | Pending |
+| REDIR-36 | Phase 12.10 (plans 06, 07, 08, 09, 10, 11, 12, 13) | Complete |
+| REDIR-37 | Phase 12.10 (plan 13) | Complete |
+| REDIR-38 | Phase 12.10 (plans 07, 08, 09, 10, 11, 12, 13) | Complete |
+| REDIR-39 | Phase 12.10 (plan 13) | Complete |
 | DBT-01 | Phase 09.2 (plans 02, 14) | Complete |
 | DBT-02 | Phase 09.2 (plans 03, 14) | Complete |
 | DBT-03 | Phase 09.2 (plan 03) | Complete |
