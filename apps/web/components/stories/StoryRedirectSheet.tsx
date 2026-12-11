@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { RedirectLabelField, RedirectLinkField } from '@/components/redirect-button/RedirectFields';
 import {
   evaluateStoryRedirect,
-  redirectLabelCount,
+  redirectLabelLength,
   type StoryRedirectBody,
 } from '@/lib/redirect-form';
 
@@ -57,7 +57,7 @@ function StoryRedirectSheetBody({
     outcome.status === 'invalid' && outcome.urlIssue
       ? t(`publish.redirect.sheet.errors.${outcome.urlIssue}`)
       : undefined;
-  const count = redirectLabelCount(label);
+  const count = redirectLabelLength(label);
 
   const apply = () => {
     if (outcome.status === 'invalid') return;

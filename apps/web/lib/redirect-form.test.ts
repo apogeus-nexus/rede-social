@@ -5,7 +5,7 @@ import {
   evaluateRedirect,
   evaluateStoryRedirect,
   type RedirectFormState,
-  redirectLabelCount,
+  redirectLabelLength,
   redirectOutcomesEqual,
   redirectStatesEqual,
 } from './redirect-form';
@@ -45,21 +45,21 @@ describe('EDGE-REDIR-28 adjacency: the 24 and 25 code point boundary', () => {
 
   it('24 emoji count as 24, not 48 UTF-16 units', () => {
     const emoji = '😀'.repeat(24);
-    expect(redirectLabelCount(emoji)).toBe(24);
+    expect(redirectLabelLength(emoji)).toBe(24);
     expect(evaluateRedirect(link({ label: emoji, linkUrl: URL_OK })).status).toBe('complete');
     expect(evaluateRedirect(link({ label: `${emoji}😀`, linkUrl: URL_OK })).status).toBe('invalid');
   });
 
   it('a decomposed accent counts once, after normalisation', () => {
-    expect(redirectLabelCount('Café')).toBe(4);
-    expect(redirectLabelCount('é'.repeat(24))).toBe(24);
+    expect(redirectLabelLength('Café')).toBe(4);
+    expect(redirectLabelLength('é'.repeat(24))).toBe(24);
     expect(evaluateRedirect(link({ label: 'é'.repeat(24), linkUrl: URL_OK })).status).toBe(
       'complete',
     );
   });
 
   it('a newline folds into one space before the count', () => {
-    expect(redirectLabelCount('a\n\n b')).toBe(3);
+    expect(redirectLabelLength('a\n\n b')).toBe(3);
   });
 });
 

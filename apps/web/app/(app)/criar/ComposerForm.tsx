@@ -77,7 +77,7 @@ import {
   evaluateRedirect,
   type RedirectFormState,
   type RedirectOutcome,
-  redirectLabelCount,
+  redirectLabelLength,
   redirectOutcomesEqual,
 } from '@/lib/redirect-form';
 
@@ -1419,10 +1419,10 @@ export function ComposerForm({
                     setRedirectForm((previous) => ({ ...previous, label }));
                   }}
                   counterText={t('composer.redirect.counter', {
-                    count: redirectLabelCount(redirectForm.label),
+                    count: redirectLabelLength(redirectForm.label),
                     max: REDIRECT_LABEL_MAX,
                   })}
-                  atCap={redirectLabelCount(redirectForm.label) >= REDIRECT_LABEL_MAX}
+                  atCap={redirectLabelLength(redirectForm.label) >= REDIRECT_LABEL_MAX}
                   error={labelError}
                   inputRef={redirectLabelInput}
                 />

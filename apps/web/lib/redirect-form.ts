@@ -54,7 +54,7 @@ export type RedirectOutcome =
  * The label's length in Unicode code points AFTER the kernel's one-paragraph normaliser, so the form and the
  * API count alike (24 emoji read 24, a decomposed accent reads once, a newline folds into a space first).
  */
-export function redirectLabelCount(label: string): number {
+export function redirectLabelLength(label: string): number {
   return [...normalizeRedirectText(label)].length;
 }
 
