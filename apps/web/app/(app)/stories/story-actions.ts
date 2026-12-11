@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { ApiClientError, bootstrapRedirectPath } from '@/lib/bootstrap';
 import { parseSeenBatch } from '@/lib/seen-batch';
 import {
+  asRedirectIssue,
   asStoryHighlightIssue,
   asStoryIssue,
   attemptStoryPublish,
@@ -74,7 +75,12 @@ export async function publishStoryAction(
     const messages = body.error.issues.map((issue) => issue.message);
     const code =
       messages.map(asStoryIssue).find(Boolean) ?? messages.map(asStoryHighlightIssue).find(Boolean);
-    return { ok: false, code: code ?? 'generic' };
+    if (code) return { ok: false, code };
+    // 12.10-12 (D-974): a typed but invalid button is named by the kernel's own word, before any request. Tried after
+    // the story and highlight words (a refusal names one vocabulary) and before the generic fallback.
+    const redirect = messages.map(asRedirectIssue).find(Boolean);
+    if (redirect) return { ok: false, code: 'redirect', redirect };
+    return { ok: false, code: 'generic' };
   }
   // Untrusted like the body: a landing that is not a uuid (or null) is refused before any request.
   const landingId = z

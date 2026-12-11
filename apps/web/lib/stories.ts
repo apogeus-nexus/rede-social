@@ -1,3 +1,4 @@
+import { REDIRECT_ISSUE_SET, type RedirectIssue } from '@rede-social/contracts/redirect-button';
 import {
   type AuthorStories,
   authorStoriesSchema,
@@ -128,7 +129,23 @@ export async function loadStories(query: StoryQueryInput = {}): Promise<StoryPag
  */
 export type StoryWriteResult =
   | { ok: true; storyId: string }
+  /**
+   * 12.10-12 (D-974, REDIR-28): a refusal of the story's redirect button. `redirect` is one word of the kernel's closed
+   * set, matched by value (`asRedirectIssue`), so an unknown string is never forwarded. It names a field line or the
+   * frame's card on the composer, never server text. The member word (`member_no_redirect`) is NOT here: it rides the
+   * story vocabulary below, as it has since plan 04.
+   */
+  | { ok: false; code: 'redirect'; redirect: RedirectIssue }
   | { ok: false; code: StoryIssue | StoryHighlightIssue | 'not_found' | 'forbidden' | 'generic' };
+
+const REDIRECT_ISSUE_LOOKUP: ReadonlySet<string> = REDIRECT_ISSUE_SET;
+
+/** A word of the kernel's closed redirect vocabulary (`details.redirect`), and nothing else: an unknown string is null. */
+export function asRedirectIssue(value: unknown): RedirectIssue | null {
+  return typeof value === 'string' && REDIRECT_ISSUE_LOOKUP.has(value)
+    ? (value as RedirectIssue)
+    : null;
+}
 
 const STORY_ISSUE_LOOKUP: ReadonlySet<string> = STORY_ISSUE_SET;
 
@@ -187,6 +204,14 @@ export async function attemptStoryPublish(
     const story = storySummarySchema.parse(await res.json());
     return { result: { ok: true, storyId: story.id }, refusal: null };
   } catch (error) {
+    // 12.10-12: the button's words are tried FIRST (a refusal names exactly one vocabulary; the redirect one carries
+    // its own envelope key). A bare 404 or 403 has no `details`, so it cannot be shadowed.
+    if (error instanceof ApiClientError) {
+      const redirect = asRedirectIssue(
+        (error.details as { redirect?: unknown } | undefined)?.redirect,
+      );
+      if (redirect) return { result: { ok: false, code: 'redirect', redirect }, refusal: null };
+    }
     const issue = storyWriteIssue(error);
     if (issue) return { result: { ok: false, code: issue }, refusal: null };
 

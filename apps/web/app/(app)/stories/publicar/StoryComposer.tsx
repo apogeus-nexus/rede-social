@@ -1,6 +1,7 @@
 'use client';
 
 import { MEDIA_LIMITS, mediaAcceptFor } from '@rede-social/contracts/media';
+import { REDIRECT_LABEL_MAX, type RedirectIssue } from '@rede-social/contracts/redirect-button';
 import type { SocialSettings } from '@rede-social/module-social/contracts';
 import {
   STORY_HIGHLIGHT_MAX_ITEMS,
@@ -52,6 +53,29 @@ import { StoryRedirectSheet } from '@/components/stories/StoryRedirectSheet';
 import { StoryVisibilityNotice } from '@/components/stories/StoryVisibilityNotice';
 import { leaveForm, returnAfterSave } from '@/lib/form-exit';
 import type { StoryRedirectBody } from '@/lib/redirect-form';
+
+/** The id the "Botão" row points at when a refused button names a field (12.10-12, UI-D-970). */
+const REDIRECT_LINE_ID = 'story-redirect-error';
+
+/**
+ * 12.10-12 (REDIR-28, UI-D-970): where each word of the kernel's refusal lands, as a key of the sheet's own
+ * `publish.redirect.sheet.errors` sentences. KEYS only, chosen from this closed table and never from server text. A
+ * story has no app-page picker, so the page words (which the API cannot send for a story) and `incomplete` name no field:
+ * they show the frame's card and the ring only.
+ */
+const REDIRECT_REFUSAL_LINE: Record<
+  RedirectIssue,
+  'labelRequired' | 'labelTooLong' | 'linkRequired' | 'linkInvalid' | null
+> = {
+  label_required: 'labelRequired',
+  label_too_long: 'labelTooLong',
+  link_required: 'linkRequired',
+  link_invalid: 'linkInvalid',
+  page_required: null,
+  page_invalid: null,
+  page_unavailable: null,
+  incomplete: null,
+};
 
 /**
  * STORY-01's publish screen (UI-D-39, D-81) — ONE full-screen route with TWO states.
@@ -241,6 +265,12 @@ export function StoryComposer({
   const [redirectButton, setRedirectButton] = useState<StoryRedirectBody | null>(null);
   const [redirectOpen, setRedirectOpen] = useState(false);
   const [redirectSession, setRedirectSession] = useState(0);
+  /**
+   * 12.10-12 (UI-D-970): the kernel's word of a REFUSED button, or null. It rings the row, names the field (when the word
+   * names one) under it and sits beside the frame's alert; it clears when the next publish starts and when the sheet
+   * applies or removes. The applied button and every typed value stay exactly as they were.
+   */
+  const [redirectRefusal, setRedirectRefusal] = useState<RedirectIssue | null>(null);
   const redirectRow = useRef<HTMLButtonElement>(null);
   /** True from an opening until its close has returned the focus to the row (every way of closing does). */
   const redirectFocus = useRef(false);
@@ -421,6 +451,7 @@ export function StoryComposer({
   const closeRedirect = useCallback(() => setRedirectOpen(false), []);
   const applyRedirect = useCallback((next: StoryRedirectBody | null) => {
     setRedirectButton(next);
+    setRedirectRefusal(null);
     setFormError(null);
     setRedirectOpen(false);
   }, []);
@@ -453,7 +484,7 @@ export function StoryComposer({
     > = {
       media_required: t('publish.errors.noMedia'),
       media_invalid: t('publish.errors.failed'),
-      member_no_redirect: t('publish.errors.failed'),
+      member_no_redirect: t('publish.redirect.errors.forbidden'),
       archived: t('publish.errors.failed'),
       title_invalid: t('publish.errors.titleInvalid', { limit: STORY_HIGHLIGHT_MAX_TITLE }),
       full: t('highlights.errors.full', { limit: STORY_HIGHLIGHT_MAX_ITEMS }),
@@ -465,6 +496,11 @@ export function StoryComposer({
     };
     return map[code];
   };
+
+  const redirectLineKey = redirectRefusal ? REDIRECT_REFUSAL_LINE[redirectRefusal] : null;
+  const redirectLine = redirectLineKey
+    ? t(`publish.redirect.sheet.errors.${redirectLineKey}`, { max: REDIRECT_LABEL_MAX })
+    : null;
 
   const submit = () => {
     // A refused video: the alert already says why, so this sends nothing and adds no second error.
@@ -483,6 +519,7 @@ export function StoryComposer({
       return;
     }
     setFormError(null);
+    setRedirectRefusal(null);
     // Captured NOW: the destination the admin saw stated on the row at the moment of the tap.
     const chosen = canChoose ? selection : NONE;
     const target = canChoose ? resolved : null;
@@ -507,6 +544,13 @@ export function StoryComposer({
         { communityId: landingCommunityId },
       );
       if (!result.ok) {
+        if (result.code === 'redirect') {
+          // 12.10-12 (D-967, D-974): the button was refused. Nothing is cleared: the applied button, the caption, the
+          // media and the destination stay, so the administrator corrects it and publishes again.
+          setRedirectRefusal(result.redirect);
+          setFormError(t('publish.redirect.errors.refused'));
+          return;
+        }
         const refusedCommunity = target?.place.communityId ?? null;
         if (result.code === 'archived' && target && refusedCommunity !== null) {
           // UI-D-71: nothing was published. Keep the media and the caption, drop the community's
@@ -932,9 +976,12 @@ export function StoryComposer({
                   type="button"
                   aria-haspopup="dialog"
                   data-story-redirect
+                  aria-describedby={redirectLine ? REDIRECT_LINE_ID : undefined}
                   disabled={busy}
                   onClick={openRedirect}
-                  className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-black/45 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
+                  className={`flex min-h-11 w-full items-center gap-2 rounded-xl bg-black/45 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50${
+                    redirectRefusal ? ' ring-1 ring-danger' : ''
+                  }`}
                 >
                   <span className="shrink-0 text-sm font-normal text-white/70">
                     {t('publish.redirect.label')}
@@ -947,6 +994,19 @@ export function StoryComposer({
                   </span>
                   <ChevronRight size={18} aria-hidden className="shrink-0 text-white/70" />
                 </button>
+              ) : null}
+
+              {/* 12.10-12 (UI-D-970): the field a refused button names, in the sheet's own words. NOT an alert: the
+                frame's card above already announces the refusal, so it is said once; the row points here through
+                `aria-describedby`. A word that names no field (`incomplete`) draws no line. */}
+              {redirectAuthoring && redirectLine ? (
+                <p
+                  id={REDIRECT_LINE_ID}
+                  data-story-redirect-error
+                  className="-mt-2 px-3 text-xs font-normal text-danger"
+                >
+                  {redirectLine}
+                </p>
               ) : null}
 
               {/* UI-D-703: a member's audience line, REPLACED by the stronger visibility notice once a
