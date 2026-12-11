@@ -6,8 +6,8 @@ current_plan: 13
 status: verifying
 stopped_at: Completed 12.10-13-PLAN.md
 last_updated: "2026-12-11T11:29:28.897Z"
-last_activity: 2026-12-10
-last_activity_desc: Phase 12.10 execution started
+last_activity: 2026-12-11
+last_activity_desc: Phase 12.10 executed 13/13, reviewed and verified (human_needed)
 state_head: 2027374bc19eece3dbbbeae46b01b32fd8e9e08e
 progress:
   total_phases: 41
@@ -28,12 +28,12 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 
 ## Current Position
 
-Phase: 12.10 (Botão de redirecionamento em posts e stories) — EXECUTING
+Phase: 12.10 (Botão de redirecionamento em posts e stories) — EXECUTED, verification human_needed
 Current Plan: 13
 Total Plans in Phase: 13
 Plan: 13 of 13
-Status: Phase complete — ready for verification
-Last activity: 2026-12-10 — Phase 12.10 execution started
+Status: 13/13 plans executed, verified human_needed (UAT 3 pending, ledger P1..P30 his) — not closed
+Last activity: 2026-12-11 — Phase 12.10 executed, reviewed (0 critical, 3 warnings) and verified
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
