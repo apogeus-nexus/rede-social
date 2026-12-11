@@ -5,6 +5,7 @@ import { ComposerForm } from '@/app/(app)/criar/ComposerForm';
 import { requireBootstrap } from '@/lib/bootstrap';
 import { loadPost } from '@/lib/feed';
 import { composerDraft, isMemberComposer } from '@/lib/feed-view';
+import { loadRedirectPageOptions } from '@/lib/redirect-pages';
 import { socialMediaLimits } from '@/lib/social-settings';
 import { getHostTenant } from '@/lib/tenant-host';
 
@@ -48,6 +49,12 @@ export default async function EditPostPage({ params }: { params: Promise<{ postI
     notFound();
   }
 
+  // 12.10-09 (D-967, D-973, REDIR-32): the button's page picker, read on the administrator branch ONLY (a member
+  // editing their own post never causes the read and the block is absent from their form). The loader never throws
+  // or redirects; the API's role check, not this branch, is the control.
+  const member = isMemberComposer(bootstrap.permissions);
+  const redirectPages = member ? undefined : await loadRedirectPageOptions();
+
   return (
     <ComposerForm
       mode="edit"
@@ -56,9 +63,8 @@ export default async function EditPostPage({ params }: { params: Promise<{ postI
       tenantName={bootstrap.tenant.displayName}
       // UI-D-504: editing a member's post opens the SAME member form, pre-filled, so the edit never
       // offers a PDF or a destination the create did not.
-      memberLimits={
-        isMemberComposer(bootstrap.permissions) ? socialMediaLimits(bootstrap) : undefined
-      }
+      memberLimits={member ? socialMediaLimits(bootstrap) : undefined}
+      {...(redirectPages ? { redirectPages } : {})}
     />
   );
 }

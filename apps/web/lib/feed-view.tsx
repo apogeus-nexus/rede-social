@@ -438,6 +438,18 @@ export type ComposerAttachmentDraft = {
   typeLabel: string;
   sizeLabel: string | null;
 };
+/**
+ * 12.10-09 (D-980, REDIR-34): the saved button as the edit screen pre-fills it, mapped from the admin author's own
+ * `redirectDraft` (the one place the stored kind, page key and raw address leave the server). `pageAvailable` is false
+ * only for a saved page whose module is off right now.
+ */
+export type ComposerRedirectDraft = {
+  label: string;
+  kind: 'page' | 'link';
+  pageKey: string | null;
+  linkUrl: string | null;
+  pageAvailable: boolean;
+};
 export type ComposerDraft = {
   caption: string;
   images: ComposerImageDraft[];
@@ -453,6 +465,11 @@ export type ComposerDraft = {
    * is deliberately absent from that list.
    */
   community: { id: string; name: string } | null;
+  /**
+   * 12.10-09: optional so every existing draft (and the create screen's empty one) reads as no button; `null` is the
+   * explicit "this post has none". Never invented: a wire post without `redirectDraft` maps to null.
+   */
+  redirect?: ComposerRedirectDraft | null;
 };
 
 export function composerDraft(post: FeedPost, tf: Translator): ComposerDraft {
@@ -474,6 +491,17 @@ export function composerDraft(post: FeedPost, tf: Translator): ComposerDraft {
         sizeLabel: formatBytes(item.bytes),
       })),
     hasLinkPreview: post.linkPreview !== null,
+    // 12.10-09 (D-980, REDIR-32, REDIR-34): only the admin author's `redirectDraft` pre-fills the block; its absence
+    // (a member view, a button-less post, an older API) is "no button", and the reader's `redirect` is never a source.
+    redirect: post.redirectDraft
+      ? {
+          label: post.redirectDraft.label,
+          kind: post.redirectDraft.destinationKind,
+          pageKey: post.redirectDraft.pageKey,
+          linkUrl: post.redirectDraft.linkUrl,
+          pageAvailable: post.redirectDraft.pageAvailable,
+        }
+      : null,
   };
 }
 

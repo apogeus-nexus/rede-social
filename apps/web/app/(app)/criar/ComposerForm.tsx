@@ -230,6 +230,7 @@ const EMPTY_DRAFT: ComposerDraft = {
   attachments: [],
   hasLinkPreview: false,
   community: null,
+  redirect: null,
 };
 
 /** Binary sizes in pt-BR, the `feed-view` rule restated for a file the browser has not sent yet. */
@@ -331,11 +332,13 @@ export function ComposerForm({
   /**
    * 12.10-07 (D-965, D-967, UI-D-967): the post's redirect button, authored by the ADMINISTRATOR only (the block
    * is absent from the DOM of the member variant, the Attachments block's rule; the API refuses a member's
-   * `redirect` either way). It is offered on the CREATE screen only: the edit screen's block, its pre-fill and its
-   * patch semantics are plan 09's, and an edit block whose value was never sent would be a lie.
+   * `redirect` either way). 12.10-09: it is offered on the EDIT screen too, opened and pre-filled from the saved
+   * button (`initial.redirect`, the admin author's own read), collapsed for a post without one.
    */
-  const redirectBlock = !member && mode === 'create';
-  const [redirectOpen, setRedirectOpen] = useState(false);
+  const redirectBlock = !member;
+  /** 12.10-09 (D-980, REDIR-34): the post's saved button, read from the admin author's own draft (edit only). */
+  const savedRedirect = mode === 'edit' ? (initial.redirect ?? null) : null;
+  const [redirectOpen, setRedirectOpen] = useState(savedRedirect !== null);
   const availablePages = useMemo(
     () => (redirectPages ?? []).filter((page) => page.available),
     [redirectPages],
@@ -345,7 +348,16 @@ export function ComposerForm({
     ...EMPTY_REDIRECT_FORM,
     kind: availablePages.length > 0 ? 'page' : 'link',
   };
-  const [redirectForm, setRedirectForm] = useState<RedirectFormState>(initialRedirectForm);
+  const [redirectForm, setRedirectForm] = useState<RedirectFormState>(
+    savedRedirect
+      ? {
+          label: savedRedirect.label,
+          kind: savedRedirect.kind,
+          pageKey: savedRedirect.pageKey ?? '',
+          linkUrl: savedRedirect.linkUrl ?? '',
+        }
+      : initialRedirectForm,
+  );
   /**
    * 12.10-08 (D-968, UI-D-969): the closed word the server refused the button with, kept until the field it names is
    * edited (or the next submit). It only ever holds a member of the kernel's closed set.
