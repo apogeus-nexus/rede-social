@@ -70,7 +70,7 @@
   "groups": [
     {
       "id": "feed-web",
-      "why": "The feed surfaces: the home feed, the post detail and the composer routes, and the components and helpers that render posts; the feed, comment, composer, media and share specs drive them, comunidades and moderation render and act on the same posts, the CSP walk opens a post, reels.spec opens Reels over the home feed from a video (2026-10-09), and profile.spec reads the author's Instagram line on a card (2026-10-09), and social.spec drives Explorar, the chip row and the member feed on /inicio?aba=explorar (2026-10-19). safety.spec.ts reports a comment from its menu on the post page (2026-11-20). profile-grid.spec.ts drives the publications grid on /perfil and /membros/[id] (2026-11-27). pinned-posts.spec.ts drives the pin row on the post page and the pinned tile on the profile (2026-11-30). search.spec.ts drives the lupa in the top bar and the /busca page and its term helper on a phone (2026-12-01). explorar-banner.spec.ts reads the banner card as the first block of Explorar after the chip row (2026-12-10).",
+      "why": "The feed surfaces: the home feed, the post detail and the composer routes, and the components and helpers that render posts; the feed, comment, composer, media and share specs drive them, comunidades and moderation render and act on the same posts, the CSP walk opens a post, reels.spec opens Reels over the home feed from a video (2026-10-09), and profile.spec reads the author's Instagram line on a card (2026-10-09), and social.spec drives Explorar, the chip row and the member feed on /inicio?aba=explorar (2026-10-19). safety.spec.ts reports a comment from its menu on the post page (2026-11-20). profile-grid.spec.ts drives the publications grid on /perfil and /membros/[id] (2026-11-27). pinned-posts.spec.ts drives the pin row on the post page and the pinned tile on the profile (2026-11-30). search.spec.ts drives the lupa in the top bar and the /busca page and its term helper on a phone (2026-12-01). explorar-banner.spec.ts reads the banner card as the first block of Explorar after the chip row (2026-12-10). redirect-button.spec.ts drives the post row under the caption and the composer block (2026-12-11).",
       "globs": [
         "apps/web/components/feed/**",
         "apps/web/lib/feed*",
@@ -104,7 +104,8 @@
         "profile-grid.spec.ts",
         "pinned-posts.spec.ts",
         "search.spec.ts",
-        "explorar-banner.spec.ts"
+        "explorar-banner.spec.ts",
+        "redirect-button.spec.ts"
       ]
     },
     {
@@ -162,7 +163,7 @@
     },
     {
       "id": "stories",
-      "why": "Stories (the band, the viewer, the composer, history and highlights) and their view-tracking route; the stories specs drive them, and comunidades, moderation and the phase 5/5.2/8 smokes publish, read or moderate stories. The viewer shares a story through the feed's share hook (2026-10-20), so a change to it runs the stories specs too.",
+      "why": "Stories (the band, the viewer, the composer, history and highlights) and their view-tracking route; the stories specs drive them, and comunidades, moderation and the phase 5/5.2/8 smokes publish, read or moderate stories. The viewer shares a story through the feed's share hook (2026-10-20), so a change to it runs the stories specs too. redirect-button.spec.ts drives the story pill, the composer row and the history marker (2026-12-11).",
       "globs": [
         "packages/modules/stories/**",
         "apps/web/components/stories/**",
@@ -181,7 +182,8 @@
         "csp.spec.ts",
         "safety.spec.ts",
         "buyer-permissions-admin.spec.ts",
-        "buyer-permissions-member.spec.ts"
+        "buyer-permissions-member.spec.ts",
+        "redirect-button.spec.ts"
       ]
     },
     {
@@ -945,6 +947,20 @@
         "packages/modules/social/{contracts,server}/**"
       ],
       "specs": ["explorar-banner.spec.ts"]
+    },
+    {
+      "id": "redirect-button",
+      "why": "The redirect button of posts and stories (Phase 12.10): the shared fields and form rule, the page picker loader, the post row, the story pill and sheet, and the shared contract; redirect-button.spec drives the administrator adding a button to a post and a story, the member tapping the row and the pill, the removal from the edit screen, the member composer without the row and the history marker (written, run by the owner).",
+      "globs": [
+        "apps/web/components/redirect-button/**",
+        "apps/web/components/stories/StoryRedirectSheet*",
+        "apps/web/lib/redirect-form*",
+        "apps/web/lib/redirect-pages*",
+        "packages/modules/feed/ui/RedirectRow*",
+        "packages/modules/stories/ui/StoryRedirectPill*",
+        "packages/contracts/src/redirect-button*"
+      ],
+      "specs": ["redirect-button.spec.ts"]
     }
   ]
 }
