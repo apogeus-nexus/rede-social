@@ -488,6 +488,71 @@ describe('05.2-07 — storyHistoryView carries the highlight indicator (UI-D-77,
   });
 });
 
+/**
+ * Phase 12.10 plan 12 (REDIR-25, REDIR-31, REDIR-32, D-978, D-979, D-982, T-12.10-47): the history item says WHICH
+ * stories carry a button with one catalog word, and nothing of the button itself.
+ */
+describe('12.10-12 - storyHistoryView carries the "has a button" marker only (UI-D-972)', () => {
+  const tm = createTranslator({
+    locale: 'pt-BR',
+    messages: loadMessages(),
+    namespace: 'media',
+  } as never) as unknown as (key: string, values?: Record<string, string | number>) => string;
+  const LABEL = 'Rotulo-Secreto-77';
+  const HREF = 'https://segredo-exemplo.test/caminho-77';
+  const wire = (overrides: Partial<StorySummary> = {}): StorySummary => ({
+    id: '0000000c-1111-4111-8111-111111111111',
+    authorUserId: '0000000d-1111-4111-8111-111111111111',
+    mediaAssetId: '0000000e-1111-4111-8111-111111111111',
+    mediaKind: 'image',
+    mediaVariantWidths: [640, 1080],
+    mediaStatus: 'ready',
+    mediaFailureReason: null,
+    caption: 'Ensaio geral',
+    publishedAt: '2026-09-20T12:00:00.000Z',
+    expiresAt: '2026-09-21T12:00:00.000Z',
+    isActive: false,
+    durationSeconds: null,
+    likeCount: 0,
+    commentCount: 0,
+    viewerLiked: false,
+    highlightCount: 0,
+    viewerSeen: false,
+    authorAvatarUrl: null,
+    author: null,
+    ...overrides,
+  });
+
+  it('H1. a story with a button gets the catalog word and nothing of the button', () => {
+    const view = storyHistoryView(wire({ redirect: { label: LABEL, href: HREF } }), t, tm);
+    expect(view.redirectMarker).toBe('Com botão');
+    const serialised = JSON.stringify(view);
+    expect(serialised).not.toContain(LABEL);
+    expect(serialised).not.toContain('segredo-exemplo');
+    expect('redirect' in view).toBe(false);
+  });
+
+  it('H2. a story without a button, and one from an API that predates the field, has no marker key', () => {
+    expect('redirectMarker' in storyHistoryView(wire(), t, tm)).toBe(false);
+    const older = wire() as Record<string, unknown>;
+    expect('redirect' in older).toBe(false);
+    expect('redirectMarker' in storyHistoryView(older as unknown as StorySummary, t, tm)).toBe(
+      false,
+    );
+  });
+
+  it('H3. the marker does not disturb the other keys of the item', () => {
+    const plain = storyHistoryView(wire({ highlightCount: 2 }), t, tm);
+    const marked = storyHistoryView(
+      wire({ highlightCount: 2, redirect: { label: LABEL, href: HREF } }),
+      t,
+      tm,
+    );
+    const { redirectMarker: _marker, ...rest } = marked;
+    expect(rest).toEqual(plain);
+  });
+});
+
 /* ── 05.2-09: the manage screen's views (UI-D-72, UI-D-74) ──────────────────────────────────── */
 
 describe('05.2-09 — highlightManageRowView and highlightEditStoryView', () => {

@@ -168,3 +168,75 @@ describe('StoryHistoryRow — UI-D-40/UI-D-77, the row that exists for its count
     expect(remainder).toBe('');
   });
 });
+
+/**
+ * Phase 12.10 plan 12 (REDIR-25, REDIR-31, D-978, UI-D-972): the fourth thing a row may carry is a marker that the story
+ * has a button. It is a word the HOST gives (the row still ships none), it lives in the meta line AFTER the truncating
+ * meta text so a long meta never hides it, and a row without it is exactly the row it was.
+ */
+describe('StoryHistoryRow - the "has a button" marker (12.10-12, UI-D-972)', () => {
+  it('M1. given the marker word, the meta line shows it after the meta text with a separator and the Link glyph', () => {
+    render(<StoryHistoryRow {...props({ redirectMarker: 'marker-word' })} />);
+
+    const marker = screen.getByTestId('story-history-redirect');
+    expect(marker).toHaveTextContent('marker-word');
+    expect(marker.className).toContain('text-text-tertiary');
+    expect(marker.className).toContain('text-xs');
+    expect(marker.className).toContain('shrink-0');
+    expect(marker.className).toContain('whitespace-nowrap');
+
+    const glyph = marker.querySelector('svg');
+    expect(glyph?.getAttribute('class') ?? '').toContain('lucide-link');
+    expect(glyph?.getAttribute('width')).toBe('14');
+    expect(glyph?.getAttribute('aria-hidden')).toBe('true');
+
+    // The word is NOT inside the truncating meta text, so cutting the meta never cuts the marker.
+    const meta = screen.getByText('meta-line');
+    expect(meta.className).toContain('truncate');
+    expect(meta.contains(marker)).toBe(false);
+    // Same line, in order: meta text, separator, marker.
+    const line = meta.parentElement as HTMLElement;
+    expect(line.contains(marker)).toBe(true);
+    const parts = Array.from(line.children);
+    expect(parts.indexOf(meta)).toBeLessThan(parts.indexOf(marker));
+    const separator = parts[parts.indexOf(meta) + 1] as HTMLElement;
+    expect(separator).not.toBe(marker);
+    expect(separator.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('M2. without the prop (or with it undefined) the markup is identical and has no marker node', () => {
+    const plain = render(<StoryHistoryRow {...props()} />);
+    const plainHtml = plain.container.innerHTML;
+    cleanup();
+    const explicit = render(<StoryHistoryRow {...props({ redirectMarker: undefined })} />);
+
+    expect(explicit.container.innerHTML).toBe(plainHtml);
+    expect(screen.queryByTestId('story-history-redirect')).not.toBeInTheDocument();
+    // The meta line is the single truncating span, a direct child of the body, as before.
+    const meta = screen.getByText('meta-line');
+    expect(meta.parentElement?.className).toContain('flex-col');
+    expect(meta.className).toContain('truncate');
+  });
+
+  it('M3. an empty marker word draws nothing (the word is the presence test)', () => {
+    render(<StoryHistoryRow {...props({ redirectMarker: '' })} />);
+
+    expect(screen.queryByTestId('story-history-redirect')).not.toBeInTheDocument();
+  });
+
+  it('M4. the marker sits with a highlight indicator and a pill without changing the row height floor', () => {
+    render(
+      <StoryHistoryRow
+        {...props({
+          redirectMarker: 'marker-word',
+          status: { tone: 'warning', label: 'status-label' },
+          highlighted: { count: 1, label: 'in-1-highlight' },
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('story-history-redirect')).toHaveTextContent('marker-word');
+    expect(screen.getByTestId('story-history-highlighted')).toHaveTextContent('in-1-highlight');
+    expect(screen.getByRole('button', { name: 'open-row' }).className).toContain('min-h-14');
+  });
+});
