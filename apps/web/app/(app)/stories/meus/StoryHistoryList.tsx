@@ -386,6 +386,7 @@ export function StoryHistoryList({
                   note={story.note}
                   status={story.status}
                   highlighted={story.highlighted}
+                  redirectMarker={story.redirectMarker}
                   actionLabel={story.actionLabel}
                   onOpen={() => setMenuStory(story)}
                 />

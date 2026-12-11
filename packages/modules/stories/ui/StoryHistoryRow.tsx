@@ -2,7 +2,7 @@
 
 import { MediaImage } from '@rede-social/core/ui';
 import { cn, StatusPill } from '@rede-social/ui';
-import { Bookmark } from 'lucide-react';
+import { Bookmark, Link as LinkGlyph } from 'lucide-react';
 
 /**
  * UI-D-40 / UI-D-77 — one row of "Seus stories" (D-84), the admin's own history.
@@ -19,7 +19,7 @@ import { Bookmark } from 'lucide-react';
  * plural rules, and the highlight indicator's label ("Em # destaque(s)") arrives plural-aware for
  * the same reason.
  *
- * **THREE THINGS A REVIEWER MUST NOT "FIX":**
+ * **FOUR THINGS A REVIEWER MUST NOT "FIX":**
  *
  * 1. **The COUNT is the presence test for the highlight indicator, never a null check.** A story
  *    in no highlight renders no indicator at all — not "Em 0 destaques", not a hollow glyph (UI-D-77,
@@ -34,6 +34,11 @@ import { Bookmark } from 'lucide-react';
  * 3. **`captionMuted` is a STYLE flag, not a content one.** The fallback words ("Sem legenda") are
  *    the host's; this component only knows to render them tertiary so they never read as something
  *    the admin actually typed.
+ * 4. **`redirectMarker` is a host-given word, and the row still ships none** (12.10-12, D-978). It says
+ *    only THAT the story carries a button, never its label or address, and it sits AFTER the
+ *    truncating meta text in its own `shrink-0 whitespace-nowrap` segment, so a long meta line is
+ *    what gets cut and the marker never is. With the prop absent the meta line is the single
+ *    truncating span it always was.
  */
 
 export interface StoryHistoryRowProps {
@@ -54,6 +59,11 @@ export interface StoryHistoryRowProps {
   status?: { tone: 'warning' | 'danger'; label: string };
   /** How many highlights the story is in, and its plural-aware label. `count === 0` renders NOTHING. */
   highlighted?: { count: number; label: string };
+  /**
+   * 12.10-12 (D-978, UI-D-972): the host's word for "this story carries a button" ("Com botão"), present ONLY when it
+   * does. Absent (or empty) renders nothing and leaves the row's markup exactly as it was.
+   */
+  redirectMarker?: string;
   /** Accessible name of the row control ("Opções do story …"). */
   actionLabel: string;
   /** The whole row is the control — it opens the host's row menu. */
@@ -73,6 +83,7 @@ export function StoryHistoryRow({
   note,
   status,
   highlighted,
+  redirectMarker,
   actionLabel,
   onOpen,
 }: StoryHistoryRowProps) {
@@ -122,7 +133,25 @@ export function StoryHistoryRow({
         >
           {caption}
         </span>
-        <span className="truncate text-xs font-normal text-text-tertiary tabular-nums">{meta}</span>
+        {redirectMarker ? (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-xs font-normal text-text-tertiary tabular-nums">
+              {meta}
+            </span>
+            <span aria-hidden className="h-3 w-px shrink-0 bg-divider" />
+            <span
+              data-testid="story-history-redirect"
+              className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-normal text-text-tertiary"
+            >
+              <LinkGlyph aria-hidden size={14} />
+              {redirectMarker}
+            </span>
+          </span>
+        ) : (
+          <span className="truncate text-xs font-normal text-text-tertiary tabular-nums">
+            {meta}
+          </span>
+        )}
         {note ? (
           <span className="text-xs font-normal text-text-tertiary leading-relaxed">{note}</span>
         ) : null}

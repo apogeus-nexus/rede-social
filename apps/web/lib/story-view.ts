@@ -277,6 +277,11 @@ export type StoryHistoryItemView = {
    * client replaces it from each confirmed toggle's `highlightCount` (and drops it at 0).
    */
   highlighted?: { count: number; label: string };
+  /**
+   * 12.10-12 (D-978, UI-D-972): the catalog word "Com botão", present ONLY when the story carries a button. A word and
+   * nothing else: the label and the address never enter this view model (D-982).
+   */
+  redirectMarker?: string;
   actionLabel: string;
   /** `/stories/{id}` — "Ver story" opens the viewer as a SINGLE-item sequence (05-06's route). */
   viewHref: string;
@@ -343,6 +348,7 @@ export function storyHistoryView(
           },
         }
       : {}),
+    ...(story.redirect ? { redirectMarker: ts('history.hasRedirect') } : {}),
     actionLabel: ts('history.row', { date }),
     viewHref: `/stories/${story.id}`,
   };
