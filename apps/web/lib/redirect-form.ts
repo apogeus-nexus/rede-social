@@ -124,6 +124,15 @@ export function redirectOutcomesEqual(a: RedirectOutcome, b: RedirectOutcome): b
   return false;
 }
 
+/**
+ * 12.10-09 (D-980, REDIR-11): the edit screen's change check, on the block's STATE. Two states are the same button
+ * when their evaluated outcomes are equal, so the unchosen kind's remembered value, a trailing space and a decomposed
+ * accent that normalises to the same text are not changes, and an invalid half-filled state equals nothing.
+ */
+export function redirectStatesEqual(a: RedirectFormState, b: RedirectFormState): boolean {
+  return redirectOutcomesEqual(evaluateRedirect(a), evaluateRedirect(b));
+}
+
 /** What the story sheet holds on screen: the label and the address, no kind (a story has no app-page picker, D-974). */
 export interface StoryRedirectFormState {
   label: string;

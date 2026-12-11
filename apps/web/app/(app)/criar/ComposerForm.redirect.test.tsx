@@ -926,6 +926,8 @@ describe('ComposerForm - the update body names `redirect` only when the button c
   it('U2 (object): adding a button to a post that had none sends the nested object', async () => {
     renderEdit(null);
     fireEvent.click(addRow());
+    // the block opens on the page kind when the tenant has a page on
+    fireEvent.click(segment(redirect.destination.link));
     type(labelField(), LABEL);
     type(linkField(), LINK);
     await save();
@@ -956,6 +958,8 @@ describe('ComposerForm - the update body names `redirect` only when the button c
     typeCaption('Legenda nova');
     fireEvent.click(screen.getByRole('button', { name: redirect.remove }));
     fireEvent.click(addRow());
+    // the block opens on the page kind when the tenant has a page on
+    fireEvent.click(segment(redirect.destination.link));
     type(labelField(), LABEL);
     type(linkField(), LINK);
     await save();
@@ -1005,6 +1009,7 @@ describe('ComposerForm - an edited button counts in dirty (D-980)', () => {
     renderEdit(LINK_DRAFT);
     fireEvent.click(screen.getByRole('button', { name: redirect.remove }));
     fireEvent.click(addRow());
+    fireEvent.click(segment(redirect.destination.link));
     type(labelField(), LABEL);
     type(linkField(), LINK);
     fireEvent.click(screen.getByRole('button', { name: CLOSE }));

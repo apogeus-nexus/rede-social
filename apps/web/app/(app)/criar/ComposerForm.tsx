@@ -39,6 +39,7 @@ import {
   Link2,
   Link as LinkGlyph,
   Paperclip,
+  TriangleAlert,
   Users,
   Video,
   X,
@@ -77,6 +78,7 @@ import {
   type RedirectFormState,
   type RedirectOutcome,
   redirectLabelCount,
+  redirectOutcomesEqual,
 } from '@/lib/redirect-form';
 
 /**
@@ -509,6 +511,49 @@ export function ComposerForm({
     [redirectBlock, redirectOpen, redirectForm],
   );
   const redirectInvalid = redirectOutcome.status === 'invalid';
+  /**
+   * 12.10-09 (D-980): the saved button's outcome, the baseline the edit screen compares against (none on the create
+   * screen and on a post without a button). `redirectChanged` is false for an untouched pre-filled block, for a
+   * removed-then-restored identical button and for a collapsed row on a post that had none.
+   */
+  const redirectBaseline = useMemo<RedirectOutcome>(
+    () =>
+      savedRedirect
+        ? evaluateRedirect({
+            label: savedRedirect.label,
+            kind: savedRedirect.kind,
+            pageKey: savedRedirect.pageKey ?? '',
+            linkUrl: savedRedirect.linkUrl ?? '',
+          })
+        : { status: 'none' },
+    [savedRedirect],
+  );
+  const redirectChanged = !redirectOutcomesEqual(redirectOutcome, redirectBaseline);
+  /** The saved page when its module is off right now: it stays listed, marked, while it is the draft's own choice. */
+  const offPageKey =
+    savedRedirect?.kind === 'page' && !savedRedirect.pageAvailable ? savedRedirect.pageKey : null;
+  const pageOffShown = offPageKey !== null && redirectForm.pageKey === offPageKey;
+  const pageLabelOf = (key: string) =>
+    (redirectPages ?? []).find((page) => page.key === key)?.label ?? key;
+  const pageOptions = useMemo(() => {
+    const options: { key: string; text: string }[] = [];
+    for (const page of redirectPages ?? []) {
+      if (page.available) options.push({ key: page.key, text: page.label });
+      else if (pageOffShown && page.key === offPageKey) {
+        options.push({
+          key: page.key,
+          text: t('composer.redirect.destination.pageOff', { page: page.label }),
+        });
+      }
+    }
+    if (pageOffShown && offPageKey !== null && !options.some((o) => o.key === offPageKey)) {
+      options.push({
+        key: offPageKey,
+        text: t('composer.redirect.destination.pageOff', { page: offPageKey }),
+      });
+    }
+    return options;
+  }, [redirectPages, pageOffShown, offPageKey, t]);
   // The screen's own line (a half-filled part) comes first; a refusal word of the server fills the same line when
   // the screen found nothing wrong, so the wiring and the `role="alert"` stay one implementation.
   const refusalLine = redirectRefusal ? REDIRECT_REFUSAL[redirectRefusal] : null;
@@ -591,8 +636,8 @@ export function ComposerForm({
       return true;
     }
     // A typed button (even half-filled) is an edit: the discard dialog guards leaving with it.
-    return linkRemoved || redirectOutcome.status !== 'none';
-  }, [caption, images, video, attachments, linkRemoved, redirectOutcome, initial]);
+    return linkRemoved || redirectChanged;
+  }, [caption, images, video, attachments, linkRemoved, redirectChanged, initial]);
 
   /** Several files, one hook: `pick` resolves before the next call, so the queue runs in order. */
   const pickImages = useCallback(
@@ -717,6 +762,11 @@ export function ComposerForm({
               videoAssetId: video?.assetId ?? null,
               attachmentAssetIds,
               ...(linkRemoved ? { linkPreviewId: null } : {}),
+              // 12.10-09 (D-980, D-981, REDIR-11, REDIR-12): the button is named ONLY when it changed: the whole
+              // object when it was edited or added, an explicit null after a removal, absent otherwise.
+              ...(redirectChanged
+                ? { redirect: redirectOutcome.status === 'complete' ? redirectOutcome.value : null }
+                : {}),
             })
           : createPostSchema.safeParse({
               caption: trimmedCaption,
@@ -744,7 +794,14 @@ export function ComposerForm({
 
       const result =
         mode === 'edit' && postId
-          ? await updatePostAction(postId, body.data)
+          ? await updatePostAction(
+              postId,
+              // As on create: the parse OUTPUT carries the button in its stored shape, so a changed button goes as
+              // it was typed (input form); a null removal and an absent key travel untouched.
+              redirectChanged && redirectOutcome.status === 'complete'
+                ? { ...body.data, redirect: redirectOutcome.value }
+                : body.data,
+            )
           : await createPostAction(
               // The parse's OUTPUT carries the redirect in its stored shape (`kind`); the action parses again,
               // and the API's input rule is strict on `destinationKind`, so the button goes as it was typed.
@@ -1387,19 +1444,38 @@ export function ComposerForm({
                   }}
                 />
                 {redirectForm.kind === 'page' ? (
-                  <RedirectPageField
-                    id="composer-redirect-page"
-                    label={t('composer.redirect.destination.pageLabel')}
-                    placeholder={t('composer.redirect.destination.pagePlaceholder')}
-                    helper={t('composer.redirect.destination.pageHelper')}
-                    value={redirectForm.pageKey}
-                    onChange={(pageKey) => {
-                      clearRefusalOf('destination');
-                      setRedirectForm((previous) => ({ ...previous, pageKey }));
-                    }}
-                    options={availablePages.map((page) => ({ key: page.key, text: page.label }))}
-                    error={destinationError}
-                  />
+                  <>
+                    <RedirectPageField
+                      id="composer-redirect-page"
+                      label={t('composer.redirect.destination.pageLabel')}
+                      placeholder={t('composer.redirect.destination.pagePlaceholder')}
+                      helper={t('composer.redirect.destination.pageHelper')}
+                      value={redirectForm.pageKey}
+                      onChange={(pageKey) => {
+                        clearRefusalOf('destination');
+                        setRedirectForm((previous) => ({ ...previous, pageKey }));
+                      }}
+                      options={pageOptions}
+                      error={destinationError}
+                    />
+                    {/* UI-D-969: the saved page is off. Neutral ink with the warning glyph, never warning- or danger-
+                      coloured text: nothing broke, the button is kept and only hidden from members. */}
+                    {pageOffShown && offPageKey !== null ? (
+                      <p
+                        role="status"
+                        className="flex items-start gap-2 text-sm font-normal text-text-secondary"
+                      >
+                        <TriangleAlert
+                          aria-hidden
+                          size={18}
+                          className="mt-0.5 shrink-0 text-warning"
+                        />
+                        <span>
+                          {t('composer.redirect.pageOffNote', { page: pageLabelOf(offPageKey) })}
+                        </span>
+                      </p>
+                    ) : null}
+                  </>
                 ) : (
                   <RedirectLinkField
                     id="composer-redirect-link"
