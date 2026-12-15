@@ -5,10 +5,10 @@ current_phase_name: Botão de redirecionamento em posts e stories
 current_plan: 13
 status: verifying
 stopped_at: Completed 12.10-13-PLAN.md
-last_updated: "2026-12-15T17:02:21.314Z"
+last_updated: "2026-12-15T17:47:38.894Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 12.10 executed 13/13, reviewed and verified (human_needed)
-state_head: ea176fd3925d96b15c6aa5da210983e5e8e57d25
+state_head: 7e5268f24522684c9fc45691c993e127337e50ce
 progress:
   total_phases: 41
   completed_phases: 0
@@ -1412,6 +1412,7 @@ None yet.
 | 261127-ufk | Phase 12.6 WR-01: a failed posts-count read drops only the Publicações cell, the social block (followers, Seguir, Enviar mensagem, Desbloquear) stays | 2026-11-27 | b5575e31 | complete | [261127-ufk-fase-12-6-wr-01-falha-na-contagem-de-pub](./quick/261127-ufk-fase-12-6-wr-01-falha-na-contagem-de-pub/) |
 | 261215-j3e | Point the production literals (deploy-api.yml, config.toml [remotes.production]) at the new Apogeu Nexus environment (GCP sacred-booking-517812-b4, Supabase vbbkepncwlfgqgptnhwg, Vercel rede-social-apogeu-93yz, MAIL_DOMAIN=resend.dev); local commit only, NOT pushed: the push waits for supabase-pat-prod and fires deploy-api.yml; deploy-hml.yml and docs/DEPLOY.md still describe the old environment | 2026-12-15 | 93f36b27 | complete | [261215-j3e-trocar-os-valores-fixos-do-ambiente-anti](./quick/261215-j3e-trocar-os-valores-fixos-do-ambiente-anti/) |
 | 65 | Fix the auth-config drift guard test (packages/core) to expect the resend.dev sender after the environment swap; first-deploy CI failure | 2026-12-15 | ea176fd3 | — | — |
+| 66 | Fix the 12.10-05 button budget case (feed-query-budget): count the fixtures on the page instead of a fixed ten, so a freshly seeded CI database passes; first-deploy CI failure | 2026-12-15 | 7e5268f2 | — | — |
 
 ### Roadmap Evolution
 
