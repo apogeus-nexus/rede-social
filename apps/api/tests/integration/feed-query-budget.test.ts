@@ -1438,11 +1438,15 @@ describe('12.10-05 (REDIR-15): the statement budgets hold whatever number of pos
     }
   }
 
-  /** One `GET /v1/feed?limit=10` as the member: the page's ids, its cursor, how many carry a button, and the feed cost. */
+  /**
+   * One `GET /v1/feed?limit=10` as the member: the page's ids, its cursor, how many carry a button, how many of the
+   * page's posts are this file's fixtures, and the feed cost.
+   */
   async function measuredPage(): Promise<{
     ids: string[];
     cursor: string | null;
     buttons: number;
+    fixtures: number;
     calls: number;
   }> {
     await adminSql`select pg_stat_statements_reset()`;
@@ -1459,6 +1463,7 @@ describe('12.10-05 (REDIR-15): the statement budgets hold whatever number of pos
       ids: body.items.map((item) => item.id),
       cursor: body.nextCursor,
       buttons: body.items.filter((item) => item.redirect !== undefined).length,
+      fixtures: body.items.filter((item) => created.includes(item.id)).length,
       calls: await feedCalls(),
     };
   }
@@ -1471,8 +1476,14 @@ describe('12.10-05 (REDIR-15): the statement budgets hold whatever number of pos
     await buttonsOn([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     const every = await measuredPage();
 
-    // Not vacuous: the three pages really carried zero, one and ten buttons.
-    expect([none.buttons, one.buttons, every.buttons]).toEqual([0, 1, 10]);
+    // Not vacuous: the three pages really carried zero, one and "every fixture on the page" buttons. The page is not
+    // all fixtures: a freshly seeded database holds seed posts a few minutes old, which sort among the newest
+    // fixtures, so "every" is the number of fixtures the page holds (never a fixed ten) and it must be more than the
+    // one button of the middle page, or the three measurements would not differ.
+    expect(none.buttons).toBe(0);
+    expect(one.buttons).toBe(1);
+    expect(every.fixtures).toBeGreaterThan(1);
+    expect(every.buttons).toBe(every.fixtures);
     for (const page of [none, one, every]) {
       // BIDIRECTIONAL: the floor keeps the measurement attached to real statements.
       expect(page.calls).toBeGreaterThan(0);
