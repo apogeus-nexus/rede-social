@@ -113,7 +113,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://rede-social-woad.vercel.app
+      url: https://rede-social-apogeu-93yz.vercel.app
     steps:
       - uses: actions/checkout@v7
 
@@ -220,13 +220,13 @@ jobs:
           env_vars: |-
             ROLE=migrate
             LOG_LEVEL=info
-            PLATFORM_HOST=rede-social-woad.vercel.app
+            PLATFORM_HOST=rede-social-apogeu-93yz.vercel.app
             PROJECT_PROVIDER=supabase
             SUPABASE_ORG_SLUG=${{ vars.SUPABASE_ORG_SLUG }}
-            API_PUBLIC_URL=https://api-253040968821.southamerica-east1.run.app
+            API_PUBLIC_URL=https://api-319437545339.southamerica-east1.run.app
             PAYMENTS_PROVIDERS=kiwify
-            MAIL_DOMAIN=n1marketingdigital.com.br
-            SUPABASE_PROJECT_REF=qjjhtduxquvlfppybpqq
+            MAIL_DOMAIN=resend.dev
+            SUPABASE_PROJECT_REF=vbbkepncwlfgqgptnhwg
           secrets: |-
             DATABASE_URL=api-database-url-prod:latest
             SUPABASE_SERVICE_KEY=supabase-service-key-prod:latest
@@ -279,10 +279,10 @@ jobs:
       # literals here, like PLATFORM_HOST and API_PUBLIC_URL (the hml workflow reads GitHub environment
       # variables and needs a preflight because a missing value there falls back to a production value; a
       # literal in this reviewed file has no fallback). The secrets `vercel-token-prod` and `supabase-pat-prod`
-      # must exist in api-dere-social and be readable by the runtime service account BEFORE the push that
-      # triggers this deploy: assertProductionEnv refuses to boot without them and Cloud Run fails a revision
-      # whose secret is missing (and that failure lands after the migrations and the auth configuration are
-      # applied). deploy-cloudrun merges env_vars and secrets into the live service by default, so values set
+      # must exist in the production GCP project (vars.GCP_PROJECT_ID) and be readable by the runtime service
+      # account BEFORE the push that triggers this deploy: assertProductionEnv refuses to boot without them and
+      # Cloud Run fails a revision whose secret is missing (and that failure lands after the migrations and
+      # the auth configuration are applied). deploy-cloudrun merges env_vars and secrets into the live service by default, so values set
       # by hand survive. See docs/DEPLOY.md "Custom domains".
       - name: Deploy the API
         uses: google-github-actions/deploy-cloudrun@v3
@@ -294,18 +294,18 @@ jobs:
           env_vars: |-
             ROLE=api
             LOG_LEVEL=info
-            PLATFORM_HOST=rede-social-woad.vercel.app
+            PLATFORM_HOST=rede-social-apogeu-93yz.vercel.app
             VIDEO_PROVIDER=mux
             MAIL_TRANSPORT=resend
-            MAIL_DOMAIN=n1marketingdigital.com.br
+            MAIL_DOMAIN=resend.dev
             PUSH_TRANSPORT=webpush
             DOMAIN_PROVIDER=vercel
-            VERCEL_PROJECT_ID=prj_oPNJ2NKXw4j2RkAN4gtC8vbmqyZa
-            VERCEL_TEAM_ID=team_Nf4Qex49TkN0pmqTt4iuKNGU
+            VERCEL_PROJECT_ID=prj_FEk8hxHsPamW6PrIaM5geXycnck0
+            VERCEL_TEAM_ID=team_hXRP5Jy4ItpW2SzD7pEZ2K2Z
             AUTH_ALLOW_LIST=supabase
-            SUPABASE_PROJECT_REF=qjjhtduxquvlfppybpqq
+            SUPABASE_PROJECT_REF=vbbkepncwlfgqgptnhwg
             PAYMENTS_PROVIDERS=kiwify
-            API_PUBLIC_URL=https://api-253040968821.southamerica-east1.run.app
+            API_PUBLIC_URL=https://api-319437545339.southamerica-east1.run.app
             PROJECT_PROVIDER=supabase
             SUPABASE_ORG_SLUG=${{ vars.SUPABASE_ORG_SLUG }}
           secrets: |-
@@ -329,9 +329,10 @@ jobs:
             PROJECT_AUTH_SMTP_PASS=resend-smtp-pass-prod:latest
           # Public without an allUsers binding: the org policy iam.allowedPolicyMemberDomains
           # (Domain restricted sharing) refuses allUsers, so --allow-unauthenticated cannot be used.
-          # --max-instances=20: the regional CPU quota of api-dere-social in southamerica-east1
-          # (CpuAllocPerProjectRegion, 20 vCPU) refuses 25 ("Max instances must be set to 20 or
-          # fewer"). Lowering the cap only reduces connections, so the docs/DEPLOY.md "Connection
+          # --max-instances=20: the regional CPU quota of the production GCP project (vars.GCP_PROJECT_ID) in
+          # southamerica-east1 (CpuAllocPerProjectRegion, 20 vCPU, measured on the previous production project
+          # and to be confirmed on the new one before the cap is raised) refuses 25 ("Max instances must be
+          # set to 20 or fewer"). Lowering the cap only reduces connections, so the docs/DEPLOY.md "Connection
           # budget (Pro)" stays satisfied; raising it back needs a quota increase first, and a
           # recompute there before changing it or DATABASE_POOL_MAX.
           flags: --service-account=${{ vars.RUNTIME_SA }} --min-instances=1 --max-instances=20 --no-invoker-iam-check --port=8080
@@ -345,21 +346,21 @@ jobs:
           env_vars: |-
             ROLE=worker
             LOG_LEVEL=info
-            PLATFORM_HOST=rede-social-woad.vercel.app
+            PLATFORM_HOST=rede-social-apogeu-93yz.vercel.app
             VIDEO_PROVIDER=mux
             MAIL_TRANSPORT=resend
-            MAIL_DOMAIN=n1marketingdigital.com.br
+            MAIL_DOMAIN=resend.dev
             PUSH_TRANSPORT=webpush
             DOMAIN_PROVIDER=vercel
-            VERCEL_PROJECT_ID=prj_oPNJ2NKXw4j2RkAN4gtC8vbmqyZa
-            VERCEL_TEAM_ID=team_Nf4Qex49TkN0pmqTt4iuKNGU
+            VERCEL_PROJECT_ID=prj_FEk8hxHsPamW6PrIaM5geXycnck0
+            VERCEL_TEAM_ID=team_hXRP5Jy4ItpW2SzD7pEZ2K2Z
             AUTH_ALLOW_LIST=supabase
-            SUPABASE_PROJECT_REF=qjjhtduxquvlfppybpqq
+            SUPABASE_PROJECT_REF=vbbkepncwlfgqgptnhwg
             PAYMENTS_PROVIDERS=kiwify
             DATABASE_POOL_MAX=10
             PROJECT_PROVIDER=supabase
             SUPABASE_ORG_SLUG=${{ vars.SUPABASE_ORG_SLUG }}
-            API_PUBLIC_URL=https://api-253040968821.southamerica-east1.run.app
+            API_PUBLIC_URL=https://api-319437545339.southamerica-east1.run.app
           secrets: |-
             DATABASE_URL=api-database-url-prod:latest
             BOSS_DATABASE_URL=worker-database-url-prod:latest

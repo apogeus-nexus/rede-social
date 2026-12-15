@@ -533,15 +533,17 @@ content_path = "./supabase/templates/recovery.html"
 # (2026-09-28)"). The CLI merges it only when a command runs against this project ref (`supabase
 # link` + `config push` / `db push` in deploy-api.yml), never for local `start` / `db reset` /
 # `test db` / `status`. The redirect allow-list is one explicit per-domain entry, never a wildcard
-# host (WR-09). The Send Email Hook points at the Cloud Run `api` (Resend on
-# n1marketingdigital.com.br since 2026-09-29); `secrets` must hold the same value as the Secret
+# host (WR-09). The Send Email Hook points at the Cloud Run `api` (Resend on resend.dev since
+# 2026-12-15, the shared Resend domain delivers only to the account owner, so MAIL_DOMAIN in
+# deploy-api.yml and admin_email here must be changed together to a verified domain before members
+# are invited); `secrets` must hold the same value as the Secret
 # Manager secret `send-email-hook-secrets-prod` (GitHub environment secret SEND_EMAIL_HOOK_SECRETS).
 [remotes.production]
-project_id = "qjjhtduxquvlfppybpqq"
+project_id = "vbbkepncwlfgqgptnhwg"
 
 [remotes.production.auth]
-site_url = "https://rede-social-woad.vercel.app"
-additional_redirect_urls = ["https://rede-social-woad.vercel.app/auth/confirm**"]
+site_url = "https://rede-social-apogeu-93yz.vercel.app"
+additional_redirect_urls = ["https://rede-social-apogeu-93yz.vercel.app/auth/confirm**"]
 
 [remotes.production.auth.email]
 otp_expiry = 86400
@@ -552,7 +554,7 @@ max_frequency = "60s"
 
 [remotes.production.auth.hook.send_email]
 enabled = true
-uri = "https://api-253040968821.southamerica-east1.run.app/v1/hooks/auth/send-email"
+uri = "https://api-319437545339.southamerica-east1.run.app/v1/hooks/auth/send-email"
 secrets = "env(SEND_EMAIL_HOOK_SECRETS)"
 
 # Access hooks (quick 261018-owq, 09.1-03) ship DISABLED in production. A remote table inherits the base
@@ -589,7 +591,7 @@ host = "smtp.resend.com"
 port = 465
 user = "resend"
 pass = "env(RESEND_SMTP_PASS)"
-admin_email = "no-reply@n1marketingdigital.com.br"
+admin_email = "no-reply@resend.dev"
 sender_name = "Rede Social"
 
 # Project-wide ceiling on auth e-mails per hour, summed over every tenant (docs/deploy/auth-mail.md
