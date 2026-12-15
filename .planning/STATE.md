@@ -33,7 +33,7 @@ Current Plan: 13
 Total Plans in Phase: 13
 Plan: 13 of 13
 Status: 13/13 plans executed, verified human_needed (UAT 3 pending, ledger P1..P30 his) — not closed
-Last activity: 2026-12-11 — Phase 12.10 executed, reviewed (0 critical, 3 warnings) and verified
+Last activity: 2026-12-15 - Completed quick task 261215-j3e: production literals pointed at the Apogeu Nexus environment (local, not pushed)
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
@@ -1410,6 +1410,7 @@ None yet.
 | 261118-glh | Oversize video now says too large (was the photo-prepare error) and the temporary post-video limits go to 8 GiB with a 3 h upload window | 2026-11-18 | 82894cd4 | — | [261118-glh-oversize-video-message-and-raise-the-tem](./quick/261118-glh-oversize-video-message-and-raise-the-tem/) |
 | 261118-mst | Chunked video direct-upload survives a multi-hour upload: UpChunk replaced by an in-repo resumable uploader (fresh slice per attempt, 32 MiB chunks, backoff, status-query resume, offline pause, stall watchdog); the blob-broken trigger is unknown and the real Mux status query is unverified | 2026-11-18 | e6b09771 | — | [261118-mst-resilient-chunked-video-direct-upload-re](./quick/261118-mst-resilient-chunked-video-direct-upload-re/) |
 | 261127-ufk | Phase 12.6 WR-01: a failed posts-count read drops only the Publicações cell, the social block (followers, Seguir, Enviar mensagem, Desbloquear) stays | 2026-11-27 | b5575e31 | complete | [261127-ufk-fase-12-6-wr-01-falha-na-contagem-de-pub](./quick/261127-ufk-fase-12-6-wr-01-falha-na-contagem-de-pub/) |
+| 261215-j3e | Point the production literals (deploy-api.yml, config.toml [remotes.production]) at the new Apogeu Nexus environment (GCP sacred-booking-517812-b4, Supabase vbbkepncwlfgqgptnhwg, Vercel rede-social-apogeu-93yz, MAIL_DOMAIN=resend.dev); local commit only, NOT pushed: the push waits for supabase-pat-prod and fires deploy-api.yml; deploy-hml.yml and docs/DEPLOY.md still describe the old environment | 2026-12-15 | 93f36b27 | complete | [261215-j3e-trocar-os-valores-fixos-do-ambiente-anti](./quick/261215-j3e-trocar-os-valores-fixos-do-ambiente-anti/) |
 
 ### Roadmap Evolution
 
