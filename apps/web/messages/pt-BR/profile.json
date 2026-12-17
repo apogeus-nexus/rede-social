@@ -185,6 +185,9 @@
       "title": "Menu",
       "groups": {
         "account": "Minha conta",
+        "wallet": "Carteira",
+        "participation": "Participação",
+        "management": "Gestão",
         "app": "Aplicativo"
       },
       "rows": {
@@ -196,10 +199,54 @@
           "label": "Ver insights",
           "hint": "Seus indicadores e a sua atividade na rede"
         },
+        "notifications": {
+          "label": "Notificações",
+          "hint": "Tudo o que aconteceu com você na rede"
+        },
+        "purchased": {
+          "label": "Comprados",
+          "hint": "Produtos e conteúdos que você já tem"
+        },
+        "events": {
+          "label": "Eventos e ingressos",
+          "hint": "Inscrições, ingressos e check-in"
+        },
+        "communities": {
+          "label": "Comunidades",
+          "hint": "Todas as comunidades da rede"
+        },
+        "courses": {
+          "label": "Meus cursos",
+          "hint": "Aulas e o seu progresso"
+        },
+        "members": {
+          "label": "Membros",
+          "hint": "Convites, papéis e acessos"
+        },
+        "moderation": {
+          "label": "Moderação",
+          "hint": "Denúncias e histórico de remoções"
+        },
+        "store": {
+          "label": "Loja",
+          "hint": "Produtos e pedidos dos membros"
+        },
         "settings": {
           "label": "Configurações",
           "hint": "Preferências e ajustes do app"
+        },
+        "support": {
+          "label": "Ajuda e suporte",
+          "hint": "Fale com a equipe pelo chat",
+          "staffHint": "Chamados de suporte"
         }
+      },
+      "logout": {
+        "action": "Sair da conta",
+        "title": "Sair da conta?",
+        "body": "Você vai precisar entrar de novo neste aparelho.",
+        "confirm": "Sair da conta",
+        "cancel": "Cancelar"
       }
     },
     "insights": {

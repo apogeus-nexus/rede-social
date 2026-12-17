@@ -103,23 +103,29 @@ describe('ProfileMenu: Sair da conta (AJU-18, UI-D-1002, T-12.11-13)', () => {
   });
 
   it('confirm calls requestSubmit on the logout form, which forgets this device first', async () => {
+    // The first call is the confirm's and runs for real, so the form's own submit handler takes it.
+    // The second is that handler's re-submit after the cleanup; it stops here, because happy-dom
+    // cannot run a React form action on a submitter-less requestSubmit (a real browser does).
     const original = HTMLFormElement.prototype.requestSubmit;
-    const submitted: HTMLFormElement[] = [];
+    const calls: { logoutForm: boolean; forgotten: number }[] = [];
     vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (
       this: HTMLFormElement,
     ) {
-      submitted.push(this);
-      original.call(this);
+      // By attribute: happy-dom wraps a form in a Proxy, so `this` is not the queried object.
+      calls.push({
+        logoutForm: this.hasAttribute('data-logout-form'),
+        forgotten: mocks.disablePush.mock.calls.length,
+      });
+      if (calls.length === 1) original.call(this);
     });
     const dialog = await askToLeave();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sair da conta' }));
 
-    expect(submitted[0]).toBe(logoutForm());
-    await waitFor(() => expect(mocks.logout).toHaveBeenCalledTimes(1));
-    expect(mocks.disablePush).toHaveBeenCalledTimes(1);
-    expect(mocks.disablePush.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.logout.mock.invocationCallOrder[0] as number,
-    );
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls).toEqual([
+      { logoutForm: true, forgotten: 0 },
+      { logoutForm: true, forgotten: 1 },
+    ]);
   });
 
   it('cancel submits nothing', async () => {

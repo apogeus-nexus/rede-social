@@ -12,7 +12,7 @@ import { profileMenuGroups } from './profile-menu';
 const MODULES = ['notifications', 'store', 'events', 'communities', 'courses', 'chat', 'social'];
 
 const PERMISSIONS: Record<string, string[]> = {
-  member: ['chat.contact'],
+  member: [CHAT_PERMISSIONS.contact],
   admin_tenant: [
     KERNEL_PERMISSIONS.membersManage,
     KERNEL_PERMISSIONS.moderationManage,

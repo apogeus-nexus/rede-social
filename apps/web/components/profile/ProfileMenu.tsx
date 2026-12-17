@@ -1,17 +1,45 @@
 'use client';
 
-import { BottomSheet } from '@rede-social/ui';
-import { ChartColumn, ChevronRight, type LucideIcon, Menu, Pencil, Settings } from 'lucide-react';
+import { BottomSheet, ConfirmDialog } from '@rede-social/ui';
+import {
+  Bell,
+  ChartColumn,
+  ChevronRight,
+  GraduationCap,
+  LifeBuoy,
+  LogOut,
+  type LucideIcon,
+  Menu,
+  Pencil,
+  Settings,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+  Ticket,
+  UserCog,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { logout } from '@/app/(app)/actions';
 import { PROFILE_HERO_ACTION } from '@/components/profile/ProfileHero';
+import { LogoutForm } from '@/components/shell/LogoutForm';
 import type { ProfileMenuGroup, ProfileMenuRowKey } from '@/lib/profile-menu';
 
 const ICONS: Record<ProfileMenuRowKey, LucideIcon> = {
   editProfile: Pencil,
   insights: ChartColumn,
+  notifications: Bell,
+  purchased: ShoppingBag,
+  events: Ticket,
+  communities: Users,
+  courses: GraduationCap,
+  members: UserCog,
+  moderation: ShieldCheck,
+  store: Store,
   settings: Settings,
+  support: LifeBuoy,
 };
 
 const ROW =
@@ -22,10 +50,17 @@ const ROW =
  * D-985): a `BottomSheet` (a card from `md`) with the groups the server computed
  * (`lib/profile-menu.ts`), each under its heading, over a bordered list. Choosing a row closes the
  * sheet and navigates, so going back returns to the profile with the sheet closed.
+ *
+ * "Sair da conta" (AJU-18, UI-D-1002) closes the sheet and asks in a danger `ConfirmDialog`. The
+ * `LogoutForm` stays mounted OUTSIDE the sheet, so closing the sheet never unmounts it, and the
+ * confirm submits it with `requestSubmit()`: that fires the form's submit handler, which forgets this
+ * device's push subscription before the sign-out action runs (T-12.11-13). `submit()` would skip it.
  */
 export function ProfileMenu({ groups }: { groups: ProfileMenuGroup[] }) {
   const t = useTranslations('profile.menu');
   const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
@@ -83,8 +118,34 @@ export function ProfileMenu({ groups }: { groups: ProfileMenuGroup[] }) {
               </ul>
             </section>
           ))}
+          <button
+            type="button"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-border text-sm font-bold text-danger transition-colors hover:bg-bg-hover active:bg-bg-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset"
+            onClick={() => {
+              setOpen(false);
+              setLeaving(true);
+            }}
+          >
+            <LogOut aria-hidden size={18} />
+            {t('logout.action')}
+          </button>
         </div>
       </BottomSheet>
+
+      <LogoutForm action={logout} className="hidden">
+        <button ref={submitRef} type="submit" tabIndex={-1} aria-hidden />
+      </LogoutForm>
+
+      <ConfirmDialog
+        open={leaving}
+        tone="danger"
+        title={t('logout.title')}
+        body={t('logout.body')}
+        confirmLabel={t('logout.confirm')}
+        cancelLabel={t('logout.cancel')}
+        onConfirm={() => submitRef.current?.form?.requestSubmit()}
+        onClose={() => setLeaving(false)}
+      />
     </>
   );
 }
