@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: "12.10"
-current_phase_name: Botão de redirecionamento em posts e stories
-current_plan: 13
-status: verifying
-stopped_at: Phase 12.11 UI-SPEC approved
-last_updated: "2026-12-17T14:54:48.249Z"
-last_activity: 2026-12-15
-last_activity_desc: Phase 12.10 executed 13/13, reviewed and verified (human_needed)
-state_head: 5c0fa7b3f63f792de09c006795a5b5d49d2703d4
+current_phase: "12.11"
+current_phase_name: Ajustes de tela
+current_plan: 1
+status: ready_to_execute
+stopped_at: Phase 12.11 planned (8 plans in 7 waves)
+last_updated: "2026-12-17T16:46:45.174Z"
+last_activity: 2026-12-17
+last_activity_desc: Phase 12.11 planned, plan check passed
+state_head: 72047fc33dc2d172c968d976927991dbcc1afb4c
 progress:
   total_phases: 42
   completed_phases: 0
-  total_plans: 594
+  total_plans: 602
   completed_plans: 566
   percent: 0
 ---
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-19)
 
 **Core value:** A tenant's members open one branded app and feel it is their organization's community: the tenant's identity everywhere, the tenant's content in the feed, and zero leakage between tenants.
-**Current focus:** Phase 12.10 — Botão de redirecionamento em posts e stories
+**Current focus:** Phase 12.11 — Ajustes de tela
 
 ## Current Position
 
-Phase: 12.10 (Botão de redirecionamento em posts e stories) — EXECUTED, verification human_needed
-Current Plan: 13
-Total Plans in Phase: 13
-Plan: 13 of 13
-Status: 13/13 plans executed, verified human_needed (UAT 3 pending, ledger P1..P30 his) — not closed
-Last activity: 2026-12-15 - Completed quick task 261215-j3e: production literals pointed at the Apogeu Nexus environment (local, not pushed)
+Phase: 12.11 (Ajustes de tela) — READY TO EXECUTE
+Current Plan: 1
+Total Plans in Phase: 8
+Plan: 1 of 8
+Status: Ready to execute
+Last activity: 2026-12-17 - Phase 12.11 planned (8 plans, 7 waves), plan check passed; Phase 12.10 still not closed (UAT 3 pending, ledger P1..P30 his)
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
