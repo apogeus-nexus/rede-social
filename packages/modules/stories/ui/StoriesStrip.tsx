@@ -1,6 +1,6 @@
 'use client';
 
-import { Skeleton, useMediaQuery } from '@rede-social/ui';
+import { cn, Skeleton, useMediaQuery } from '@rede-social/ui';
 import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import {
   type ReactNode,
@@ -99,6 +99,11 @@ export interface StoriesStripProps {
    * calls `onRetry`. The circles already loaded stay.
    */
   retry?: { label: string; actionLabel: string; onRetry: () => void };
+  /**
+   * 12.11-02 (UI-D-981): the names under the circles are hidden to the eye below `md` (still read
+   * out), and the loading label bars with them. The host turns it on; absent, the names show.
+   */
+  hideLabelsOnPhone?: boolean;
 }
 
 /** The row's own classes, shared by the content and loading shapes so the swap cannot shift layout. */
@@ -152,7 +157,11 @@ export function StoriesStrip({
   onReachEnd,
   loadingMore = false,
   retry,
+  hideLabelsOnPhone = false,
 }: StoriesStripProps) {
+  // The bar that stands for a name while loading goes where the name goes (UI-D-981).
+  const labelBar = cn('h-3 w-10 rounded-full', hideLabelsOnPhone && 'max-md:hidden');
+
   if (loading) {
     // Three 64px circles with 12px label bars at the REAL geometry (68px = 64 + the 2px ring and
     // its 2px inset), so the feed below does not jump when content replaces them.
@@ -165,7 +174,7 @@ export function StoriesStrip({
             className="flex shrink-0 flex-col items-center gap-1.5"
           >
             <Skeleton variant="circle" className="h-[68px] w-[68px]" />
-            <Skeleton variant="text" className="h-3 w-10 rounded-full" />
+            <Skeleton variant="text" className={labelBar} />
           </span>
         ))}
       </div>
@@ -184,6 +193,7 @@ export function StoriesStrip({
         actionLabel={circle.actionLabel}
         eager={position < EAGER_CIRCLES}
         badge={circle.badge}
+        hideLabelOnPhone={hideLabelsOnPhone}
         href={circle.kind === 'link' ? circle.href : undefined}
         onOpen={
           circle.kind === 'open' && onOpen ? () => onOpen(circle.group, circle.index) : undefined
@@ -204,7 +214,7 @@ export function StoriesStrip({
               className="flex shrink-0 flex-col items-center gap-1.5"
             >
               <Skeleton variant="circle" className="h-[68px] w-[68px]" />
-              <Skeleton variant="text" className="h-3 w-10 rounded-full" />
+              <Skeleton variant="text" className={labelBar} />
             </li>
           ))
         : null}
@@ -216,6 +226,7 @@ export function StoriesStrip({
             label={retry.label}
             actionLabel={retry.actionLabel}
             onOpen={retry.onRetry}
+            hideLabelOnPhone={hideLabelsOnPhone}
           />
         </li>
       ) : null}

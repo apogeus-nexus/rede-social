@@ -98,6 +98,7 @@ export function ExplorarStoriesRow({
       circles={row.circles}
       regionLabel={regionLabel}
       scrollLabels={scrollLabels}
+      hideLabelsOnPhone
       viewer={viewer && row.groups.length > 0 ? { ...viewer, groups: row.groups } : undefined}
       onReachEnd={paged && !failed ? () => void loadMore() : undefined}
       loadingMore={loading}

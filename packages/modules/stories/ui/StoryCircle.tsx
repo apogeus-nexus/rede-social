@@ -113,6 +113,11 @@ export interface StoryCircleProps {
    * It never changes the ring: the member's own ring is neutral.
    */
   badge?: boolean;
+  /**
+   * 12.11-02 (UI-D-981): below `md` the name is hidden to the eye only (`sr-only`), so it is still
+   * read out; from `md` it shows. Absent: the name shows on every screen.
+   */
+  hideLabelOnPhone?: boolean;
 }
 
 /**
@@ -339,6 +344,7 @@ export function StoryCircle({
   onOpen,
   eager = false,
   badge = false,
+  hideLabelOnPhone = false,
 }: StoryCircleProps) {
   const plainRing = (
     <span
@@ -389,13 +395,27 @@ export function StoryCircle({
       ringed
     );
 
+  // `max-md:relative` keeps the visually hidden name (absolutely positioned) inside its own column:
+  // without it, in the scrolling row, the far names would widen the whole page.
   return (
-    <span className="flex shrink-0 flex-col items-center gap-1.5">
+    <span
+      className={cn(
+        'flex shrink-0 flex-col items-center gap-1.5',
+        hideLabelOnPhone && 'max-md:relative',
+      )}
+    >
       {control}
       {/* `max-w-16` matches the disc exactly, so a long label can never widen a circle's column and
           shift every circle after it. Truncation is CSS only — this file never cuts `label` into
           pieces, so a multi-byte grapheme can never be split (edge: encoding). */}
-      <span className="max-w-16 truncate text-xs font-normal text-text-tertiary">{label}</span>
+      <span
+        className={cn(
+          'max-w-16 truncate text-xs font-normal text-text-tertiary',
+          hideLabelOnPhone && 'max-md:sr-only',
+        )}
+      >
+        {label}
+      </span>
     </span>
   );
 }

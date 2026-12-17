@@ -25,7 +25,7 @@ export function ExplorarSkeleton({ storiesRow = false }: { storiesRow?: boolean 
   }
   return (
     <div aria-busy data-testid="explorar-skeleton" className="flex flex-col gap-3">
-      <StoriesStrip circles={[]} regionLabel="" loading />
+      <StoriesStrip circles={[]} regionLabel="" loading hideLabelsOnPhone />
       <div className="flex flex-col gap-6">{cards}</div>
     </div>
   );

@@ -773,6 +773,8 @@ const storiesHome: HomeSlotRenderer = async ({ bootstrap }) => {
     <StoriesBand desktopCard>
       <StoriesSurface
         circles={circles}
+        // 12.11-02 (UI-D-981): on the phone the row draws no names, highlights included.
+        hideLabelsOnPhone
         scrollLabels={{ previous: tf('scroll.previous'), next: tf('scroll.next') }}
         // D-107 / UI-D-65: the viewer plays the row — one group per openable circle, in the same
         // order `inicioRow` numbers them. The tenant group carries its sequence, built from the same

@@ -194,7 +194,7 @@ export async function ExplorarBody({ bootstrap }: { bootstrap: Bootstrap }) {
   if (rowKind === null || pendingRow === null) return feed;
   return (
     <>
-      <Suspense fallback={<StoriesStrip circles={[]} regionLabel="" loading />}>
+      <Suspense fallback={<StoriesStrip circles={[]} regionLabel="" loading hideLabelsOnPhone />}>
         <StoriesRowSection bootstrap={bootstrap} kind={rowKind} pending={pendingRow} />
       </Suspense>
       {feed}
