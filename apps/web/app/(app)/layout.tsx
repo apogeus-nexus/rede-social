@@ -29,7 +29,7 @@ import { iconsFor } from '@/lib/manifest';
 import { savedPhoneLayout } from '@/lib/phone-nav-layout';
 import { requirePlatformTenants } from '@/lib/platform';
 import { areasFor, collapsingTabsFor, tabDotsFor } from '@/lib/registry';
-import { MAIN_SLOTS, shellTabs } from '@/lib/shell-tabs';
+import { PHONE_TAB_SLOTS, RAIL_MAIN_SLOTS, shellTabs } from '@/lib/shell-tabs';
 import { coordinatesForRequest, SupabaseCoordinatesUnavailableError } from '@/lib/supabase/server';
 import { getHostTenant } from '@/lib/tenant-host';
 import { logout, setTheme } from './actions';
@@ -149,6 +149,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // shell's own menu); the desktop never reads it.
   // 11-19 (D-719, UI-D-861): the chat slot opens Conversas for a viewer who holds `chat.direct` (a member
   // while `social` is on): decided from the permission DATA, never a role, and only its href and label change.
+  // 12.11-01 (UI-D-977): the same call marks the slot current on both message paths, for every viewer, and
+  // the desktop rail lists it under Principal after the Loja.
   const nav = withConversationsDestination(
     withPhoneLayout(
       withPhoneTabSlots(
@@ -168,9 +170,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             ),
             areasFor([...tabs.tabs, ...tabs.topbar], (key) => tRoot(key), bootstrap),
           ),
-          MAIN_SLOTS,
+          RAIL_MAIN_SLOTS,
         ),
-        MAIN_SLOTS,
+        PHONE_TAB_SLOTS,
       ),
       savedPhoneLayout(branding),
     ),

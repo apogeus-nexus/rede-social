@@ -330,7 +330,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
 
     // The slot row, in order: the TopBar's right group on the phone (feed 8, the lupa of 12.8-11;
     // notifications 10, chat 20). 2026-10-23: Reels keeps its tab beside Cursos, so it is no longer a
-    // slot; 2026-10-28: the Loja (store 5) is the BottomNav's last tab on the phone (`MAIN_SLOTS`,
+    // slot; 2026-10-28: the Loja (store 5) is the BottomNav's last tab on the phone (`PHONE_TAB_SLOTS`,
     // `withPhoneTabSlots`), so the default phone bar is THREE slots. On desktop (the grouped rail) the
     // Loja is the LAST row of Principal, the rail's navigation, and the other three are the desktop
     // header's shortcuts, the lupa immediately before Notificações (12.8-11); the rail comes first in

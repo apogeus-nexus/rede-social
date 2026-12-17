@@ -12,6 +12,7 @@ import {
   iconFor,
   isAreaScreenCurrent,
   isNavItemActive,
+  isNavSlotCurrent,
   type ShellNav,
 } from './nav';
 import { useLiveCounters } from './realtime/LiveCountersProvider';
@@ -343,7 +344,7 @@ export function DesktopHeader({
           >
             {shortcuts.map((slot) => {
               const Icon = iconFor(slot.icon);
-              const active = isNavItemActive(pathname, slot.href);
+              const active = isNavSlotCurrent(pathname, slot);
               const count = slot.badge ? shown[slot.badge] : 0;
               // D-237/D-238: the chat slot follows `conversationsBadge` (member dot, staff count).
               const style = slotBadgeStyle(slot.badge, shown.conversationsBadge);

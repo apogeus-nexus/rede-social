@@ -47,7 +47,7 @@ type Copy = { text: string; names: string[] };
 const copy = (text: string, ...names: string[]): Copy => ({ text, names: [...names].sort() });
 
 const PLURAL_BADGE =
-  'Conversas, {count, plural, one {# conversa com mensagem nova} other {# conversas com mensagem nova}}';
+  'Mensagens, {count, plural, one {# conversa com mensagem nova} other {# conversas com mensagem nova}}';
 const PLURAL_ROW =
   '{name}, {count, plural, one {# mensagem nova} other {# mensagens novas}}. {preview}';
 const BLOCK_SOCIAL_OFF =
@@ -57,7 +57,7 @@ const BLOCK_SOCIAL_ON =
 
 /** Conversas and the conversation (UI-D-861 to UI-D-866; `chat.json`). */
 const CHAT: Record<string, Copy> = {
-  'chat.navConversations': copy('Conversas'),
+  'chat.navConversations': copy('Mensagens'),
   'chat.navConversationsBadge': copy(PLURAL_BADGE, 'count'),
   'chat.conversations.title': copy('Conversas'),
   'chat.conversations.region': copy('Suas conversas'),
@@ -279,16 +279,16 @@ describe('11-18 — every sentence verbatim and every placeholder', () => {
 describe('11-18 — the ICU plurals format for 0, 1, 2 and 100', () => {
   it('the bubble: "# conversa(s) com mensagem nova" (pt-BR reads 0 as singular)', () => {
     expect(t('chat.navConversationsBadge', { count: 0 })).toBe(
-      'Conversas, 0 conversa com mensagem nova',
+      'Mensagens, 0 conversa com mensagem nova',
     );
     expect(t('chat.navConversationsBadge', { count: 1 })).toBe(
-      'Conversas, 1 conversa com mensagem nova',
+      'Mensagens, 1 conversa com mensagem nova',
     );
     expect(t('chat.navConversationsBadge', { count: 2 })).toBe(
-      'Conversas, 2 conversas com mensagem nova',
+      'Mensagens, 2 conversas com mensagem nova',
     );
     expect(t('chat.navConversationsBadge', { count: 100 })).toBe(
-      'Conversas, 100 conversas com mensagem nova',
+      'Mensagens, 100 conversas com mensagem nova',
     );
   });
 
@@ -392,6 +392,6 @@ describe('11-18 — nothing existing was overridden', () => {
     expect(all['chat.voice.preview']).toBe('Mensagem de voz · {duration}');
     expect(all['chat.voice.deleted']).toBe('Mensagem de voz apagada');
     expect(all['social.errors.follow']).toBe('Não foi possível seguir agora. Tente novamente.');
-    expect(all['chat.nav']).toBe('Suporte');
+    expect(all['chat.nav']).toBe('Mensagens');
   });
 });

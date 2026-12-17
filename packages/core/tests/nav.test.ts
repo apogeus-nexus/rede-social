@@ -8,6 +8,7 @@ import {
   Radio,
   Route,
   Search,
+  Send,
   ShoppingBag,
   SlidersHorizontal,
   TrendingUp,
@@ -36,7 +37,7 @@ import {
   withTabDots,
   withTabOverrides,
 } from '../ui';
-import { isAreaScreenCurrent, isAreaScreenHere } from '../ui/nav';
+import { isAreaScreenCurrent, isAreaScreenHere, isNavSlotCurrent } from '../ui/nav';
 
 /**
  * MOD-04 / D-40: the shell's navigation is a pure function of the bootstrap's ENABLED module entries.
@@ -114,7 +115,7 @@ describe('store slot ordering (08.2-07 / P03 / UI-D-366)', () => {
     // Declared out of order on purpose: the row is the sort, never the input order.
     const nav = buildNav(
       [
-        slot('chat', 20, 'message-circle', '/suporte'),
+        slot('chat', 20, 'send', '/suporte'),
         slot('notifications', 10, 'bell', '/notificacoes'),
         slot('store', 5, 'shopping-bag', '/loja'),
       ],
@@ -249,8 +250,8 @@ describe('the Cursos tab and the Reels demotion (08.5-11: D-401, D-419, UI-D-423
       key: 'chat',
       nav: {
         placement: 'topbar',
-        label: 'Suporte',
-        icon: 'message-circle',
+        label: 'Mensagens',
+        icon: 'send',
         badge: 'unreadConversations',
         href: '/suporte',
         order: 20,
@@ -660,8 +661,8 @@ describe('the lupa slot (12.8-07): a registry slot with no special case', () => 
         order: 20,
         placement: 'topbar',
         href: '/chat',
-        icon: 'message-circle',
-        label: 'Suporte',
+        icon: 'send',
+        label: 'Mensagens',
         badge: 'unreadConversations',
       },
     },
@@ -670,7 +671,7 @@ describe('the lupa slot (12.8-07): a registry slot with no special case', () => 
   const nav = withPhoneTabSlots(buildNav(lupaModules, labels), ['store']);
   const keys = (items: { key: string }[]) => items.map((item) => item.key);
 
-  it('buildNav lists the slots in order: Loja, lupa, Notificações, Suporte; the lupa is no counter slot', () => {
+  it('buildNav lists the slots in order: Loja, lupa, Notificações, Mensagens; the lupa is no counter slot', () => {
     expect(keys(nav.topbar)).toEqual(['store', 'feed', 'notifications', 'chat']);
     const lupa = nav.topbar.find((slot) => slot.key === 'feed');
     expect(lupa).toMatchObject({ icon: 'search', href: '/busca', label: 'Buscar' });
@@ -710,6 +711,8 @@ describe('the lupa slot (12.8-07): a registry slot with no special case', () => 
 describe('iconFor (serialisable icon names → lucide components)', () => {
   it('maps the known names and falls back to a neutral glyph without throwing', () => {
     expect(iconFor('bell')).toBe(Bell);
+    // 12.11-01 (UI-D-975): the messages destination's paper plane, never the fallback.
+    expect(iconFor('send')).toBe(Send);
     // Phase 12.8 (UI-D-922): the feed's lupa slot has its own glyph, not the neutral fallback.
     expect(iconFor('search')).toBe(Search);
     expect(iconFor('search')).not.toBe(iconFor('unknown-name'));
@@ -1102,5 +1105,26 @@ describe('isAreaScreenCurrent (2026-10-23: a screen may gather pages by exact pa
   it('a screen without matches is its path alone', () => {
     expect(isAreaScreenCurrent('/area-membros', { href: '/area-membros?ver=aluno' })).toBe(true);
     expect(isAreaScreenCurrent('/area-membros/cursos', { href: '/area-membros' })).toBe(false);
+  });
+});
+
+describe('isNavSlotCurrent (12.11-01, UI-D-977: one slot, several paths)', () => {
+  const chat = { href: '/conversas', matches: ['/suporte', '/conversas'] };
+
+  it('is true on the href, on every match and on their sub-paths', () => {
+    for (const pathname of ['/conversas', '/conversas/com/x', '/suporte', '/suporte/x']) {
+      expect(isNavSlotCurrent(pathname, chat), pathname).toBe(true);
+    }
+  });
+
+  it('is false on a path that only shares the letters, and elsewhere', () => {
+    for (const pathname of ['/conversasX', '/suportex', '/inicio', '/']) {
+      expect(isNavSlotCurrent(pathname, chat), pathname).toBe(false);
+    }
+  });
+
+  it('without matches it is the href alone, as before', () => {
+    expect(isNavSlotCurrent('/loja/comprados', { href: '/loja' })).toBe(true);
+    expect(isNavSlotCurrent('/conversas', { href: '/suporte' })).toBe(false);
   });
 });

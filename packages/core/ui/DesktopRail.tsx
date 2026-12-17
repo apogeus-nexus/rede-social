@@ -11,7 +11,7 @@ import {
   activeTabKey,
   iconFor,
   isAreaScreenCurrent,
-  isNavItemActive,
+  isNavSlotCurrent,
   type NavArea,
   type NavItem,
   type ShellNav,
@@ -331,8 +331,7 @@ export function DesktopRail({ brand, nav, counters, labels, logoutAction }: Desk
                     // `owner`: the slot owns the area the member is inside (the Loja), so, like a
                     // tab's, its row gives the highlight up to the screen row that IS this page.
                     active={
-                      isNavItemActive(pathname, slot.href) &&
-                      !(area?.key === slot.key && screenHere)
+                      isNavSlotCurrent(pathname, slot) && !(area?.key === slot.key && screenHere)
                     }
                     count={slot.badge ? shown[slot.badge] : undefined}
                     style={slotBadgeStyle(slot.badge, shown.conversationsBadge)}

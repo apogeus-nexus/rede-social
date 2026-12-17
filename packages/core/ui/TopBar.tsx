@@ -9,6 +9,7 @@ import {
   activeTabChrome,
   iconFor,
   isNavItemActive,
+  isNavSlotCurrent,
   type NavArea,
   type NavItem,
   type PhoneLayout,
@@ -186,7 +187,7 @@ export function TopBar({
           <div data-shell-slots className={dense ? CLUSTER_CLASSES_DENSE : CLUSTER_CLASSES}>
             {barSlots.map((slot) => {
               const Icon = iconFor(slot.icon);
-              const active = isNavItemActive(pathname, slot.href);
+              const active = isNavSlotCurrent(pathname, slot);
               const count = slot.badge ? shown[slot.badge] : 0;
               // D-237/D-238: the chat slot follows `conversationsBadge` (member dot, staff count).
               const style = slotBadgeStyle(slot.badge, shown.conversationsBadge);

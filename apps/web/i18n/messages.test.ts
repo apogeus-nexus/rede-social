@@ -1998,9 +1998,9 @@ describe('07-09 — chat member thread strings and placeholders', () => {
   }
 
   it.each([
-    ['chat.nav', 'Suporte'],
-    ['chat.navBadge.member', 'Suporte, nova resposta da equipe'],
-    ['chat.navBadge.staff', 'Suporte, {count} aguardando resposta'],
+    ['chat.nav', 'Mensagens'],
+    ['chat.navBadge.member', 'Mensagens, nova resposta da equipe'],
+    ['chat.navBadge.staff', 'Mensagens, {count} aguardando resposta'],
     ['chat.member.title', 'Equipe {tenant}'],
     ['chat.member.back', 'Voltar'],
     ['chat.member.empty.title', 'Fale com a equipe de {tenant}'],
@@ -2040,7 +2040,7 @@ describe('07-09 — chat member thread strings and placeholders', () => {
     }) as unknown as (key: string, values?: Record<string, string | number>) => string;
     expect(t('member.title', { tenant: 'Rede Demo' })).toBe('Equipe Rede Demo');
     expect(t('member.empty.title', { tenant: 'Rede Demo' })).toBe('Fale com a equipe de Rede Demo');
-    expect(t('navBadge.staff', { count: 2 })).toBe('Suporte, 2 aguardando resposta');
+    expect(t('navBadge.staff', { count: 2 })).toBe('Mensagens, 2 aguardando resposta');
     expect(t('thread.newMessages', { count: 1 })).toBe('1 nova mensagem');
     expect(t('thread.newMessages', { count: 3 })).toBe('3 novas mensagens');
     // The host formats the number (pt-BR grouping) and hands it in, matching the literal "2.000".

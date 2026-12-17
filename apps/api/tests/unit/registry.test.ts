@@ -117,8 +117,8 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
     // conversations counter, and ONE href for everybody (the web picks thread or inbox).
     expect(MODULE_REGISTRY.chat?.nav).toEqual({
       placement: 'topbar',
-      label: 'Suporte',
-      icon: 'message-circle',
+      label: 'Mensagens',
+      icon: 'send',
       badge: 'unreadConversations',
       href: '/suporte',
       order: 20,

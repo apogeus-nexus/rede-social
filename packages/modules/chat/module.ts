@@ -7,8 +7,10 @@ import { chatCounters } from './server/service';
  *
  * **D-40 / D-224: the support chat is a TOPBAR slot at order 20**, after the bell (10), badged by
  * `bootstrap.counters.unreadConversations`. One href, `/suporte`, for everybody: the web renders the
- * member's own thread or the staff inbox by permission. `message-circle` is the icon name the shell
- * maps (`packages/core/ui/nav.ts`); the pt-BR label comes from the catalog's `chat.nav` when present.
+ * member's own thread or the staff inbox by permission. 12.11-01 (UI-D-975, UI-D-976): the destination
+ * is "Mensagens" for every role, drawn with `send`, the icon name the shell maps
+ * (`packages/core/ui/nav.ts`); the pt-BR label comes from the catalog's `chat.nav` when present.
+ * Where the slot sits (the desktop rail's main group) is the host's call, never the manifest's.
  * A tenant with chat off gets no slot and every `/v1/chat` route answers 404 `MODULE_DISABLED`.
  *
  * **D-223: `chat.support` is granted HERE, to both staff roles**, not by the kernel: turning chat off
@@ -38,8 +40,8 @@ export const chatModule = defineModule({
   key: 'chat',
   nav: {
     placement: 'topbar',
-    label: 'Suporte',
-    icon: 'message-circle',
+    label: 'Mensagens',
+    icon: 'send',
     badge: 'unreadConversations',
     href: '/suporte',
     order: 20,

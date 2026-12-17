@@ -926,8 +926,8 @@ describe('the TopBar by the number of slots it draws (12.8-07, UI-D-923)', () =>
       key: 'chat',
       nav: {
         placement: 'topbar',
-        label: 'Suporte',
-        icon: 'message-circle',
+        label: 'Mensagens',
+        icon: 'send',
         href: '/chat',
         order: 20,
         badge: 'unreadConversations',
@@ -969,7 +969,7 @@ describe('the TopBar by the number of slots it draws (12.8-07, UI-D-923)', () =>
     expect(cluster.getAttribute('class')).toBe(FOUR_CLUSTER);
   });
 
-  it('three slots (the default): Lupa, Notificações, Suporte with today classes, byte for byte', () => {
+  it('three slots (the default): Lupa, Notificações, Mensagens with today classes, byte for byte', () => {
     const { container } = render(shell({ nav: threeSlots() }));
     const { cluster, wrapper } = parts(container);
     expect(slotKeys(cluster)).toEqual(['feed', 'notifications', 'chat']);
@@ -1168,5 +1168,101 @@ describe('the lupa as a slot of the shell (12.8-07)', () => {
     const { container } = render(shell({ nav: buildNav([], labels) }));
     expect(container.querySelector('a[data-slot="feed"]')).toBeNull();
     expect(container.querySelector('a[href="/busca"]')).toBeNull();
+  });
+});
+
+/**
+ * 12.11-01 (UI-D-977): the messages destination is one slot on two paths. The host lists them in
+ * `matches` and moves the slot under Principal (`withRailMainSlots`), so the rail draws it and the
+ * desktop header does not.
+ */
+describe('the chat slot with `matches` (12.11-01)', () => {
+  const messagesNav = withRailMainSlots(
+    buildNav(
+      [
+        ...demoModules,
+        {
+          key: 'store',
+          nav: {
+            label: 'Loja',
+            icon: 'shopping-bag',
+            href: '/loja',
+            order: 5,
+            placement: 'topbar',
+          },
+        },
+        {
+          key: 'chat',
+          nav: {
+            label: 'Mensagens',
+            icon: 'send',
+            href: '/suporte',
+            order: 20,
+            placement: 'topbar',
+            badge: 'unreadConversations',
+          },
+        },
+      ],
+      labels,
+    ),
+    ['store', 'chat'],
+  );
+  const nav = {
+    ...messagesNav,
+    topbar: messagesNav.topbar.map((slot) =>
+      slot.key === 'chat' ? { ...slot, matches: ['/suporte', '/conversas'] } : slot,
+    ),
+  };
+  const railChat = (container: HTMLElement) =>
+    container.querySelector('[data-shell-nav="rail"] a[data-slot="chat"]') as HTMLElement;
+  const phoneChat = (container: HTMLElement) =>
+    container.querySelector('[data-shell-topbar] a[data-slot="chat"]') as HTMLElement;
+
+  it('the rail ends Loja then Mensagens, once, and the header has no shortcut for it', () => {
+    const { container } = render(shell({ nav }));
+    const rail = container.querySelector('[data-shell-nav="rail"]') as HTMLElement;
+    expect(Array.from(rail.querySelectorAll('a')).map((a) => a.textContent?.trim())).toEqual([
+      'Início',
+      'Destaques',
+      'Loja',
+      'Mensagens',
+    ]);
+    expect(container.querySelector('[data-shell-shortcuts] [data-slot="chat"]')).toBeNull();
+    // With nothing unread there is no badge and the name is exactly the label.
+    expect(railChat(container)).toHaveAccessibleName('Mensagens');
+    expect(railChat(container).querySelector('[data-badge-dot]')).toBeNull();
+  });
+
+  it('is current on /suporte/x and /conversas/com/x, in the rail and in the TopBar', () => {
+    for (const pathname of ['/suporte', '/suporte/x', '/conversas', '/conversas/com/x']) {
+      route.pathname = pathname;
+      const { container } = render(shell({ nav }));
+      expect(railChat(container), pathname).toHaveAttribute('aria-current', 'page');
+      expect(phoneChat(container), pathname).toHaveAttribute('aria-current', 'page');
+      cleanup();
+    }
+  });
+
+  it('a path that only shares the letters (/conversasX, /suportex) does not mark it', () => {
+    for (const pathname of ['/conversasX', '/suportex', '/inicio']) {
+      route.pathname = pathname;
+      const { container } = render(shell({ nav }));
+      expect(railChat(container), pathname).not.toHaveAttribute('aria-current');
+      expect(phoneChat(container), pathname).not.toHaveAttribute('aria-current');
+      cleanup();
+    }
+  });
+
+  it('left among the header shortcuts, the slot is current there on /conversas too', () => {
+    route.pathname = '/conversas/com/x';
+    const header = {
+      ...nav,
+      topbar: nav.topbar.map(({ railMain: _railMain, ...slot }) => slot),
+    };
+    const { container } = render(shell({ nav: header }));
+    expect(container.querySelector('[data-shell-shortcuts] a[data-slot="chat"]')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 });

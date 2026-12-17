@@ -7,7 +7,7 @@ import { getTranslations } from 'next-intl/server';
 import { PhoneMenuEditor } from '@/components/admin/PhoneMenuEditor';
 import { requireBootstrap } from '@/lib/bootstrap';
 import { savedPhoneLayout, unnamedTopKeys } from '@/lib/phone-nav-layout';
-import { MAIN_SLOTS, shellTabs } from '@/lib/shell-tabs';
+import { PHONE_TAB_SLOTS, shellTabs } from '@/lib/shell-tabs';
 import { getHostTenant } from '@/lib/tenant-host';
 import { clearPhoneMenuAction, savePhoneMenuAction } from './actions';
 
@@ -23,7 +23,7 @@ const item = ({ key, label, icon }: NavItem) => ({ key, label, icon });
  * The items are the caller's own shell (`shellTabs`, the layout's builder, with the Loja moved to the
  * bar as the layout does), so the editor shows the bar the app draws: what the school keeps now (the
  * bootstrap brand's saved menu, 12.3-16) and the shell's own menu for "Restaurar o padrão". The
- * counter slots (Notificações, Suporte) stay at the top and are only drawn.
+ * counter slots (Notificações, Mensagens) stay at the top and are only drawn.
  */
 export default async function AdminMenuPage() {
   const hostTenant = await getHostTenant();
@@ -49,7 +49,7 @@ export default async function AdminMenuPage() {
       },
       tRoot,
     ),
-    MAIN_SLOTS,
+    PHONE_TAB_SLOTS,
   );
   const slots = nav.topbar.filter((slot) => !isFixedTopSlot(slot));
   const items = [

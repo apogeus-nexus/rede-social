@@ -9,10 +9,18 @@ type Translator = Awaited<ReturnType<typeof getTranslations>>;
 type Bootstrap = Awaited<ReturnType<typeof requireBootstrap>>;
 
 /**
- * The TopBar slots the shell lifts out of the bar: the Loja, under Principal on the desktop rail
- * (2026-10-23) and the last tab of the phone's bottom bar (2026-10-28).
+ * The TopBar slots the desktop rail lists under Principal instead of the header's shortcuts
+ * (`withRailMainSlots`): the Loja (2026-10-23) and, since 12.11-01 (UI-D-977), Mensagens with its
+ * counter.
  */
-export const MAIN_SLOTS = ['store'] as const;
+export const RAIL_MAIN_SLOTS = ['store', 'chat'] as const;
+
+/**
+ * The TopBar slots the phone's BottomNav draws as its last tabs (`withPhoneTabSlots`, 2026-10-28):
+ * the Loja alone. A second list since 12.11-01: Mensagens stays in the TopBar, the only bar that
+ * draws its counter.
+ */
+export const PHONE_TAB_SLOTS = ['store'] as const;
 
 /**
  * The shell's tabs and slots for this caller (2026-10-28, shared by the tenant layout and Marca's

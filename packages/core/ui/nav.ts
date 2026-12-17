@@ -30,6 +30,7 @@ import {
   Route,
   ScrollText,
   Search,
+  Send,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -81,6 +82,9 @@ export interface NavItem {
    * whose entry page moved off the path its detail pages still live under (the member area at its
    * own route, the course pages shared with the admin). Never from the bootstrap: the host sets it
    * (`withTabOverrides`).
+   *
+   * 12.11-01 (UI-D-977): a SLOT may carry them too, when one destination lives on two paths; its
+   * current state reads them through `isNavSlotCurrent`.
    */
   matches?: ReadonlyArray<string>;
   /**
@@ -439,6 +443,18 @@ export function isNavItemActive(pathname: string, href: string): boolean {
 }
 
 /**
+ * 12.11-01 (UI-D-977): true when a SLOT is current, on its `href` or on any of its `matches` (both
+ * read as prefixes, as `activeTabKey` reads a tab's). The one rule of the TopBar's icon, the rail's
+ * row and the desktop header's shortcut; the kernel names no module path (MOD-02).
+ */
+export function isNavSlotCurrent(
+  pathname: string,
+  slot: Pick<NavItem, 'href' | 'matches'>,
+): boolean {
+  return [slot.href, ...(slot.matches ?? [])].some((path) => isNavItemActive(pathname, path));
+}
+
+/**
  * The tab to mark `aria-current="page"`: the longest matching path, across each tab's `href` and its
  * `matches`; ties go to the FIRST tab in order, so a module anchor on `/inicio` (`/inicio#exemplo`)
  * never steals Início's active state. A tab without `matches` is tested by its `href` alone. `null`
@@ -553,6 +569,8 @@ const ICONS: Record<string, LucideIcon> = {
   // Phase 12.8 (UI-D-922): the feed's magnifier slot in the top bar.
   search: Search,
   'message-circle': MessageCircle,
+  // 12.11-01 (UI-D-975): the messages destination's paper plane.
+  send: Send,
   sparkles: Sparkles,
   'building-2': Building2,
   film: Film,

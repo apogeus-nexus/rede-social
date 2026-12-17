@@ -390,8 +390,8 @@ describe('TopBar reads the live counters and the host slot label (UI-D-253)', ()
   const chat = {
     key: 'chat',
     href: '/suporte',
-    icon: 'message-circle',
-    label: 'Suporte',
+    icon: 'send',
+    label: 'Mensagens',
     badge: 'unreadConversations' as const,
   };
 
@@ -406,8 +406,8 @@ describe('TopBar reads the live counters and the host slot label (UI-D-253)', ()
           value={(badge, count, style) =>
             badge === 'unreadConversations'
               ? style === 'dot'
-                ? 'Suporte, nova resposta da equipe'
-                : `Suporte, ${count} aguardando resposta`
+                ? 'Mensagens, nova resposta da equipe'
+                : `Mensagens, ${count} aguardando resposta`
               : undefined
           }
         >
@@ -425,7 +425,7 @@ describe('TopBar reads the live counters and the host slot label (UI-D-253)', ()
 
   it('07-09 (D-237): a member with a staff reply sees the 12px dot with no numeral', () => {
     render(chatBar({ unreadNotifications: 0, unreadConversations: 1, conversationsBadge: 'dot' }));
-    const link = screen.getByRole('link', { name: 'Suporte, nova resposta da equipe' });
+    const link = screen.getByRole('link', { name: 'Mensagens, nova resposta da equipe' });
     expect(link.querySelector('[data-badge-dot]')).not.toBeNull();
     expect(link).not.toHaveTextContent(/\d/);
   });
@@ -434,14 +434,14 @@ describe('TopBar reads the live counters and the host slot label (UI-D-253)', ()
     render(
       chatBar({ unreadNotifications: 0, unreadConversations: 120, conversationsBadge: 'count' }),
     );
-    const link = screen.getByRole('link', { name: 'Suporte, 120 aguardando resposta' });
+    const link = screen.getByRole('link', { name: 'Mensagens, 120 aguardando resposta' });
     expect(link).toHaveTextContent('99+');
     expect(link.querySelector('[data-badge-dot]')).toBeNull();
   });
 
   it('07-09: at zero the chat slot has no badge and the bare label', () => {
     render(chatBar({ unreadNotifications: 0, unreadConversations: 0, conversationsBadge: 'dot' }));
-    const link = screen.getByRole('link', { name: 'Suporte' });
+    const link = screen.getByRole('link', { name: 'Mensagens' });
     expect(link.querySelector('[aria-hidden] span, [data-badge-dot]')).toBeNull();
   });
 });

@@ -1,12 +1,12 @@
 {
   "chat": {
-    "nav": "Suporte",
+    "nav": "Mensagens",
     "navBadge": {
-      "member": "Suporte, nova resposta da equipe",
-      "staff": "Suporte, {count} aguardando resposta"
+      "member": "Mensagens, nova resposta da equipe",
+      "staff": "Mensagens, {count} aguardando resposta"
     },
-    "navConversations": "Conversas",
-    "navConversationsBadge": "Conversas, {count, plural, one {# conversa com mensagem nova} other {# conversas com mensagem nova}}",
+    "navConversations": "Mensagens",
+    "navConversationsBadge": "Mensagens, {count, plural, one {# conversa com mensagem nova} other {# conversas com mensagem nova}}",
     "conversations": {
       "title": "Conversas",
       "region": "Suas conversas",

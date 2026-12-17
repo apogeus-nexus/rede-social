@@ -50,7 +50,7 @@ vi.mock('@/lib/shell-tabs', () => {
     label,
   });
   return {
-    MAIN_SLOTS: ['store'] as const,
+    PHONE_TAB_SLOTS: ['store'] as const,
     shellTabs: () => ({
       tabs: [
         tab('home', 'Início', 'home'),
@@ -61,7 +61,7 @@ vi.mock('@/lib/shell-tabs', () => {
       topbar: [
         tab('feed', 'Buscar', 'search'),
         { ...tab('notifications', 'Notificações', 'bell'), badge: 'unreadNotifications' },
-        { ...tab('chat', 'Suporte', 'message-circle'), badge: 'unreadConversations' },
+        { ...tab('chat', 'Mensagens', 'send'), badge: 'unreadConversations' },
       ],
       areas: [],
     }),
