@@ -328,7 +328,10 @@ function openingIsFuture(event: Pick<EventSummary, 'registrationOpensAt' | 'serv
  */
 export type CountdownDescriptor = { kind: CountdownTarget; targetIso: string; seedIso: string };
 
-/** The card's descriptor: the count plus the reference price that precedes it on the poster note. */
+/**
+ * The card's descriptor: the count, plus the price that would precede it on the note. Since 12.11-04
+ * (UI-D-993) the card always sends `null`: the price has its own line.
+ */
 export type EventCardCountdown = CountdownDescriptor & { price: string | null };
 
 /** The hero's descriptor: the count plus the finished static `when` part of the overline. */
@@ -380,8 +383,8 @@ function untilText(t: Translator, remaining: number, scope: 'card' | 'reine.mine
 }
 
 /**
- * The card's note while `Em breve` (without the price, which the caller puts first): the short count to the
- * opening, `Abre em menos de 1 min` in the last minute and `Abrindo agora` at zero.
+ * The card's note while `Em breve` (never with the price, which has its own line, UI-D-993): the short count
+ * to the opening, `Abre em menos de 1 min` in the last minute and `Abrindo agora` at zero.
  */
 function soonNote(
   event: Required<Pick<EventSummary, 'registrationOpensAt' | 'serverNow'>>,
@@ -507,7 +510,15 @@ export function eventDateBadge(
 export type EventCardBadge = {
   kind: 'registered' | 'participated' | 'date' | 'live' | 'ended' | 'cancelled';
   label: string;
+  /** The start hour (`19h`, `9h30`), ONLY on the `date` kind (12.11-04, UI-D-994). */
+  time?: string;
 };
+
+/** The date pill's start hour, `19h` or `9h30`, on the tenant's clock (UI-D-994). */
+function badgeHour(iso: string, timeZone: string, t: Translator): string {
+  const [hour = '', minute = ''] = formatEventTime(iso, timeZone).split(':');
+  return t('card.time', { hour: String(Number(hour)), minute: minute === '00' ? '' : minute });
+}
 
 type CardEvent = Pick<
   EventSummary,
@@ -517,7 +528,7 @@ type CardEvent = Pick<
 /**
  * The pill, in priority order: `Cancelado` → once ended, `Participou` (the viewer checked in) or
  * `Encerrado` → `Inscrito` (the viewer is in: a "Vou" or a check-in) → `Agora` (in progress) → the
- * date (`28 SET`).
+ * date with the start hour (`28 SET` and `19h`).
  */
 export function eventCardBadge(
   event: CardEvent,
@@ -534,7 +545,11 @@ export function eventCardBadge(
   }
   if (isViewerIn(event)) return { kind: 'registered', label: t('card.registered') };
   if (phase === 'P2') return { kind: 'live', label: t('when.now') };
-  return { kind: 'date', label: eventDateBadge(event, timeZone, t) };
+  return {
+    kind: 'date',
+    label: eventDateBadge(event, timeZone, t),
+    time: badgeHour(event.startsAt, timeZone, t),
+  };
 }
 
 /** What the line under the place reads: the card's own state plus the limit and its count. */
@@ -616,12 +631,18 @@ export type EventCardView = {
   place: string;
   placeKind: 'venue' | 'online';
   badge: EventCardBadge;
-  /** The countdown or the "Últimas N vagas" line, or undefined for none. */
+  /** The countdown or the "Últimas N vagas" line, or undefined for none. Never the price. */
   note?: string;
+  /**
+   * The value line (12.11-04, UI-D-993): the reference price, `Pago` for a paid event without one, or
+   * `Gratuito` for an event that is not paid. Absent when the viewer is already in, or the event is
+   * over or cancelled.
+   */
+  value?: string;
   ariaLabel: string;
   /**
-   * Phase 10.1-08 (D-755, UI-D-744): the "Pago" tag, present ONLY on a paid event the viewer is not in
-   * that is neither cancelled nor over. A free event's view has no such key at all.
+   * The `Em breve` tag (10.2-14), present ONLY on a paid event the viewer is not in whose opening is
+   * ahead. Since 12.11-04 there is no "Pago" tag: the value line says it.
    */
   tag?: string;
   /**
@@ -658,11 +679,10 @@ export function eventCardView(
   const whenLine = eventWhenLine(event, tz, nowMs, t);
   const phase = eventPhase(event.startsAt, event.endsAt, nowMs);
 
-  // Phase 10.1-08 (D-753, D-755, UI-D-744): the paid offer is shown to a viewer who is NOT in, on an
-  // event that is neither cancelled nor over. Everything below is skipped for a free event, so its view
-  // keeps today's exact key set.
-  const offered =
-    event.paid === true && !isViewerIn(event) && event.status !== 'cancelled' && phase !== 'P3';
+  // An event still on offer to this viewer: not in, neither cancelled nor over. Only such a card has a
+  // value line (12.11-04, UI-D-993); `offered` is the paid one (Phase 10.1-08, D-753, D-755).
+  const open = !isViewerIn(event) && event.status !== 'cancelled' && phase !== 'P3';
+  const offered = open && event.paid === true;
   // Phase 10.2 (D-784, A-UI-3): `Em breve` follows the opening alone, by the server seed.
   const soon = offered && (phase === 'P0' || phase === 'P1') && openingIsFuture(event);
   const holder = event.paid === true && isViewerIn(event) ? holderRemaining(event, phase) : null;
@@ -674,13 +694,8 @@ export function eventCardView(
   ].join(', ');
   const label = t('poster.label', { title: event.title, when });
   const price = offered ? formatTicketPrice(event.ticketPriceCents) : null;
-  // The price goes FIRST on the poster note ("R$ 80,00 · Últimas 3 vagas"), never truncated.
-  const note =
-    price === null
-      ? spotsNote
-      : spotsNote === undefined
-        ? price
-        : t('card.priceNote', { price, note: spotsNote });
+  // An event marked as paid never reads "Gratuito": it has its price or the word "Pago".
+  const value = !open ? undefined : offered ? (price ?? t('card.valuePaid')) : t('card.valueFree');
   const opening =
     soon && typeof event.registrationOpensAt === 'string'
       ? formatEventOpening(event.registrationOpensAt, tz, nowMs)
@@ -693,7 +708,9 @@ export function eventCardView(
       }`
     : offered
       ? `${label}${price === null ? t('card.paid') : t('card.paidPrice', { price })}`
-      : label;
+      : open
+        ? `${label}${t('card.freeName')}`
+        : label;
   let countdown: EventCardCountdown | null = null;
   if (
     soon &&
@@ -704,7 +721,7 @@ export function eventCardView(
       kind: 'opening',
       targetIso: event.registrationOpensAt,
       seedIso: event.serverNow,
-      price,
+      price: null,
     };
   } else if (holder && holder.remaining > 0) {
     countdown = { kind: 'event', targetIso: event.startsAt, seedIso: holder.seedIso, price: null };
@@ -717,9 +734,10 @@ export function eventCardView(
     place: cardPlace(event, t),
     placeKind: online ? 'online' : 'venue',
     badge,
-    ...(note === undefined ? {} : { note }),
+    ...(spotsNote === undefined ? {} : { note: spotsNote }),
+    ...(value === undefined ? {} : { value }),
     ariaLabel,
-    ...(offered ? { tag: t(soon ? 'ticket.soon.badge' : 'ticket.badge') } : {}),
+    ...(soon ? { tag: t('ticket.soon.badge') } : {}),
     ...(countdown ? { countdown } : {}),
     coverAssetId: event.coverAssetId,
     coverVariantWidths: event.coverVariantWidths,

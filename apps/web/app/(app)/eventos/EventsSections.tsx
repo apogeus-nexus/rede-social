@@ -85,11 +85,12 @@ function GalleryEmpty({
  * área de membros"). A phone keeps the row of 256px posters that scrolls sideways; from `md` the same
  * list is a grid that shows every poster, two columns and then three, four and five as the column
  * holds 672, 896 and 1152px. The container is the padded wrapper, so the steps follow the room the
- * rail leaves. `POSTER_CELL` is the slot on both; `SKELETON_ROW` keeps the skeleton to one row.
+ * rail leaves. `POSTER_CELL` is the slot on both; `SKELETON_ROW` keeps the skeleton to one row. The
+ * posters align by the top: their lines below the cover differ in number (12.11-04, UI-D-992).
  */
 const POSTERS_WRAP = '@container md:px-4';
 const POSTERS =
-  'flex gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 scrollbar-none md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 @2xl:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-5 lg:gap-4';
+  'flex items-start gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 scrollbar-none md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 @2xl:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-5 lg:gap-4';
 const POSTER_CELL = 'w-64 shrink-0 md:w-auto md:min-w-0';
 const SKELETON_ROW = [
   ['p0', ''],
@@ -148,6 +149,7 @@ function Gallery({
                         />
                       ) : undefined
                     }
+                    value={card.value}
                     tag={card.tag}
                     // `Em breve` is exactly the card whose descriptor counts to the opening (D-784).
                     tagIcon={card.countdown?.kind === 'opening' ? 'clock' : 'ticket'}
@@ -196,7 +198,8 @@ function boundaryRefreshFor(sections: EventSectionsView): ReactNode {
 
 /**
  * The galleries' skeleton, shared with `loading.tsx`: the real headers (their words are fixed) and
- * two posters each, in the galleries' own geometry, so nothing moves when the cards swap in.
+ * two posters each, cover and lines below, in the galleries' own geometry, so nothing moves when the
+ * cards swap in.
  */
 export function EventsSkeleton({ headers }: { headers: { title: string; subtitle: string }[] }) {
   return (
@@ -207,11 +210,13 @@ export function EventsSkeleton({ headers }: { headers: { title: string; subtitle
           <div className={POSTERS_WRAP}>
             <div className={cn(POSTERS, 'overflow-hidden')}>
               {SKELETON_ROW.map(([id, only]) => (
-                <Skeleton
-                  key={id}
-                  variant="rect"
-                  className={cn('aspect-[4/5] rounded-xl', POSTER_CELL, only)}
-                />
+                <div key={id} className={cn(POSTER_CELL, only)}>
+                  <Skeleton variant="rect" className="aspect-[4/5] w-full rounded-xl" />
+                  <Skeleton variant="rect" className="mt-2 h-3 w-1/3 rounded" />
+                  <Skeleton variant="rect" className="mt-2 h-4 w-4/5 rounded" />
+                  <Skeleton variant="rect" className="mt-2 h-3 w-1/2 rounded" />
+                  <Skeleton variant="rect" className="mt-2 h-4 w-1/4 rounded" />
+                </div>
               ))}
             </div>
           </div>

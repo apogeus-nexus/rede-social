@@ -9,7 +9,7 @@ export interface GalleryBoundaryRefreshProps {
   serverNow: string;
   /**
    * The key of the page's tags (`{id}:{tag}` of every card with one). It is the shared refresh's phase, so
-   * the retry chain only lives while the server answers the SAME tags, and a card that turned `Pago`
+   * the retry chain only lives while the server answers the SAME tags, and a card that lost its `Em breve` tag
    * clears the chain and re-arms for the next opening.
    */
   tags: string;
@@ -19,7 +19,7 @@ export interface GalleryBoundaryRefreshProps {
  * The gallery's ONE shared refresh of its `Em breve` openings (Phase 10.2, D-788, OPEN-10, UI-D-786, T-10.2-06).
  * It renders NOTHING: it hands every opening of the page to a single `useBoundaryRefresh`, so however many
  * `Em breve` cards the gallery holds there is ONE scheduled `router.refresh()` just after the soonest
- * opening and ONE bounded retry chain, and the cards that opened go back to `Pago` without a reload. A
+ * opening and ONE bounded retry chain, and the cards that opened go back to the price line without a reload. A
  * gallery with no such card mounts no timer. The hook only asks the server; it holds no link and decides
  * no state. The same pattern as `TabDotRefresh`, with the seed.
  *

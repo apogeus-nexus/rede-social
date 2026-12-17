@@ -58,9 +58,12 @@ const BOX = {
   thumb: 'relative h-20 w-16 shrink-0 overflow-hidden rounded-lg',
 } as const;
 
-/** The prototype's veils, verbatim per surface. `thumb` has none: it carries no text. */
+/**
+ * The prototype's veils, verbatim per surface. `thumb` has none: it carries no text. `poster` has none
+ * since 12.11-04 (UI-D-992): its words moved below the photo, and the pill carries its own ground.
+ */
 const VEIL = {
-  poster: 'absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent',
+  poster: null,
   hero: 'absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent',
   ticket: 'absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent',
   thumb: null,
