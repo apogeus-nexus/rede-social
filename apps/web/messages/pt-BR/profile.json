@@ -179,6 +179,32 @@
       "bioTooLongWithInstagram": "Bio muito longa. Com o Instagram, use até {max} caracteres.",
       "bioInstagramLine": "Para mostrar o seu @, use o campo Instagram, acima da bio.",
       "instagramInvalid": "Esse @ não é válido. Use até {max} letras, números, pontos ou sublinhados, sem ponto no início, no fim ou repetido."
+    },
+    "menu": {
+      "open": "Abrir menu do perfil",
+      "title": "Menu",
+      "groups": {
+        "account": "Minha conta",
+        "app": "Aplicativo"
+      },
+      "rows": {
+        "editProfile": {
+          "label": "Editar perfil",
+          "hint": "Foto, nome, bio e Instagram"
+        },
+        "insights": {
+          "label": "Ver insights",
+          "hint": "Seus indicadores e a sua atividade na rede"
+        },
+        "settings": {
+          "label": "Configurações",
+          "hint": "Preferências e ajustes do app"
+        }
+      }
+    },
+    "insights": {
+      "title": "Insights",
+      "back": "Voltar"
     }
   }
 }

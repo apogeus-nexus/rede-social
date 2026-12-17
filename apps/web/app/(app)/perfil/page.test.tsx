@@ -48,10 +48,15 @@ vi.mock('@/lib/tenant-host', () => ({
 }));
 vi.mock('@/lib/admin-icon-cookie', () => ({ readAdminIconChoice: async () => null }));
 vi.mock('@/lib/profile-activity', () => ({ preloadProfileSections: () => {} }));
-vi.mock('@/components/dashboard/OwnerPanelSection', () => ({
-  OwnerPanelSection: () => <i data-owner-panel-marker="" />,
+// 12.11-05: the menu is its own component and test; here only what the page hands it.
+vi.mock('@/components/profile/ProfileMenu', () => ({
+  ProfileMenu: ({ groups }: { groups: { rows: { href: string }[] }[] }) => (
+    <i
+      data-menu-marker=""
+      data-rows={groups.flatMap((group) => group.rows.map((row) => row.href)).join(' ')}
+    />
+  ),
 }));
-vi.mock('@/components/profile/activity/ActivitySkeleton', () => ({ ActivitySkeleton: () => null }));
 vi.mock('@/components/profile/ProfileCompletenessCard', () => ({
   ProfileCompletenessCard: () => <i data-completeness-marker="" />,
 }));
@@ -70,7 +75,6 @@ vi.mock('@/components/social/SocialProfileBlock', () => ({
   ),
 }));
 vi.mock('@/components/media/MediaImage', () => ({ MediaImage: () => null }));
-vi.mock('./ProfileActivity', () => ({ ProfileActivity: () => null }));
 vi.mock('./ProfileCommunitiesRail', () => ({ ProfileCommunitiesRail: () => null }));
 vi.mock('./ProfileEventsRail', () => ({ ProfileEventsRail: () => null }));
 vi.mock('next/navigation', () => ({
@@ -275,7 +279,7 @@ describe('/perfil: the publications grid (12.6)', () => {
     expect(out).not.toContain(GROUP);
   });
 
-  it('the admin: the lone Publicações cell, then the grid, then the owner panel (social off does not stop it)', async () => {
+  it('the admin: the lone Publicações cell, then the grid (social off does not stop it), and no panel here', async () => {
     mocks.requireBootstrap.mockResolvedValue(
       bootstrapFor('admin_tenant', { modules: [{ key: 'feed' }], permissions: [] }),
     );
@@ -286,11 +290,12 @@ describe('/perfil: the publications grid (12.6)', () => {
     expect(mocks.loadProfileGrid).toHaveBeenCalledWith(ID);
     const cell = out.indexOf('grid-cols-1');
     const grid = out.indexOf(GRID);
-    const panel = out.indexOf('data-owner-panel-marker');
     expect(out.indexOf('Ana Souza')).toBeLessThan(cell);
     expect(cell).toBeGreaterThan(-1);
     expect(cell).toBeLessThan(grid);
-    expect(grid).toBeLessThan(panel);
+    // 12.11-05: the owner panel lives on /perfil/insights; the menu is the way there.
+    expect(out).not.toContain('data-profile-section="owner"');
+    expect(out).toContain('/perfil/insights');
     // The admin has no follower counts (D-467): the social block is not mounted for that role.
     expect(out).not.toContain('data-counts-marker');
     expect(out).toContain('58');

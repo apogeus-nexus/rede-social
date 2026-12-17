@@ -1,13 +1,12 @@
 import { EmptyState } from '@rede-social/ui';
-import { CircleAlert, Pencil, Settings } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
-import { OwnerPanelSection } from '@/components/dashboard/OwnerPanelSection';
-import { ActivitySkeleton } from '@/components/profile/activity/ActivitySkeleton';
 import { ProfileCompletenessCard } from '@/components/profile/ProfileCompletenessCard';
 import { ProfileGrid } from '@/components/profile/ProfileGridSection';
-import { ProfileHero, ProfileHeroAction } from '@/components/profile/ProfileHero';
+import { ProfileHero } from '@/components/profile/ProfileHero';
+import { ProfileMenu } from '@/components/profile/ProfileMenu';
 import { ProfileRailSkeleton, ProfileSection } from '@/components/profile/ProfileSection';
 import { MyAnswersSection, MyAnswersSkeleton } from '@/components/profile-form/MyAnswersSection';
 import { NewQuestionsNotice } from '@/components/profile-form/NewQuestionsNotice';
@@ -17,7 +16,6 @@ import { adminIconFor } from '@/lib/admin-icon';
 import { readAdminIconChoice } from '@/lib/admin-icon-cookie';
 import { requireBootstrap } from '@/lib/bootstrap';
 import { instagramLinkView } from '@/lib/feed-view';
-import { ownerPanelFlags } from '@/lib/owner-panel';
 import { loadOwnProfile } from '@/lib/profile';
 import { preloadProfileSections } from '@/lib/profile-activity';
 import {
@@ -28,8 +26,8 @@ import {
 import { profileFormSurfaces } from '@/lib/profile-form/profile-surfaces';
 import { profileGridAsk } from '@/lib/profile-grid-view';
 import { splitProfileBio } from '@/lib/profile-instagram';
+import { profileMenuGroups } from '@/lib/profile-menu';
 import { getHostTenant } from '@/lib/tenant-host';
-import { ProfileActivity } from './ProfileActivity';
 import { ProfileCommunitiesRail } from './ProfileCommunitiesRail';
 import { ProfileEventsRail } from './ProfileEventsRail';
 
@@ -115,10 +113,9 @@ export default async function ProfilePage({
     modules: bootstrap.modules,
   });
 
-  const [t, tf, ta, profile, iconChoice] = await Promise.all([
+  const [t, tf, profile, iconChoice] = await Promise.all([
     getTranslations('profile'),
     getTranslations('feed'),
-    getTranslations('profile.activity'),
     loadOwnProfile(),
     readAdminIconChoice(),
   ]);
@@ -176,14 +173,13 @@ export default async function ProfilePage({
         adminLabel={adminLabel}
         adminIcon={adminIconFor(iconChoice, profile.membershipId)}
         actions={
-          <>
-            <ProfileHeroAction href="/perfil/editar" label={t('actions.edit')} icon={Pencil} />
-            <ProfileHeroAction
-              href="/configuracoes"
-              label={t('actions.settings')}
-              icon={Settings}
-            />
-          </>
+          <ProfileMenu
+            groups={profileMenuGroups({
+              role,
+              permissions: bootstrap.permissions,
+              modules: bootstrap.modules,
+            })}
+          />
         }
       />
 
@@ -272,30 +268,6 @@ export default async function ProfilePage({
         <Suspense fallback={<MyAnswersSkeleton />}>
           <MyAnswersSection tenantName={bootstrap.tenant.displayName} />
         </Suspense>
-      ) : null}
-
-      {role === 'member' ? (
-        <ProfileSection
-          id="activity"
-          title={ta('title')}
-          meta={ta('period')}
-          titleStyle="prominent"
-        >
-          <Suspense fallback={<ActivitySkeleton />}>
-            <ProfileActivity tz={tz} nowMs={nowMs} />
-          </Suspense>
-        </ProfileSection>
-      ) : null}
-
-      {role === 'admin_tenant' ? (
-        <OwnerPanelSection
-          tenantName={bootstrap.tenant.displayName}
-          branding={bootstrap.tenant.branding}
-          host={hostTenant}
-          query={await searchParams}
-          timeZone={tz}
-          flags={ownerPanelFlags(bootstrap.modules)}
-        />
       ) : null}
 
       {flags.events ? (
