@@ -8865,6 +8865,72 @@ describe('TENANT-05 — the two-tenant isolation gate', () => {
     }
   });
 
+  it('quick sweep: login background — a rede-demo admin saves and removes the rede-demo background only, a rede-demo session on the rede-lab host is refused and a member or support session is 403, each beside the same-tenant admin positive control (quick 261217-ody, T-ody-02)', async () => {
+    // | Route                                             | Negative asserted here                        |
+    // |---------------------------------------------------|-----------------------------------------------|
+    // | PUT /v1/admin/branding/login-background/youtube   | demo admin on the lab host: 403               |
+    // |                                                   | TENANT_HOST_MISMATCH and the lab row holds;   |
+    // |                                                   | member and support: 403                       |
+    // | DELETE /v1/admin/branding/login-background        | the same host and role refusals               |
+    const demoBody = { url: 'https://youtu.be/demoDEMO_-1' };
+    const demoStored = { type: 'youtube', videoId: 'demoDEMO_-1' };
+    const stored = async (tenantId: string): Promise<unknown> => {
+      const [row] = await adminSql<{ background: unknown }[]>`
+        select branding->'loginBackground' as background
+          from public.tenants where id = ${tenantId}::uuid`;
+      return row?.background ?? null;
+    };
+    const labRow = async () => {
+      const [row] = await adminSql<{ branding: unknown }[]>`
+        select branding from public.tenants where id = ${tenantIds.lab}::uuid`;
+      return row?.branding;
+    };
+    const sweep = async () => {
+      await adminSql`
+        update public.tenants set branding = branding - 'loginBackground'
+         where id in (${tenantIds.demo}::uuid, ${tenantIds.lab}::uuid)`;
+    };
+    const path = '/v1/admin/branding/login-background';
+    try {
+      await sweep();
+      const labBefore = await labRow();
+      // Positive control: the demo admin saves their OWN background and the lab row is untouched.
+      const save = await send('PUT', `${path}/youtube`, tokens.demoAdmin, HOSTS.demo, demoBody);
+      expect(save.status).toBe(200);
+      expect(await stored(tenantIds.demo)).toEqual(demoStored);
+      expect(await labRow()).toEqual(labBefore);
+
+      // A demo session on the lab host is refused before any branding code runs.
+      await expectHostRefused(
+        await send('PUT', `${path}/youtube`, tokens.demoAdmin, HOSTS.lab, demoBody),
+        'login background save on the lab host',
+      );
+      await expectHostRefused(
+        await send('DELETE', path, tokens.demoAdmin, HOSTS.lab),
+        'login background removal on the lab host',
+      );
+      expect(await labRow()).toEqual(labBefore);
+
+      const demoSupport = await signInAs('support@rede-demo.local', SEED_PASSWORD);
+      for (const token of [tokens.demoMember, demoSupport]) {
+        const put = await send('PUT', `${path}/youtube`, token, HOSTS.demo, {
+          url: 'https://youtu.be/otherOTHER1',
+        });
+        expect(put.status).toBe(403);
+        const del = await send('DELETE', path, token, HOSTS.demo);
+        expect(del.status).toBe(403);
+        expect(await stored(tenantIds.demo)).toEqual(demoStored);
+      }
+
+      const removed = await send('DELETE', path, tokens.demoAdmin, HOSTS.demo);
+      expect(removed.status).toBe(200);
+      expect(await stored(tenantIds.demo)).toBeNull();
+      expect(await labRow()).toEqual(labBefore);
+    } finally {
+      await sweep();
+    }
+  });
+
   it('phase 08.5 sweep: store course and live access — a rede-lab member lists none of rede-demo’s courses or lives, gets the bare 404 for a rede-demo course, live and product read, and a rede-demo session on the lab host is refused on all four access routes, each beside its positive control (08.5-05, STORE-23, T-08.5-25)', async () => {
     // | Route                                       | Negative asserted here                                     |
     // |---------------------------------------------|------------------------------------------------------------|

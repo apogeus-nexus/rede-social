@@ -7,16 +7,19 @@ import {
   brandingColorsBodySchema,
   brandingUploadBodySchema,
   brandingUploadSchema,
+  loginBackgroundYoutubeBodySchema,
   phoneMenuSchema,
 } from '@rede-social/contracts';
 import { KERNEL_PERMISSIONS } from '@rede-social/contracts/moderation';
 import { requireAuth } from '@rede-social/core/server/auth/require-auth';
 import { ApiError } from '@rede-social/core/server/http/api-error';
 import {
+  clearLoginBackground,
   clearPhoneMenu,
   completeBrandingUpload,
   removeIconOverride,
   setBrandingColors,
+  setLoginBackgroundYoutube,
   setPhoneMenu,
   startBrandingUpload,
 } from '@rede-social/core/server/platform/branding';
@@ -190,6 +193,39 @@ const clearPhoneMenuRoute = createRoute({
   },
 });
 
+const putLoginYoutubeRoute = createRoute({
+  method: 'put',
+  path: '/login-background/youtube',
+  middleware: [manage] as const,
+  request: {
+    body: {
+      content: { 'application/json': { schema: loginBackgroundYoutubeBodySchema } },
+      required: true,
+    },
+  },
+  responses: {
+    200: brandResponse(
+      "The login screen's background set to the pasted YouTube video (only its 11-character id is stored)",
+    ),
+    400: envelope(
+      'VALIDATION_FAILED — a malformed body, or { loginBackground: "invalid_youtube_url" } for a link that is not a YouTube video (nothing persisted)',
+    ),
+    403: envelope('FORBIDDEN — the caller does not hold `tenant.manage` in this tenant'),
+  },
+});
+
+const clearLoginBackgroundRoute = createRoute({
+  method: 'delete',
+  path: '/login-background',
+  middleware: [manage] as const,
+  responses: {
+    200: brandResponse(
+      "The login screen's background removed; unchanged and nothing written when none was saved",
+    ),
+    403: envelope('FORBIDDEN — the caller does not hold `tenant.manage` in this tenant'),
+  },
+});
+
 export const adminBrandingRoutes = branding
   .openapi(readRoute, async (c) => {
     const body = await brandOf(c.get('ctx').tenantId);
@@ -291,6 +327,23 @@ export const adminBrandingRoutes = branding
   .openapi(clearPhoneMenuRoute, async (c) => {
     const ctx = c.get('ctx');
     await clearPhoneMenu(ctx.tenantId, { userId: ctx.userId, logger: c.get('logger') });
+    const body = await brandOf(ctx.tenantId);
+    c.header('Cache-Control', 'no-store');
+    return c.json(body, 200);
+  })
+  .openapi(putLoginYoutubeRoute, async (c) => {
+    const ctx = c.get('ctx');
+    await setLoginBackgroundYoutube(ctx.tenantId, c.req.valid('json').url, {
+      userId: ctx.userId,
+      logger: c.get('logger'),
+    });
+    const body = await brandOf(ctx.tenantId);
+    c.header('Cache-Control', 'no-store');
+    return c.json(body, 200);
+  })
+  .openapi(clearLoginBackgroundRoute, async (c) => {
+    const ctx = c.get('ctx');
+    await clearLoginBackground(ctx.tenantId, { userId: ctx.userId, logger: c.get('logger') });
     const body = await brandOf(ctx.tenantId);
     c.header('Cache-Control', 'no-store');
     return c.json(body, 200);

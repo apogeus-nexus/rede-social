@@ -109,8 +109,10 @@ export async function resolveHostTenant(rawHost: string | null | undefined): Pro
   let value: HostTenant | null = null;
   let ttl = TTL_ERROR_MS;
   try {
+    // `include` asks for the additive brand keys this web can parse (quick 261217-ody, deploy skew):
+    // an API that does not know the parameter ignores it.
     const res = await fetch(
-      `${env.API_URL}/v1/public/tenants/by-host?host=${encodeURIComponent(host)}`,
+      `${env.API_URL}/v1/public/tenants/by-host?host=${encodeURIComponent(host)}&include=loginBackground`,
       { cache: 'no-store', signal: AbortSignal.timeout(HOST_LOOKUP_TIMEOUT_MS) },
     );
     if (res.ok) {

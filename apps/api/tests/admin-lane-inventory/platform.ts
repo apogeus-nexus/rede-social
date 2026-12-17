@@ -80,6 +80,12 @@ export const platform: readonly AdminLaneEntry[] = [
         7,
         'writes the tenant row on the tenant project and pushes the central mirror afterwards',
       ],
+      [
+        'writeLoginBackground',
+        'T',
+        7,
+        'the one locked jsonb writer of the login background (quick 261217-ody): its callers push the central mirror after a real write',
+      ],
     ],
     'migrated',
   ),

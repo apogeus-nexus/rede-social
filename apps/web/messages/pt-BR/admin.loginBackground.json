@@ -1,0 +1,44 @@
+{
+  "admin": {
+    "loginBackground": {
+      "title": "Fundo da tela de login",
+      "helper": "O fundo aparece esmaecido para o texto continuar legível. Uma mudança pode levar até 1 minuto na tela de login.",
+      "options": {
+        "label": "Tipo de fundo",
+        "none": "Nenhum",
+        "youtube": "YouTube"
+      },
+      "preview": {
+        "title": "Fundo salvo",
+        "none": "Nenhum fundo salvo.",
+        "youtubeTitle": "Prévia do vídeo do YouTube",
+        "photoAlt": "Foto de fundo salva",
+        "videoLabel": "Vídeo de fundo salvo"
+      },
+      "keep": "O fundo salvo continua na tela de login até você removê-lo.",
+      "youtube": {
+        "label": "Link do vídeo no YouTube",
+        "placeholder": "https://youtu.be/…",
+        "hint": "O vídeo toca sem som e em repetição. Quem pede menos movimento no aparelho não o vê.",
+        "save": "Salvar link",
+        "saving": "Salvando…"
+      },
+      "remove": {
+        "action": "Remover fundo",
+        "title": "Remover o fundo?",
+        "body": "A tela de login volta a ficar sem fundo.",
+        "confirm": "Remover",
+        "cancel": "Cancelar"
+      },
+      "toast": {
+        "saved": "Fundo salvo.",
+        "removed": "Fundo removido."
+      },
+      "errors": {
+        "invalidYoutubeUrl": "Cole um link válido de um vídeo do YouTube.",
+        "generic": "Não foi possível salvar o fundo. Tente novamente.",
+        "remove": "Não foi possível remover o fundo. Tente novamente."
+      }
+    }
+  }
+}

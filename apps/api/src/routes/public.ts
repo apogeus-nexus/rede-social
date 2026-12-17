@@ -36,7 +36,12 @@ export const publicRoutes = createOpenApiApp()
       method: 'get',
       path: '/tenants/by-host',
       request: {
-        query: z.object({ host: z.string().min(1).max(253) }),
+        // `include` (quick 261217-ody, deploy skew): the web asks for the additive brand keys it can
+        // parse; an older web asks for none and gets exactly the answer it always got.
+        query: z.object({
+          host: z.string().min(1).max(253),
+          include: z.string().max(64).optional(),
+        }),
       },
       responses: {
         200: {
@@ -65,7 +70,9 @@ export const publicRoutes = createOpenApiApp()
           isPrimary: resolved.isPrimary,
           primaryHost: resolved.primaryHost,
           // Public subset only: `iconUrl`/`iconVersion` are panel facts (T-02-04).
-          branding: toHostBranding(resolved.branding),
+          branding: toHostBranding(resolved.branding, {
+            loginBackground: c.req.valid('query').include === 'loginBackground',
+          }),
           // 09.2-08 (D-538): the tenant's own project coordinates, present ONLY for a non-central project.
           ...(resolved.supabaseUrl && resolved.publishableKey
             ? { supabaseUrl: resolved.supabaseUrl, publishableKey: resolved.publishableKey }

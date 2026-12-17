@@ -11,6 +11,8 @@ import {
   brandingUploadIdSchema,
   brandingUploadSchema,
   contrastReportSchema,
+  type LoginBackground,
+  loginBackgroundYoutubeBodySchema,
 } from '@rede-social/contracts/branding';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -365,6 +367,84 @@ export async function saveDisplayNameAction(displayName: string): Promise<SaveDi
     }
   } catch (error) {
     console.error('admin.tenant.rename_failed', { error: String(error) });
+  }
+
+  if (refusal) leave(refusal);
+  return result;
+}
+
+export type LoginBackgroundResult =
+  | { ok: true; background: LoginBackground | null }
+  | { ok: false; code: 'invalidYoutubeUrl' | 'generic' };
+
+/** The saved background as the API answers it after a write (`null` when there is none). */
+async function parseBackground(res: Response): Promise<LoginBackground | null> {
+  return adminBrandingSchema.parse(await res.json()).tenant.branding.loginBackground ?? null;
+}
+
+/**
+ * `PUT /v1/admin/branding/login-background/youtube` (quick 261217-ody) with the pasted link only. The
+ * API keeps the video id and nothing else; a link it cannot read is `invalidYoutubeUrl`. The link
+ * never reaches a log line.
+ */
+export async function saveLoginYoutubeAction(url: string): Promise<LoginBackgroundResult> {
+  const body = loginBackgroundYoutubeBodySchema.safeParse({ url });
+  if (!body.success) return { ok: false, code: 'invalidYoutubeUrl' };
+
+  let refusal: string | null = null;
+  let result: LoginBackgroundResult = { ok: false, code: 'generic' };
+  try {
+    const res = await apiFetch('/v1/admin/branding/login-background/youtube', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body.data),
+    });
+    if (res.ok) {
+      result = { ok: true, background: await parseBackground(res) };
+      revalidateShell();
+    } else {
+      const envelope = await readEnvelope(res);
+      if (res.status === 400 && envelope?.details?.loginBackground === 'invalid_youtube_url') {
+        result = { ok: false, code: 'invalidYoutubeUrl' };
+      } else {
+        refusal = refusalPath(res.status, envelope);
+        if (!refusal) {
+          console.error('admin.branding.login_background_failed', {
+            status: res.status,
+            code: envelope?.code,
+          });
+        }
+      }
+    }
+  } catch (error) {
+    console.error('admin.branding.login_background_failed', { error: String(error) });
+  }
+
+  if (refusal) leave(refusal);
+  return result;
+}
+
+/** `DELETE /v1/admin/branding/login-background`. Sits behind the card's `ConfirmDialog`. */
+export async function removeLoginBackgroundAction(): Promise<LoginBackgroundResult> {
+  let refusal: string | null = null;
+  let result: LoginBackgroundResult = { ok: false, code: 'generic' };
+  try {
+    const res = await apiFetch('/v1/admin/branding/login-background', { method: 'DELETE' });
+    if (res.ok) {
+      result = { ok: true, background: await parseBackground(res) };
+      revalidateShell();
+    } else {
+      const envelope = await readEnvelope(res);
+      refusal = refusalPath(res.status, envelope);
+      if (!refusal) {
+        console.error('admin.branding.login_background_remove_failed', {
+          status: res.status,
+          code: envelope?.code,
+        });
+      }
+    }
+  } catch (error) {
+    console.error('admin.branding.login_background_remove_failed', { error: String(error) });
   }
 
   if (refusal) leave(refusal);

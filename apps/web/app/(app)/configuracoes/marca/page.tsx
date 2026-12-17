@@ -4,6 +4,7 @@ import { PageHeader } from '@rede-social/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { DisplayNameCard } from '@/components/admin/DisplayNameCard';
+import { LoginBackgroundCard } from '@/components/admin/LoginBackgroundCard';
 import { BrandingForm } from '@/components/platform/BrandingForm';
 import { DarkLogoProvider } from '@/components/platform/DarkLogoDraft';
 import { apiFetch } from '@/lib/api';
@@ -14,8 +15,10 @@ import {
   completeBrandingUploadAction,
   getBrandingStatusAction,
   removeIconOverrideAction,
+  removeLoginBackgroundAction,
   saveBrandColorsAction,
   saveDisplayNameAction,
+  saveLoginYoutubeAction,
   startBrandingUploadAction,
 } from './actions';
 
@@ -79,7 +82,9 @@ function formKey(tenantId: string): string {
  * logo is picked for the previews as on the platform (preview only, the API has no field for it),
  * and the app icon is composed by the same editor. The look beyond the pair has no tenant-lane route
  * to save it, so there is no look editor here: the frames paint the look as it is SAVED, and a
- * read-only line says the platform team sets it (`BrandingForm`).
+ * read-only line says the platform team sets it (`BrandingForm`). Last, the login screen's background
+ * (`LoginBackgroundCard`, quick 261217-ody): its own section with its own saves, outside the form and
+ * outside `BrandingView`.
  *
  * **`notFound()`, never a 403 screen** (UI-D-270): without `tenant.manage` in `bootstrap.permissions`
  * — the SAME composed value the API's `requirePermission` reads — and on the platform host. No cache
@@ -131,6 +136,10 @@ export default async function AdminBrandPage() {
           }}
         />
       </DarkLogoProvider>
+      <LoginBackgroundCard
+        initial={brand.tenant.branding.loginBackground ?? null}
+        actions={{ saveYoutube: saveLoginYoutubeAction, remove: removeLoginBackgroundAction }}
+      />
     </div>
   );
 }

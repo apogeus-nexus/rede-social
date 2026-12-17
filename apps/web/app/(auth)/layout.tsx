@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { TitleFontSheet } from '@/components/brand/TitleFontSheet';
 import { brandScope } from '@/lib/brand-scope';
 import { getHostBrand } from '@/lib/host-brand';
+import { AuthBackground } from './AuthBackground';
 import { AuthBrand } from './AuthBrand';
 
 /**
@@ -20,6 +21,11 @@ import { AuthBrand } from './AuthBrand';
  * theme's own pair, the buttons ("Entrar" takes the tenant's button colours), and the title font and
  * app-name ink on the display name drawn in place of a missing logo; `TitleFontSheet` loads the
  * family's stylesheet after hydration. Platform and generic hosts have no look, so nothing changes.
+ *
+ * A tenant that saved a login background (quick 261217-ody: photo, video or YouTube) gets it faded
+ * behind every public page of its host (`AuthBackground`, from the same by-host answer); `main` then
+ * isolates its stacking context so the background sits above the ground colour and below the content.
+ * With none, and on platform and generic hosts, the markup is what it was without the feature.
  *
  * The "Comunidade: {tenant}" line is NOT rendered by the layout: it belongs to `/entrar` only, so the
  * host tenant's name never enters `/endereco-invalido`'s body text (D-23 contract).
@@ -43,13 +49,16 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function AuthLayout({ children }: { children: ReactNode }) {
   const [tc, brand] = await Promise.all([getTranslations('common'), getHostBrand()]);
   const scope = brandScope(brand.branding);
+  // Only a tenant host's brand may paint a background.
+  const background = brand.tenant ? brand.branding.loginBackground : undefined;
 
   return (
     <main
       {...scope.attributes}
       style={scope.style}
-      className="flex min-h-[var(--screen-h)] flex-col items-center justify-center bg-bg p-4"
+      className={`${background ? 'relative isolate ' : ''}flex min-h-[var(--screen-h)] flex-col items-center justify-center bg-bg p-4`}
     >
+      {background ? <AuthBackground background={background} title={tc('backgroundVideo')} /> : null}
       <div className="flex w-full max-w-sm flex-col items-center gap-8">
         <header className="flex w-full flex-col items-center gap-3">
           <AuthBrand

@@ -153,6 +153,9 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
   // 12.3-15 (D-697): the phone menu writes; each has its cross-tenant case in 'phase 12.3 sweep: phone menu'.
   'PUT /v1/admin/branding/phone-menu': { case: 'phase 12.3 sweep: phone menu' },
   'DELETE /v1/admin/branding/phone-menu': { case: 'phase 12.3 sweep: phone menu' },
+  // Quick 261217-ody: the login screen's background, session tenant only.
+  'PUT /v1/admin/branding/login-background/youtube': { case: 'quick sweep: login background' },
+  'DELETE /v1/admin/branding/login-background': { case: 'quick sweep: login background' },
   'PATCH /v1/admin/tenant': { case: 'phase 8 sweep' },
   'GET /v1/admin/rules': { case: 'phase 8 sweep' },
   'PUT /v1/admin/rules': { case: 'phase 8 sweep' },

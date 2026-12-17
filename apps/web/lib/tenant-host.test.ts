@@ -72,7 +72,10 @@ describe('resolveHostTenant — bounded by-host lookup (WR-06)', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(`http://api.test/v1/public/tenants/by-host?host=${slowHost}`);
+    // Quick 261217-ody: the web asks for the additive brand key it can parse.
+    expect(url).toBe(
+      `http://api.test/v1/public/tenants/by-host?host=${slowHost}&include=loginBackground`,
+    );
     expect(init.cache).toBe('no-store');
     expect(init.signal).toBeInstanceOf(AbortSignal);
 

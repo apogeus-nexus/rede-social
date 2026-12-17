@@ -10,9 +10,12 @@ import {
   contrastPasses,
   contrastReport,
   deriveBrandColors,
+  type LoginBackground,
+  loginBackgroundSchema,
   mimeToExtension,
   normalizeBrandLook,
   type PhoneMenu,
+  parseYouTubeVideoId,
   type ResolvedBranding,
   resolveBranding,
   type TenantBranding,
@@ -796,4 +799,85 @@ export async function removeIconOverride(
     'branding icon override removed',
   );
   return { removed: true, iconVersion: result.iconVersion };
+}
+
+/**
+ * The ONE write of `tenants.branding.loginBackground` (quick 261217-ody). The row is locked first, then
+ * one statement sets or removes that one key, so the logo, the icon set, the pair, the look and the
+ * phone menu are never touched; the value is bound as a JSON parameter cast to jsonb, never
+ * interpolated. `null` removes the key and writes nothing when there is none. Answers the value that was
+ * stored before (`null` when absent or unreadable) and whether anything was written.
+ */
+async function writeLoginBackground(
+  tenantId: string,
+  next: LoginBackground | null,
+): Promise<{ previous: LoginBackground | null; wrote: boolean }> {
+  return withAdminTx({ tenantId }, async (tx) => {
+    const [row] = await tx
+      .select({ id: tenants.id, branding: tenants.branding })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1)
+      .for('update');
+    if (!row) throw new ApiError(404, 'NOT_FOUND');
+    const stored = (row.branding ?? {}) as Record<string, unknown>;
+    const read = loginBackgroundSchema.safeParse(stored.loginBackground);
+    const previous = read.success ? read.data : null;
+
+    if (next === null) {
+      if (!Object.hasOwn(stored, 'loginBackground')) return { previous, wrote: false };
+      await tx.execute(sql`
+        update public.tenants
+           set branding = branding - 'loginBackground', updated_at = now()
+         where id = ${tenantId}::uuid`);
+      return { previous, wrote: true };
+    }
+
+    await tx.execute(sql`
+      update public.tenants
+         set branding = branding || jsonb_build_object('loginBackground', ${JSON.stringify(next)}::jsonb),
+             updated_at = now()
+       where id = ${tenantId}::uuid`);
+    return { previous, wrote: true };
+  });
+}
+
+/** After a real write: the central mirror follows and every host of the tenant leaves the host cache. */
+async function loginBackgroundChanged(
+  tenantId: string,
+  actor: PlatformActor,
+  type: LoginBackground['type'] | null,
+): Promise<void> {
+  await pushToCentral(tenantId, ['branding']);
+  await invalidateAllTenantHosts(tenantId);
+  // Ids and the type only: the link the administrator pasted never reaches a log line.
+  logFor(actor, 'platform.branding').info(
+    { event: 'platform.branding.login_background', userId: actor.userId, tenantId, type },
+    'login background saved',
+  );
+}
+
+/**
+ * `PUT /v1/admin/branding/login-background/youtube`: keeps the 11-character id of the pasted link and
+ * nothing else. A link that is not a YouTube video is 400 and nothing is written.
+ */
+export async function setLoginBackgroundYoutube(
+  tenantId: string,
+  url: string,
+  actor: PlatformActor,
+): Promise<void> {
+  const videoId = parseYouTubeVideoId(url);
+  if (!videoId) {
+    throw new ApiError(400, 'VALIDATION_FAILED', { loginBackground: 'invalid_youtube_url' });
+  }
+  if (!(await tenantExists(tenantId))) throw new ApiError(404, 'NOT_FOUND');
+  await writeLoginBackground(tenantId, { type: 'youtube', videoId });
+  await loginBackgroundChanged(tenantId, actor, 'youtube');
+}
+
+/** `DELETE /v1/admin/branding/login-background`. Idempotent: with none saved nothing is written. */
+export async function clearLoginBackground(tenantId: string, actor: PlatformActor): Promise<void> {
+  if (!(await tenantExists(tenantId))) throw new ApiError(404, 'NOT_FOUND');
+  const { wrote } = await writeLoginBackground(tenantId, null);
+  if (wrote) await loginBackgroundChanged(tenantId, actor, null);
 }

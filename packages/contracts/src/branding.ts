@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { type LoginBackground, loginBackgroundSchema } from './login-background';
+
+export * from './login-background';
 
 /**
  * Tenant brand contract (TENANT-02, D-25/D-26/D-28/D-41).
@@ -277,6 +280,12 @@ export const hostBrandingSchema = z
     iconUrls: brandIconUrlsSchema.nullable(),
     colors: brandColorsSchema,
     look: brandLookSchema.optional(),
+    /**
+     * The login screen's background (quick 261217-ody). Present only when the tenant saved one AND
+     * the web asked for it (`include=loginBackground`): an older web parses this object strictly.
+     * A value this web does not know (a newer API's type) is dropped, never a failed lookup.
+     */
+    loginBackground: loginBackgroundSchema.optional().catch(undefined),
   })
   .strict();
 export type HostBranding = z.infer<typeof hostBrandingSchema>;
@@ -308,6 +317,11 @@ export const tenantBrandingSchema = z.object({
    * of failing the bootstrap. An authenticated fact: never in the public by-host answer.
    */
   phoneMenu: phoneMenuSchema.optional().catch(undefined),
+  /**
+   * The login screen's background (quick 261217-ody): absent means none, the `phoneMenu` pattern
+   * (no default, no backfill, a corrupt stored value reads as none).
+   */
+  loginBackground: loginBackgroundSchema.optional().catch(undefined),
 });
 /** What is stored: loose, anything may be missing. Use `resolveBranding()` before rendering. */
 export type TenantBranding = z.input<typeof tenantBrandingSchema>;
@@ -333,6 +347,8 @@ export type ResolvedBranding = {
    * here so the writers that rebuild the whole object from a resolved brand keep it.
    */
   phoneMenu?: PhoneMenu;
+  /** The login screen's background: present only when one is saved, carried for the same reason. */
+  loginBackground?: LoginBackground;
 };
 
 /** the platform's neutral fallback — visible only on generic hosts and on tenants with no brand yet. */
@@ -504,20 +520,28 @@ export function resolveBranding(raw: unknown): ResolvedBranding {
     ),
     look,
     ...(parsed.phoneMenu ? { phoneMenu: parsed.phoneMenu } : {}),
+    ...(parsed.loginBackground ? { loginBackground: parsed.loginBackground } : {}),
   };
 }
 
 /**
  * The public subset of a resolved brand (drops `iconUrl`/`iconVersion`, which are panel facts). The
- * look goes out whole: every value in it is a brand fact the logged-out pages paint.
+ * look goes out whole: every value in it is a brand fact the logged-out pages paint. The login
+ * background goes out only when the caller asks AND one is saved (quick 261217-ody, deploy skew).
  */
-export function toHostBranding(branding: ResolvedBranding): HostBranding {
+export function toHostBranding(
+  branding: ResolvedBranding,
+  include: { loginBackground?: boolean } = {},
+): HostBranding {
   return {
     logoUrl: branding.logoUrl,
     faviconUrl: branding.faviconUrl,
     iconUrls: branding.iconUrls,
     colors: branding.colors,
     look: branding.look,
+    ...(include.loginBackground && branding.loginBackground
+      ? { loginBackground: branding.loginBackground }
+      : {}),
   };
 }
 
