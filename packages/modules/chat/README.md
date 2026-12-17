@@ -260,8 +260,9 @@ grant lives in this manifest rather than in the kernel.
 
 ## Navigation
 
-- Top bar entry "Suporte": placement `topbar`, href `/suporte`, icon `message-circle`, order 20,
-  badge `unreadConversations` (staff see the unanswered count, members a dot).
+- Top bar entry "Mensagens": placement `topbar`, href `/suporte`, icon `send`, order 20,
+  badge `unreadConversations` (staff see the unanswered count, members a dot). Where the entry is drawn is the
+  host's call: the web app shows it in the desktop rail's main group.
 - Home slots: none.
 
 ## Jobs
