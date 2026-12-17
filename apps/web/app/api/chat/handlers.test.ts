@@ -516,7 +516,7 @@ describe('GET /api/chat/direct (11-18, CHAT-06, D-719, UI-D-862, UI-D-866)', () 
     };
     expect(body.nextCursor).toBe('c-next');
     expect(body.support).toMatchObject({
-      name: 'Equipe Rede Demo',
+      name: 'Suporte',
       href: '/suporte',
       preview: 'Equipe: Já verificamos.',
       unread: true,

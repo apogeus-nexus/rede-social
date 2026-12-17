@@ -74,7 +74,11 @@ describe('withConversationsDestination (UI-D-861)', () => {
       expect(chat?.href).toBe('/suporte');
       expect(chat?.label).toBe('Mensagens');
       // Nothing but the two paths is added: the tabs and every other slot are the input's.
-      expect(chat).toEqual({ ...nav().topbar[1], matches: ['/suporte', '/conversas'] });
+      expect(chat).toEqual({
+        ...nav().topbar[1],
+        matches: ['/suporte', '/conversas'],
+        untitledPaths: ['/suporte', '/conversas'],
+      });
       expect(result.tabs).toEqual(nav().tabs);
       expect(result.topbar.filter((item) => item.key !== 'chat')).toEqual(
         nav().topbar.filter((item) => item.key !== 'chat'),
@@ -88,6 +92,15 @@ describe('withConversationsDestination (UI-D-861)', () => {
         (item) => item.key === 'chat',
       );
       expect(chat?.matches).toEqual(['/suporte', '/conversas']);
+    }
+  });
+
+  it('12.11-01 (UI-D-986): every viewer has no desktop title on the two message screens', () => {
+    for (const permissions of [['chat.direct'], ['chat.support.contact'], ['chat.support']]) {
+      const chat = withConversationsDestination(nav(), permissions, 'Mensagens').topbar.find(
+        (item) => item.key === 'chat',
+      );
+      expect(chat?.untitledPaths).toEqual(['/suporte', '/conversas']);
     }
   });
 

@@ -2001,7 +2001,7 @@ describe('07-09 — chat member thread strings and placeholders', () => {
     ['chat.nav', 'Mensagens'],
     ['chat.navBadge.member', 'Mensagens, nova resposta da equipe'],
     ['chat.navBadge.staff', 'Mensagens, {count} aguardando resposta'],
-    ['chat.member.title', 'Equipe {tenant}'],
+    ['chat.member.title', 'Suporte'],
     ['chat.member.back', 'Voltar'],
     ['chat.member.empty.title', 'Fale com a equipe de {tenant}'],
     [
@@ -2038,7 +2038,8 @@ describe('07-09 — chat member thread strings and placeholders', () => {
       messages,
       namespace: 'chat',
     }) as unknown as (key: string, values?: Record<string, string | number>) => string;
-    expect(t('member.title', { tenant: 'Rede Demo' })).toBe('Equipe Rede Demo');
+    // 12.11-01 (UI-D-989): the title names no tenant; the value handed in is ignored.
+    expect(t('member.title', { tenant: 'Rede Demo' })).toBe('Suporte');
     expect(t('member.empty.title', { tenant: 'Rede Demo' })).toBe('Fale com a equipe de Rede Demo');
     expect(t('navBadge.staff', { count: 2 })).toBe('Mensagens, 2 aguardando resposta');
     expect(t('thread.newMessages', { count: 1 })).toBe('1 nova mensagem');
@@ -2074,7 +2075,7 @@ describe('07-10 — chat staff inbox strings and placeholders', () => {
   }
 
   it.each([
-    ['chat.inbox.title', 'Suporte'],
+    ['chat.inbox.title', 'Mensagens'],
     ['chat.inbox.back', 'Voltar'],
     ['chat.inbox.empty.open.title', 'Nenhum chamado em aberto'],
     ['chat.inbox.empty.open.body', 'Quando um membro pedir ajuda, o chamado aparece aqui.'],

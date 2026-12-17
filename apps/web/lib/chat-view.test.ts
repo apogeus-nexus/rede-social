@@ -1600,13 +1600,13 @@ describe('supportRowView (UI-D-862)', () => {
 
   it('1. a member who never wrote reads the idle line and the dot stays off', () => {
     expect(view({ lastPreview: null, unread: false })).toEqual({
-      name: 'Equipe Rede Demo',
+      name: 'Suporte',
       href: '/suporte',
       preview: 'Fale com a equipe de Rede Demo',
       previewKind: 'text',
       idle: true,
       unread: false,
-      label: 'Equipe Rede Demo. Fale com a equipe de Rede Demo',
+      label: 'Suporte. Fale com a equipe de Rede Demo',
     });
   });
 
@@ -1640,7 +1640,7 @@ describe('supportRowView (UI-D-862)', () => {
       unread: true,
     });
     expect(unread.unread).toBe(true);
-    expect(unread.label).toBe('Equipe Rede Demo. Equipe: Já verificamos., mensagem nova');
+    expect(unread.label).toBe('Suporte. Equipe: Já verificamos., mensagem nova');
   });
 });
 

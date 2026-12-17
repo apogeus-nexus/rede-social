@@ -117,12 +117,22 @@ beforeEach(() => {
 });
 
 describe('/conversas page (UI-D-862, T-11-35)', () => {
+  it('12.11-01 (UI-D-986): no page header, one screen-reader h1 "Mensagens" above the list', async () => {
+    mocks.fetchDirectList.mockResolvedValue(answer());
+    const element = (await ConversationsPage()) as ReactElement<{ children: ReactElement[] }>;
+    const children = element.props.children as ReactElement<Record<string, unknown>>[];
+    expect(children).toHaveLength(2);
+    expect(children[0]?.type).toBe('h1');
+    expect(children[0]?.props).toEqual({ className: 'sr-only', children: 'Mensagens' });
+    expect(children.some((child) => 'title' in child.props)).toBe(false);
+  });
+
   it('loads page 1 through fetchDirectList and hands the finished views to the list', async () => {
     mocks.fetchDirectList.mockResolvedValue(answer());
     const element = (await ConversationsPage()) as ReactElement;
     expect(mocks.fetchDirectList).toHaveBeenCalledWith({ cursor: null });
     const { initial } = listProps(element);
-    expect(initial?.support?.name).toBe('Equipe Rede Lab');
+    expect(initial?.support?.name).toBe('Suporte');
     expect(initial?.rows.map((row) => row.name)).toEqual(['Carla Nunes']);
   });
 

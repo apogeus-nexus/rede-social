@@ -1253,6 +1253,30 @@ describe('the chat slot with `matches` (12.11-01)', () => {
     }
   });
 
+  it('UI-D-986: the desktop header draws no title on the slot exact paths, and keeps it under them', () => {
+    const untitled = {
+      ...nav,
+      topbar: nav.topbar.map((slot) =>
+        slot.key === 'chat' ? { ...slot, untitledPaths: ['/suporte', '/conversas'] } : slot,
+      ),
+    };
+    const title = (pathname: string) => {
+      route.pathname = pathname;
+      const { container } = render(shell({ nav: untitled }));
+      const text = container.querySelector('[data-shell-header-title]')?.textContent ?? null;
+      cleanup();
+      return text;
+    };
+    expect(title('/suporte')).toBeNull();
+    expect(title('/conversas')).toBeNull();
+    // Sub-paths (threads, the member's cases) keep their title, as any other slot's pages do.
+    expect(title('/suporte/abc')).toBe('Mensagens');
+    expect(title('/suporte/chamados')).toBe('Mensagens');
+    expect(title('/conversas/com/x')).toBe('Mensagens');
+    expect(title('/loja')).toBe('Loja');
+    expect(title('/inicio')).toBe('Início');
+  });
+
   it('left among the header shortcuts, the slot is current there on /conversas too', () => {
     route.pathname = '/conversas/com/x';
     const header = {

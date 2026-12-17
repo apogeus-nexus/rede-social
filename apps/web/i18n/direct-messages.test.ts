@@ -59,9 +59,9 @@ const BLOCK_SOCIAL_ON =
 const CHAT: Record<string, Copy> = {
   'chat.navConversations': copy('Mensagens'),
   'chat.navConversationsBadge': copy(PLURAL_BADGE, 'count'),
-  'chat.conversations.title': copy('Conversas'),
+  'chat.conversations.title': copy('Mensagens'),
   'chat.conversations.region': copy('Suas conversas'),
-  'chat.conversations.support.name': copy('Equipe {tenant}', 'tenant'),
+  'chat.conversations.support.name': copy('Suporte'),
   'chat.conversations.support.idle': copy('Fale com a equipe de {tenant}', 'tenant'),
   'chat.conversations.prefix.own': copy('Você: '),
   'chat.conversations.prefix.team': copy('Equipe: '),
@@ -94,7 +94,7 @@ const CHAT: Record<string, Copy> = {
   ),
   'chat.direct.notFound.title': copy('Conversa não encontrada'),
   'chat.direct.notFound.body': copy('Este link não existe mais ou não é de {tenant}.', 'tenant'),
-  'chat.direct.notFound.cta': copy('Voltar para Conversas'),
+  'chat.direct.notFound.cta': copy('Voltar para Mensagens'),
   'chat.direct.menu.trigger': copy('Mais ações da mensagem'),
   'chat.direct.menu.title': copy('Opções da mensagem'),
   'chat.direct.menu.report': copy('Denunciar mensagem'),
@@ -302,7 +302,7 @@ describe('11-18 — the ICU plurals format for 0, 1, 2 and 100', () => {
   });
 
   it('the placeholders fill', () => {
-    expect(t('chat.conversations.support.name', { tenant: 'Rede Demo' })).toBe('Equipe Rede Demo');
+    expect(t('chat.conversations.support.name', { tenant: 'Rede Demo' })).toBe('Suporte');
     expect(t('chat.direct.blocker.text', { nome: 'Ana Lima' })).toBe('Você bloqueou Ana Lima');
     expect(t('safety.queue.meta', { motivo: 'Spam', nome: 'Ana', data: '17/11/2026' })).toBe(
       'Motivo: Spam · por Ana · 17/11/2026',

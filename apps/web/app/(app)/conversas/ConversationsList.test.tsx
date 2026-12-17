@@ -88,13 +88,13 @@ vi.mock('@rede-social/ui', async (importOriginal) => {
 const { ConversationsList } = await import('./ConversationsList');
 
 const support = (over: Partial<SupportRowView> = {}): SupportRowView => ({
-  name: 'Equipe Rede Lab',
+  name: 'Suporte',
   href: '/suporte',
   preview: 'Equipe: Seu ingresso já está liberado.',
   previewKind: 'text',
   idle: false,
   unread: true,
-  label: 'Equipe Rede Lab. Equipe: Seu ingresso já está liberado., mensagem nova',
+  label: 'Suporte. Equipe: Seu ingresso já está liberado., mensagem nova',
   ...over,
 });
 
@@ -191,7 +191,7 @@ describe('ConversationsList (UI-D-862, UI-D-879)', () => {
     expect(all[1]?.getAttribute('href')).toBe(carla.href);
     expect(all[2]?.getAttribute('href')).toBe(rafael.href);
     expect(all.map((a) => a.querySelector('[data-inbox-name]')?.textContent)).toEqual([
-      'Equipe Rede Lab',
+      'Suporte',
       'Carla Nunes',
       'Rafael Lima',
     ]);
@@ -211,7 +211,7 @@ describe('ConversationsList (UI-D-862, UI-D-879)', () => {
     expect(screen.getByRole('link', { name: 'Bruno. prévia 2' })).toBeTruthy();
     expect(
       screen.getByRole('link', {
-        name: 'Equipe Rede Lab. Equipe: Seu ingresso já está liberado., mensagem nova',
+        name: 'Suporte. Equipe: Seu ingresso já está liberado., mensagem nova',
       }),
     ).toBeTruthy();
   });
@@ -230,7 +230,7 @@ describe('ConversationsList (UI-D-862, UI-D-879)', () => {
           unread: false,
           idle: true,
           preview: 'Fale com a equipe de Rede Lab',
-          label: 'Equipe Rede Lab. Fale com a equipe de Rede Lab',
+          label: 'Suporte. Fale com a equipe de Rede Lab',
         }),
       }),
     );
@@ -340,7 +340,7 @@ describe('ConversationsList states (UI-D-863)', () => {
           unread: false,
           idle: true,
           preview: 'Fale com a equipe de Rede Lab',
-          label: 'Equipe Rede Lab. Fale com a equipe de Rede Lab',
+          label: 'Suporte. Fale com a equipe de Rede Lab',
         }),
       }),
     );
@@ -433,7 +433,7 @@ describe('ConversationsList states (UI-D-863)', () => {
     fireEvent.click(screen.getByTestId('pull'));
     await waitFor(() =>
       expect(links().map((a) => a.querySelector('[data-inbox-name]')?.textContent)).toEqual([
-        'Equipe Rede Lab',
+        'Suporte',
         'Nova',
       ]),
     );
@@ -501,7 +501,7 @@ describe('ConversationsList live refresh (UI-D-863, D-240)', () => {
     await act(async () => realtime().onSignal('chat.unread', {}));
     await waitFor(() =>
       expect(links().map((l) => l.querySelector('[data-inbox-name]')?.textContent)).toEqual([
-        'Equipe Rede Lab',
+        'Suporte',
         'Caio',
         'Ana',
         'Beto',
@@ -559,7 +559,7 @@ describe('ConversationsList live refresh (UI-D-863, D-240)', () => {
         page([], {
           support: support({
             unread: false,
-            label: 'Equipe Rede Lab. Equipe: Seu ingresso já está liberado.',
+            label: 'Suporte. Equipe: Seu ingresso já está liberado.',
           }),
         }),
       );
