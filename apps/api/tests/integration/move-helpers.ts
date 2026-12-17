@@ -127,7 +127,7 @@ export function harness(options: { targetApiUrl?: string } = {}): Harness {
   return { ref, deps, storageOf };
 }
 
-/** The fake target of a ref: `rede_tenant_b` on the local cluster, with the two buckets the tenant set creates. */
+/** The fake target of a ref: `rede_tenant_b` on the local cluster, with the buckets the tenant set creates. */
 function moveTarget(apiUrl?: string): FakeTarget {
   return {
     apiUrl: apiUrl ?? SUPABASE_URL,
@@ -138,6 +138,7 @@ function moveTarget(apiUrl?: string): FakeTarget {
     buckets: [
       { id: 'branding', name: 'branding', public: true },
       { id: 'media', name: 'media', public: false },
+      { id: 'login-background', name: 'login-background', public: true },
     ],
   };
 }

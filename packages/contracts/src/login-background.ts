@@ -75,3 +75,54 @@ export const loginBackgroundYoutubeBodySchema = z
   .object({ url: z.string().trim().min(1).max(500) })
   .strict();
 export type LoginBackgroundYoutubeBody = z.infer<typeof loginBackgroundYoutubeBodySchema>;
+
+// ── The file uploads (photo and video) ───────────────────────────────────────────────────────────
+//
+// `POST /v1/admin/branding/login-background/uploads` mints a signed Storage target in the public
+// `login-background` bucket; `…/uploads/{uploadId}/complete` verifies the STORED object by the kind
+// in the id and records its public URL.
+
+export const LOGIN_BACKGROUND_UPLOAD_KINDS = ['photo', 'video'] as const;
+export type LoginBackgroundUploadKind = (typeof LOGIN_BACKGROUND_UPLOAD_KINDS)[number];
+
+export const LOGIN_BACKGROUND_PHOTO_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const LOGIN_BACKGROUND_VIDEO_MIMES = ['video/mp4'] as const;
+
+/** Per kind. The bucket's own limit is the video cap; the photo cap is enforced by the API. */
+export const LOGIN_BACKGROUND_MAX_BYTES = {
+  photo: 5 * 1024 * 1024,
+  video: 20 * 1024 * 1024,
+} as const satisfies Record<LoginBackgroundUploadKind, number>;
+
+const sizeSchema = z.number().int().positive();
+
+/** Body of the upload start. No maximum on `size`: an oversized file is the route's 413. */
+export const loginBackgroundUploadBodySchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('photo'),
+      mime: z.enum(LOGIN_BACKGROUND_PHOTO_MIMES),
+      size: sizeSchema,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('video'),
+      mime: z.enum(LOGIN_BACKGROUND_VIDEO_MIMES),
+      size: sizeSchema,
+    })
+    .strict(),
+]);
+export type LoginBackgroundUploadBody = z.infer<typeof loginBackgroundUploadBodySchema>;
+
+/**
+ * The stateless upload id, `<kind>-<uuid>.<ext>`: the extension is bound to the kind by the pattern
+ * itself, and no path separator can pass.
+ */
+export const LOGIN_BACKGROUND_UPLOAD_ID_RE =
+  /^(?:photo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp)|video-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp4)$/;
+export const loginBackgroundUploadIdSchema = z.string().regex(LOGIN_BACKGROUND_UPLOAD_ID_RE);
+/** Path params of the upload completion (no tenant id, by design). */
+export const loginBackgroundUploadParamsSchema = z.object({
+  uploadId: loginBackgroundUploadIdSchema,
+});

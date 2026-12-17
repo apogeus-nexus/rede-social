@@ -10,7 +10,10 @@ import {
   contrastPasses,
   contrastReport,
   deriveBrandColors,
+  LOGIN_BACKGROUND_MAX_BYTES,
   type LoginBackground,
+  type LoginBackgroundUpload,
+  type LoginBackgroundUploadBody,
   loginBackgroundSchema,
   mimeToExtension,
   normalizeBrandLook,
@@ -28,18 +31,26 @@ import { withPlatformTx } from '../../db/platform-tx';
 import { tenantDomains, tenants } from '../../db/schema';
 import type { Tx } from '../../db/tenant-tx';
 import {
+  assertLoginBackgroundKey,
   assertTenantKey,
   BRANDING_BUCKET,
   BRANDING_DERIVE_ICONS_QUEUE,
   BrandingImageError,
   brandingObjectKey,
+  buildLoginBackgroundUploadId,
   buildUploadId,
   type DeriveIconsPayload,
   deriveIconSet,
   type IconSet,
   iconObjectKeys,
   inspectBrandingImage,
+  isMp4,
+  LOGIN_BACKGROUND_BUCKET,
+  type LoginBackgroundExtension,
+  loginBackgroundKeyFromPublicUrl,
+  loginBackgroundObjectKey,
   objectKeyFromPublicUrl,
+  parseLoginBackgroundUploadId,
   parseUploadId,
 } from '../branding/index';
 import { env } from '../env';
@@ -53,7 +64,8 @@ import { logFor, type PlatformActor } from './invites';
 
 /**
  * Tenant branding through the platform lane (D-27/D-28/D-25/D-41) — the admin-lane service behind
- * `/v1/platform/tenants/{id}/branding/*` AND the `kernel.branding-derive-icons` worker job. This is
+ * `/v1/platform/tenants/{id}/branding/*` AND the `kernel.branding-derive-icons` worker job (and, on the
+ * tenant lane only, of the login screen's background, quick 261217-ody, at the end of the file). This is
  * the ONLY file of the branding capability that imports `supabaseAdminFor` and `withAdminTx` (Biome
  * enforces it): every Storage call and every `tenants.branding` write lives here; `../branding/*`
  * stays pure.
@@ -805,12 +817,13 @@ export async function removeIconOverride(
  * The ONE write of `tenants.branding.loginBackground` (quick 261217-ody). The row is locked first, then
  * one statement sets or removes that one key, so the logo, the icon set, the pair, the look and the
  * phone menu are never touched; the value is bound as a JSON parameter cast to jsonb, never
- * interpolated. `null` removes the key and writes nothing when there is none. Answers the value that was
- * stored before (`null` when absent or unreadable) and whether anything was written.
+ * interpolated. `null` removes the key and writes nothing when there is none; no `next` at all only
+ * reads. Answers the value stored before the call (`null` when absent or unreadable) and whether
+ * anything was written.
  */
 async function writeLoginBackground(
   tenantId: string,
-  next: LoginBackground | null,
+  next?: LoginBackground | null,
 ): Promise<{ previous: LoginBackground | null; wrote: boolean }> {
   return withAdminTx({ tenantId }, async (tx) => {
     const [row] = await tx
@@ -823,6 +836,8 @@ async function writeLoginBackground(
     const stored = (row.branding ?? {}) as Record<string, unknown>;
     const read = loginBackgroundSchema.safeParse(stored.loginBackground);
     const previous = read.success ? read.data : null;
+
+    if (next === undefined) return { previous, wrote: false };
 
     if (next === null) {
       if (!Object.hasOwn(stored, 'loginBackground')) return { previous, wrote: false };
@@ -857,6 +872,62 @@ async function loginBackgroundChanged(
   );
 }
 
+/** The `login-background` bucket of the Supabase project that holds `tenantId`. */
+async function loginBackgroundBucketFor(tenantId: string) {
+  const project = await resolveProject(tenantId);
+  return supabaseAdminFor(project).storage.from(LOGIN_BACKGROUND_BUCKET);
+}
+
+/** The object key a stored value points at in the tenant's own bucket, `null` for YouTube or none. */
+function loginBackgroundKeyOf(
+  background: LoginBackground | null,
+  tenantId: string,
+  origin: string,
+): string | null {
+  if (!background || background.type === 'youtube') return null;
+  return loginBackgroundKeyFromPublicUrl(background.url, tenantId, origin);
+}
+
+/**
+ * The ONLY removal of a login-background object, best-effort and never throwing: the key is compared
+ * with the one saved NOW and the saved file is never deleted, whether the caller is replacing a
+ * background or refusing an upload.
+ */
+async function removeLoginObjectUnlessSaved(
+  key: string,
+  tenantId: string,
+  actor: PlatformActor,
+): Promise<void> {
+  try {
+    assertLoginBackgroundKey(key, tenantId);
+    const { previous: saved } = await writeLoginBackground(tenantId);
+    if (loginBackgroundKeyOf(saved, tenantId, await storageOriginFor(tenantId)) === key) return;
+    const { error } = await (await loginBackgroundBucketFor(tenantId)).remove([key]);
+    if (error) throw error;
+  } catch (error) {
+    logFor(actor, 'platform.branding').warn(
+      {
+        event: 'platform.branding.login_background_remove_failed',
+        tenantId,
+        key,
+        err: error instanceof Error ? error.message : String(error),
+      },
+      'could not remove a login background object',
+    );
+  }
+}
+
+/** After a write: the photo or video it replaced leaves the bucket (after commit, best-effort). */
+async function removeReplacedLoginObject(
+  previous: LoginBackground | null,
+  tenantId: string,
+  actor: PlatformActor,
+): Promise<void> {
+  if (!previous || previous.type === 'youtube') return;
+  const key = loginBackgroundKeyOf(previous, tenantId, await storageOriginFor(tenantId));
+  if (key) await removeLoginObjectUnlessSaved(key, tenantId, actor);
+}
+
 /**
  * `PUT /v1/admin/branding/login-background/youtube`: keeps the 11-character id of the pasted link and
  * nothing else. A link that is not a YouTube video is 400 and nothing is written.
@@ -871,13 +942,153 @@ export async function setLoginBackgroundYoutube(
     throw new ApiError(400, 'VALIDATION_FAILED', { loginBackground: 'invalid_youtube_url' });
   }
   if (!(await tenantExists(tenantId))) throw new ApiError(404, 'NOT_FOUND');
-  await writeLoginBackground(tenantId, { type: 'youtube', videoId });
+  const { previous } = await writeLoginBackground(tenantId, { type: 'youtube', videoId });
   await loginBackgroundChanged(tenantId, actor, 'youtube');
+  await removeReplacedLoginObject(previous, tenantId, actor);
 }
 
 /** `DELETE /v1/admin/branding/login-background`. Idempotent: with none saved nothing is written. */
 export async function clearLoginBackground(tenantId: string, actor: PlatformActor): Promise<void> {
   if (!(await tenantExists(tenantId))) throw new ApiError(404, 'NOT_FOUND');
-  const { wrote } = await writeLoginBackground(tenantId, null);
-  if (wrote) await loginBackgroundChanged(tenantId, actor, null);
+  const { previous, wrote } = await writeLoginBackground(tenantId, null);
+  if (!wrote) return;
+  await loginBackgroundChanged(tenantId, actor, null);
+  await removeReplacedLoginObject(previous, tenantId, actor);
+}
+
+const LOGIN_BACKGROUND_EXTENSIONS: Record<
+  LoginBackgroundUploadBody['mime'],
+  LoginBackgroundExtension
+> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'video/mp4': 'mp4',
+};
+
+/**
+ * `POST /v1/admin/branding/login-background/uploads`: a signed target for
+ * `<tenant_id>/login-background/<uuid>.<ext>` in the tenant's own project. Nothing is written to the
+ * database. Order: 404 (tenant), 413 (the kind's cap), signed URL.
+ */
+export async function startLoginBackgroundUpload(
+  tenantId: string,
+  body: LoginBackgroundUploadBody,
+  actor: PlatformActor,
+): Promise<LoginBackgroundUpload> {
+  const log = logFor(actor, 'platform.branding');
+  if (!(await tenantExists(tenantId))) throw new ApiError(404, 'NOT_FOUND');
+  const maxBytes = LOGIN_BACKGROUND_MAX_BYTES[body.kind];
+  if (body.size > maxBytes) {
+    throw new ApiError(413, 'VALIDATION_FAILED', { size: 'too_large', maxBytes });
+  }
+
+  const uploadId = buildLoginBackgroundUploadId(body.kind, LOGIN_BACKGROUND_EXTENSIONS[body.mime]);
+  const parsed = parseLoginBackgroundUploadId(uploadId);
+  if (!parsed) throw new Error('buildLoginBackgroundUploadId produced an unparsable id');
+  const key = loginBackgroundObjectKey(tenantId, parsed.uuid, parsed.ext);
+  assertLoginBackgroundKey(key, tenantId);
+
+  const objects = await loginBackgroundBucketFor(tenantId);
+  const { data, error } = await objects.createSignedUploadUrl(key);
+  if (error || !data) {
+    log.error(
+      {
+        event: 'platform.branding.login_background_upload_start_failed',
+        userId: actor.userId,
+        tenantId,
+        key,
+        err: error?.message,
+      },
+      'could not mint a signed upload url',
+    );
+    throw new ApiError(500, 'INTERNAL');
+  }
+
+  log.info(
+    {
+      event: 'platform.branding.login_background_upload_start',
+      userId: actor.userId,
+      tenantId,
+      kind: body.kind,
+      size: body.size,
+      key,
+    },
+    'login background upload started',
+  );
+  return {
+    uploadId,
+    signedUrl: data.signedUrl,
+    token: data.token,
+    path: key,
+    maxBytes,
+    expiresInSeconds: BRANDING_UPLOAD_TTL_S,
+  };
+}
+
+/**
+ * `POST …/login-background/uploads/{uploadId}/complete`. Nothing said at `start` is trusted: the kind
+ * comes from the id and is enforced on the STORED object, which must exist under THIS tenant's prefix
+ * (404 `object_missing`), fit that kind's cap (not the bucket's), carry the content type of the id's
+ * extension and have the bytes of that format. A refused object is removed (400 `{ upload }`).
+ * Completing the upload that is already saved succeeds at once, so no refusal path can remove it.
+ */
+export async function completeLoginBackgroundUpload(
+  tenantId: string,
+  uploadId: string,
+  actor: PlatformActor,
+): Promise<void> {
+  const log = logFor(actor, 'platform.branding');
+  const parsed = parseLoginBackgroundUploadId(uploadId);
+  if (!parsed) throw new ApiError(404, 'NOT_FOUND');
+  if (!(await tenantExists(tenantId))) throw new ApiError(404, 'NOT_FOUND');
+
+  const key = loginBackgroundObjectKey(tenantId, parsed.uuid, parsed.ext);
+  assertLoginBackgroundKey(key, tenantId);
+  const { previous: current } = await writeLoginBackground(tenantId);
+  if (loginBackgroundKeyOf(current, tenantId, await storageOriginFor(tenantId)) === key) return;
+
+  const reject = async (reason: string): Promise<never> => {
+    await removeLoginObjectUnlessSaved(key, tenantId, actor);
+    log.warn(
+      {
+        event: 'platform.branding.login_background_upload_rejected',
+        userId: actor.userId,
+        tenantId,
+        key,
+        reason,
+      },
+      'login background upload rejected',
+    );
+    throw new ApiError(400, 'VALIDATION_FAILED', { upload: reason });
+  };
+
+  const maxBytes = LOGIN_BACKGROUND_MAX_BYTES[parsed.kind];
+  const objects = await loginBackgroundBucketFor(tenantId);
+  const info = await objects.info(key);
+  if (info.error || !info.data) throw new ApiError(404, 'NOT_FOUND', { upload: 'object_missing' });
+  if (typeof info.data.size === 'number' && info.data.size > maxBytes) await reject('too_large');
+  if (info.data.contentType !== parsed.mime) await reject('format_mismatch');
+
+  const download = await objects.download(key);
+  if (download.error || !download.data) {
+    throw new ApiError(404, 'NOT_FOUND', { upload: 'object_missing' });
+  }
+  const buf = Buffer.from(await download.data.arrayBuffer());
+  if (buf.length > maxBytes) await reject('too_large');
+  if (parsed.kind === 'video') {
+    if (!isMp4(buf)) await reject('format_mismatch');
+  } else {
+    try {
+      await inspectBrandingImage(buf, parsed.mime);
+    } catch (error) {
+      if (error instanceof BrandingImageError) await reject(error.reason);
+      throw error;
+    }
+  }
+
+  const url = objects.getPublicUrl(key).data.publicUrl;
+  const { previous } = await writeLoginBackground(tenantId, { type: parsed.kind, url });
+  await loginBackgroundChanged(tenantId, actor, parsed.kind);
+  await removeReplacedLoginObject(previous, tenantId, actor);
 }

@@ -33,4 +33,5 @@ registerJobQueues([BRANDING_DERIVE_ICONS_QUEUE]);
 
 export * from './app-assets';
 export * from './icons';
+export * from './login-background';
 export * from './upload';

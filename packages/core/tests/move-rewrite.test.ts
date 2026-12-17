@@ -46,6 +46,17 @@ describe('rewriteStorageOrigins (D-534 step 6)', () => {
     expect(branding.logoUrl).toBe(url(OLD, 'logo.png'));
   });
 
+  it('rewrites a login-background URL exactly as a branding one (quick 261217-ody)', () => {
+    const at = (origin: string) =>
+      `${origin}/storage/v1/object/public/login-background/${TENANT}/login-background/a.mp4`;
+    const branding = { loginBackground: { type: 'video', url: at(OLD) } };
+    const out = rewriteStorageOrigins(branding, OLD, NEW);
+    expect(out).toEqual({ loginBackground: { type: 'video', url: at(NEW) } });
+    expect(rewriteStorageOrigins(out, OLD, NEW)).toEqual(out);
+    const elsewhere = { url: `${OLD}/storage/v1/object/public/login-background-x/a.png` };
+    expect(rewriteStorageOrigins(elsewhere, OLD, NEW)).toEqual(elsewhere);
+  });
+
   it('leaves a URL of the same origin that is not a public branding URL untouched', () => {
     const signed = `${OLD}/storage/v1/object/sign/media/${TENANT}/x.png?token=abc`;
     const other = `${OLD}/rest/v1/tenants`;

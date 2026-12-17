@@ -7,6 +7,9 @@ import {
   brandingColorsBodySchema,
   brandingUploadBodySchema,
   brandingUploadSchema,
+  loginBackgroundUploadBodySchema,
+  loginBackgroundUploadParamsSchema,
+  loginBackgroundUploadSchema,
   loginBackgroundYoutubeBodySchema,
   phoneMenuSchema,
 } from '@rede-social/contracts';
@@ -17,11 +20,13 @@ import {
   clearLoginBackground,
   clearPhoneMenu,
   completeBrandingUpload,
+  completeLoginBackgroundUpload,
   removeIconOverride,
   setBrandingColors,
   setLoginBackgroundYoutube,
   setPhoneMenu,
   startBrandingUpload,
+  startLoginBackgroundUpload,
 } from '@rede-social/core/server/platform/branding';
 import { getTenantDetail } from '@rede-social/core/server/platform/tenants';
 import { requirePermission } from '@rede-social/core/server/rbac/permissions';
@@ -226,6 +231,51 @@ const clearLoginBackgroundRoute = createRoute({
   },
 });
 
+const loginUploadStartRoute = createRoute({
+  method: 'post',
+  path: '/login-background/uploads',
+  middleware: [manage] as const,
+  request: {
+    body: {
+      content: { 'application/json': { schema: loginBackgroundUploadBodySchema } },
+      required: true,
+    },
+  },
+  responses: {
+    201: {
+      description:
+        "A signed Storage target (valid 2 h) under the caller's tenant prefix in the public login-background bucket: PUT up to 6 MiB, TUS with `token` above it, then complete with `uploadId`",
+      content: { 'application/json': { schema: loginBackgroundUploadSchema } },
+    },
+    400: envelope(
+      'VALIDATION_FAILED — kind not photo/video, a mime outside the kind (jpeg/png/webp or mp4), size not a positive integer',
+    ),
+    403: envelope('FORBIDDEN — the caller does not hold `tenant.manage` in this tenant'),
+    413: envelope(
+      'VALIDATION_FAILED { size: "too_large", maxBytes } — above 5 MiB (photo) or 20 MiB (video)',
+    ),
+  },
+});
+
+const loginUploadCompleteRoute = createRoute({
+  method: 'post',
+  path: '/login-background/uploads/{uploadId}/complete',
+  middleware: [manage] as const,
+  request: { params: loginBackgroundUploadParamsSchema },
+  responses: {
+    200: brandResponse(
+      'The stored object was verified (size of its kind, content type, byte signature) and recorded as the login background; the replaced file is removed. Completing the saved upload again answers the same',
+    ),
+    400: envelope(
+      'VALIDATION_FAILED — an id that is not `<kind>-<uuid>.<ext>` of its kind, or { upload: "not_an_image" | "format_mismatch" | "too_large" }: the object was removed',
+    ),
+    403: envelope('FORBIDDEN — the caller does not hold `tenant.manage` in this tenant'),
+    404: envelope(
+      'NOT_FOUND { upload: "object_missing" } — the upload never happened, expired, or the id was minted for another tenant',
+    ),
+  },
+});
+
 export const adminBrandingRoutes = branding
   .openapi(readRoute, async (c) => {
     const body = await brandOf(c.get('ctx').tenantId);
@@ -344,6 +394,26 @@ export const adminBrandingRoutes = branding
   .openapi(clearLoginBackgroundRoute, async (c) => {
     const ctx = c.get('ctx');
     await clearLoginBackground(ctx.tenantId, { userId: ctx.userId, logger: c.get('logger') });
+    const body = await brandOf(ctx.tenantId);
+    c.header('Cache-Control', 'no-store');
+    return c.json(body, 200);
+  })
+  .openapi(loginUploadStartRoute, async (c) => {
+    const ctx = c.get('ctx');
+    const upload = await startLoginBackgroundUpload(ctx.tenantId, c.req.valid('json'), {
+      userId: ctx.userId,
+      logger: c.get('logger'),
+    });
+    c.header('Cache-Control', 'no-store');
+    return c.json(upload, 201);
+  })
+  .openapi(loginUploadCompleteRoute, async (c) => {
+    const ctx = c.get('ctx');
+    // Looked up under ctx.tenantId's prefix only: another tenant's id is the 404 a missing one gets.
+    await completeLoginBackgroundUpload(ctx.tenantId, c.req.valid('param').uploadId, {
+      userId: ctx.userId,
+      logger: c.get('logger'),
+    });
     const body = await brandOf(ctx.tenantId);
     c.header('Cache-Control', 'no-store');
     return c.json(body, 200);

@@ -156,6 +156,10 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
   // Quick 261217-ody: the login screen's background, session tenant only.
   'PUT /v1/admin/branding/login-background/youtube': { case: 'quick sweep: login background' },
   'DELETE /v1/admin/branding/login-background': { case: 'quick sweep: login background' },
+  'POST /v1/admin/branding/login-background/uploads': { case: 'quick sweep: login background' },
+  'POST /v1/admin/branding/login-background/uploads/:uploadId/complete': {
+    case: 'quick sweep: login background',
+  },
   'PATCH /v1/admin/tenant': { case: 'phase 8 sweep' },
   'GET /v1/admin/rules': { case: 'phase 8 sweep' },
   'PUT /v1/admin/rules': { case: 'phase 8 sweep' },
@@ -663,5 +667,9 @@ export const REALTIME_TOPIC_INVENTORY: Record<string, { case: string }> = {
  */
 export const STORAGE_BUCKET_INVENTORY: Record<string, { case: string; pgtap: string }> = {
   branding: { case: 'storage sweep', pgtap: '060-branding-bucket.sql' },
+  'login-background': {
+    case: 'quick sweep: login background',
+    pgtap: '249-login-background-bucket.sql',
+  },
   media: { case: 'storage sweep', pgtap: '070-media-bucket.sql' },
 };

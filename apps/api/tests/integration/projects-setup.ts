@@ -54,7 +54,7 @@ export async function onB<T>(fn: (b: postgres.Sql) => Promise<T>): Promise<T> {
   }
 }
 
-/** A fake target for a ref: B, the local API, the two buckets the tenant set creates. */
+/** A fake target for a ref: B, the local API, the buckets the tenant set creates. */
 export const fakeTarget = (extra: Partial<FakeTarget> = {}): FakeTarget => ({
   apiUrl: API_URL,
   databaseUrl: B_ADMIN_URL,
@@ -65,6 +65,7 @@ export const fakeTarget = (extra: Partial<FakeTarget> = {}): FakeTarget => ({
   buckets: [
     { id: 'branding', name: 'branding', public: true },
     { id: 'media', name: 'media', public: false },
+    { id: 'login-background', name: 'login-background', public: true },
   ],
   ...extra,
 });

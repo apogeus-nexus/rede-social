@@ -213,6 +213,7 @@ describe('the tracer: a seeded tenant is copied into a bootstrapped second datab
             buckets: [
               { id: 'branding', name: 'branding', public: true },
               { id: 'media', name: 'media', public: false },
+              { id: 'login-background', name: 'login-background', public: true },
             ],
           },
         },

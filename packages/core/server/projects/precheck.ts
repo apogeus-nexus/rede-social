@@ -70,7 +70,7 @@ export type PrecheckOptions = {
 };
 
 /** The two buckets the tenant set itself creates; any other bucket means the project's Storage was used. */
-const OWN_BUCKETS = new Set(['branding', 'media']);
+const OWN_BUCKETS = new Set(['branding', 'media', 'login-background']);
 
 const PAUSED_STATUSES: ReadonlySet<ProjectStatus> = new Set([
   'INACTIVE',

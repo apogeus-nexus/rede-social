@@ -8926,7 +8926,72 @@ describe('TENANT-05 — the two-tenant isolation gate', () => {
       expect(removed.status).toBe(200);
       expect(await stored(tenantIds.demo)).toBeNull();
       expect(await labRow()).toEqual(labBefore);
+
+      // The files. The lab admin's upload id completed from rede-demo is looked up under demo's
+      // prefix only: the bare 404, nothing recorded, the lab object untouched.
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      const started = await send('POST', `${path}/uploads`, tokens.labAdmin, HOSTS.lab, {
+        kind: 'photo',
+        mime: 'image/png',
+        size: png.length,
+      });
+      expect(started.status).toBe(201);
+      const lab = (await started.json()) as { uploadId: string; signedUrl: string; path: string };
+      expect(lab.path.startsWith(`${tenantIds.lab}/`)).toBe(true);
+      const put = await fetch(lab.signedUrl, {
+        method: 'PUT',
+        body: new Uint8Array(png),
+        headers: { 'content-type': 'image/png', 'x-upsert': 'false' },
+      });
+      expect(put.ok).toBe(true);
+      const complete = `${path}/uploads/${lab.uploadId}/complete`;
+      const foreign = await send('POST', complete, tokens.demoAdmin, HOSTS.demo);
+      expect(foreign.status).toBe(404);
+      expect(((await foreign.json()) as Envelope).error.details).toEqual({
+        upload: 'object_missing',
+      });
+      expect(await stored(tenantIds.demo)).toBeNull();
+      await expectHostRefused(
+        await send('POST', complete, tokens.demoAdmin, HOSTS.lab),
+        'login background complete on the lab host',
+      );
+      await expectHostRefused(
+        await send('POST', `${path}/uploads`, tokens.demoAdmin, HOSTS.lab, {
+          kind: 'photo',
+          mime: 'image/png',
+          size: png.length,
+        }),
+        'login background upload on the lab host',
+      );
+      for (const token of [tokens.demoMember, demoSupport]) {
+        const start = await send('POST', `${path}/uploads`, token, HOSTS.demo, {
+          kind: 'photo',
+          mime: 'image/png',
+          size: png.length,
+        });
+        expect(start.status).toBe(403);
+        expect((await send('POST', complete, token, HOSTS.demo)).status).toBe(403);
+      }
+      expect(await labRow()).toEqual(labBefore);
+      // Positive control: the lab's own complete records it for the lab and only for the lab.
+      const own = await send('POST', complete, tokens.labAdmin, HOSTS.lab);
+      expect(own.status).toBe(200);
+      expect(await stored(tenantIds.lab)).toMatchObject({ type: 'photo' });
+      expect(await stored(tenantIds.demo)).toBeNull();
     } finally {
+      for (const tenantId of [tenantIds.demo, tenantIds.lab]) {
+        const rows = await adminSql<{ name: string }[]>`
+          select name from storage.objects
+           where bucket_id = 'login-background' and name like ${`${tenantId}/%`}`;
+        if (rows.length > 0) {
+          await storageAdmin()
+            .from('login-background')
+            .remove(rows.map((row) => row.name));
+        }
+      }
       await sweep();
     }
   });

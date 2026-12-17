@@ -149,7 +149,7 @@ async function userReferences(db: Db): Promise<{ table: string; column: string }
 }
 
 /** The Storage buckets a move copies. */
-export const MOVE_BUCKETS = ['branding', 'media'] as const;
+export const MOVE_BUCKETS = ['branding', 'media', 'login-background'] as const;
 
 async function storageTotals(
   db: Db,

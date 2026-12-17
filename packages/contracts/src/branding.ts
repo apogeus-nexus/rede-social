@@ -642,6 +642,14 @@ export const brandingUploadSchema = z
 export type BrandingUpload = z.infer<typeof brandingUploadSchema>;
 
 /**
+ * 201 answer of the login background's upload start (quick 261217-ody): the brand upload's answer
+ * plus the signed upload `token`, which the resumable (TUS) transfer needs above 6 MiB. Here and not
+ * in `./login-background`, which this file imports.
+ */
+export const loginBackgroundUploadSchema = brandingUploadSchema.extend({ token: z.string() });
+export type LoginBackgroundUpload = z.infer<typeof loginBackgroundUploadSchema>;
+
+/**
  * The stateless upload id: `<kind>-<uuid>.<ext>`. Everything `complete` needs is in the id, and the
  * object's existence under the tenant's own prefix is the proof of a legitimate upload (T-02-83:
  * no path separators can ever pass).

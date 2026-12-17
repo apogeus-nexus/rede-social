@@ -145,7 +145,7 @@ describe('isolation inventory (TENANT-05 gate)', () => {
         buckets.add(match[1] ?? '');
       }
     }
-    expect([...buckets].sort()).toEqual(['branding', 'media']);
+    expect([...buckets].sort()).toEqual(['branding', 'login-background', 'media']);
     expect(Object.keys(STORAGE_BUCKET_INVENTORY).sort()).toEqual([...buckets].sort());
     const titles = itTitles();
     const pgtap = fileURLToPath(new URL('../../../../supabase/tests/', import.meta.url));

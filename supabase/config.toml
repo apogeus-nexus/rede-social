@@ -143,6 +143,14 @@ public = true
 file_size_limit = "2MiB"
 allowed_mime_types = ["image/png", "image/svg+xml", "image/webp", "image/jpeg", "image/x-icon", "image/vnd.microsoft.icon"]
 
+# Login screen background (quick 261217-ody): public, a photo or a short MP4 behind the login screen.
+# Keys `<tenant_id>/login-background/<uuid>.<ext>`. This block seeds LOCAL stacks only — hosted projects
+# get the same row from supabase/migrations/*_login_background_bucket.sql.
+[storage.buckets.login-background]
+public = true
+file_size_limit = "20MiB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "video/mp4"]
+
 # Member media (03-01, MEDIA-01/MEDIA-02/TENANT-04): PRIVATE. The browser PUTs (or TUS-uploads) the
 # bytes straight to an API-minted signed URL at `<tenant_id>/media/<assetId>/original` — no extension,
 # so the whole key space is a pure function of (tenantId, assetId, variant) — and the worker writes the

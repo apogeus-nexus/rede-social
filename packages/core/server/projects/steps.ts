@@ -439,7 +439,7 @@ const auth: StepRunner = async (ctx) => {
 // 5. buckets
 // ---------------------------------------------------------------------------------------------------------
 
-const REQUIRED_BUCKETS = ['branding', 'media'] as const;
+const REQUIRED_BUCKETS = ['branding', 'media', 'login-background'] as const;
 
 const buckets: StepRunner = async (ctx) => {
   const { provider, project } = ctx;

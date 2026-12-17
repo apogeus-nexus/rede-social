@@ -4,30 +4,34 @@ import { type Db, type LeftoverOrigin, MoveError, publicTable, quoteIdent, run }
  * Storage URLs inside copied data (09.2-22, D-534 step 6, T-09.2-99).
  *
  * The only column family that stores an ABSOLUTE bucket URL is `tenants.branding` (`logoUrl`, `faviconUrl`,
- * `iconUrl`, `iconUrls.*`, written from `getPublicUrl`). After a move the files live in another project, so the
- * origin (`https://<oldref>.supabase.co`) must become the target's, but ONLY in values whose path starts
- * `/storage/v1/object/public/branding/` (the rule `isAllowedIconUrl` in `apps/web/lib/manifest.ts` applies).
- * Every other string, even one that contains the old origin, is left alone and is caught by the scan: a
+ * `iconUrl`, `iconUrls.*` and `loginBackground.url`, written from `getPublicUrl`). After a move the files live
+ * in another project, so the origin (`https://<oldref>.supabase.co`) must become the target's, but ONLY in
+ * values whose path starts `/storage/v1/object/public/branding/` (the rule `isAllowedIconUrl` in
+ * `apps/web/lib/manifest.ts` applies) or `/storage/v1/object/public/login-background/`. Every other string, even one that contains the old origin, is left alone and is caught by the scan: a
  * rewrite that guessed would hide the very leftover the scan exists to find.
  */
 
-/** The only path family a rewrite touches. */
+/** The two public-bucket path families a rewrite touches. */
 export const BRANDING_PUBLIC_PATH = '/storage/v1/object/public/branding/';
+export const LOGIN_BACKGROUND_PUBLIC_PATH = '/storage/v1/object/public/login-background/';
+const PUBLIC_PATHS = [BRANDING_PUBLIC_PATH, LOGIN_BACKGROUND_PUBLIC_PATH] as const;
 
 const trimOrigin = (origin: string): string => origin.replace(/\/+$/, '');
 
 /**
- * A copy of `value` with the old origin replaced by the new one in every string that is a public branding URL
- * of the old project. Pure and idempotent: a second pass finds no old origin left to replace.
+ * A copy of `value` with the old origin replaced by the new one in every string that is a public branding or
+ * login-background URL of the old project. Pure and idempotent: a second pass finds no old origin left to replace.
  */
 export function rewriteStorageOrigins<T>(value: T, oldOrigin: string, newOrigin: string): T {
-  const from = `${trimOrigin(oldOrigin)}${BRANDING_PUBLIC_PATH}`;
+  const from = PUBLIC_PATHS.map((path) => `${trimOrigin(oldOrigin)}${path}`);
   const to = trimOrigin(newOrigin);
   const oldBase = trimOrigin(oldOrigin);
 
   const walk = (node: unknown): unknown => {
     if (typeof node === 'string') {
-      return node.startsWith(from) ? `${to}${node.slice(oldBase.length)}` : node;
+      return from.some((prefix) => node.startsWith(prefix))
+        ? `${to}${node.slice(oldBase.length)}`
+        : node;
     }
     if (Array.isArray(node)) return node.map(walk);
     if (node !== null && typeof node === 'object') {

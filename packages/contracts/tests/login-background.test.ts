@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   hostBrandingSchema,
+  LOGIN_BACKGROUND_MAX_BYTES,
   loginBackgroundSchema,
+  loginBackgroundUploadBodySchema,
+  loginBackgroundUploadIdSchema,
+  loginBackgroundUploadSchema,
   loginBackgroundYoutubeBodySchema,
   parseYouTubeVideoId,
   resolveBranding,
@@ -133,5 +137,66 @@ describe('the brand carries it', () => {
     });
     expect(unknown.success).toBe(true);
     expect(unknown.data?.loginBackground).toBeUndefined();
+  });
+});
+
+describe('the file uploads', () => {
+  const UUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  const body = (kind: string, mime: string, size = 10) =>
+    loginBackgroundUploadBodySchema.safeParse({ kind, mime, size }).success;
+
+  it('caps a photo at 5 MiB and a video at 20 MiB', () => {
+    expect(LOGIN_BACKGROUND_MAX_BYTES).toEqual({ photo: 5 * 1024 * 1024, video: 20 * 1024 * 1024 });
+  });
+
+  it('takes jpeg, png and webp as a photo and mp4 as a video, nothing else', () => {
+    for (const mime of ['image/jpeg', 'image/png', 'image/webp']) {
+      expect(body('photo', mime)).toBe(true);
+      expect(body('video', mime)).toBe(false);
+    }
+    expect(body('video', 'video/mp4')).toBe(true);
+    expect(body('photo', 'video/mp4')).toBe(false);
+    expect(body('photo', 'image/svg+xml')).toBe(false);
+    expect(body('video', 'video/quicktime')).toBe(false);
+    expect(body('photo', 'image/png', 0)).toBe(false);
+    expect(
+      loginBackgroundUploadBodySchema.safeParse({
+        kind: 'photo',
+        mime: 'image/png',
+        size: 1,
+        tenantId: 'x',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('binds the extension of an upload id to its kind, with no path separators', () => {
+    const ok = (id: string) => loginBackgroundUploadIdSchema.safeParse(id).success;
+    for (const ext of ['jpg', 'png', 'webp']) expect(ok(`photo-${UUID}.${ext}`)).toBe(true);
+    expect(ok(`video-${UUID}.mp4`)).toBe(true);
+    for (const id of [
+      `photo-${UUID}.mp4`,
+      `video-${UUID}.jpg`,
+      `photo-${UUID}.svg`,
+      `logo-${UUID}.png`,
+      `photo-../${UUID}.png`,
+      `photo-${UUID}.png/x`,
+      `x/photo-${UUID}.png`,
+    ]) {
+      expect(ok(id)).toBe(false);
+    }
+  });
+
+  it('the 201 answer carries the signed token for the resumable upload', () => {
+    const answer = {
+      uploadId: `video-${UUID}.mp4`,
+      signedUrl: 'http://127.0.0.1:54321/x?token=abc',
+      path: 't/login-background/x.mp4',
+      token: 'abc',
+      maxBytes: 1,
+      expiresInSeconds: 7200,
+    };
+    expect(loginBackgroundUploadSchema.parse(answer)).toEqual(answer);
+    const { token: _token, ...without } = answer;
+    expect(loginBackgroundUploadSchema.safeParse(without).success).toBe(false);
   });
 });

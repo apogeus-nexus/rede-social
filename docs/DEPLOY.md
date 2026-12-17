@@ -812,6 +812,14 @@ allow-list) from `supabase/migrations/20260917021738_branding_bucket.sql`, appli
 push` does **not** create buckets (02-13). Object keys are `<tenant_id>/branding/…`; the derived
 icon set lives under `<tenant_id>/branding/icons/<iconVersion>/`.
 
+**Login screen background (quick 261217-ody).** A second public bucket, `login-background`, holds the
+photo (JPEG, PNG or WebP, up to 5 MiB) or MP4 video (up to 20 MiB, the bucket's own limit) an admin
+puts behind the login screen; the logo and icon bucket keeps its 2 MiB cap. It ships with
+`supabase/migrations/20261217205330_login_background_bucket.sql` to every project through the existing
+migration pipeline, which applies it before the API; there is no dashboard step. Nothing transcodes the
+video: an MP4 with H.264 is expected (only the container is checked). Object keys are
+`<tenant_id>/login-background/…`, and a tenant move copies the bucket with the other two.
+
 ## Phase 2 verification
 
 **Local exit gate — `pnpm verify` (~15–20 min, one shot).** Runs, in this order, exactly what CI
