@@ -139,7 +139,7 @@ describe('markStoriesSeenAction — the silent, batched seen write (05.2-10)', (
  * The option is untrusted like the id: anything but `{ revalidate?: boolean }` sends no request.
  */
 describe('deleteStoryAction — the viewer opts out of the revalidation (2026-10-20)', () => {
-  it('D1. by default one DELETE /v1/stories/{id}, then Início and the history are revalidated', async () => {
+  it('D1. by default one DELETE /v1/stories/{id}, then Início, Explorar and the history are revalidated', async () => {
     vi.mocked(apiFetch).mockResolvedValue(status(204));
     await expect(deleteStoryAction(A)).resolves.toEqual({ ok: true });
 
@@ -149,6 +149,7 @@ describe('deleteStoryAction — the viewer opts out of the revalidation (2026-10
     expect(init?.method).toBe('DELETE');
     expect(vi.mocked(revalidatePath).mock.calls.map(([target]) => target)).toEqual([
       '/inicio',
+      '/explorar',
       '/stories/meus',
     ]);
   });
@@ -378,6 +379,35 @@ describe('publishStoryAction - the button on the wire (12.10-11)', () => {
       label: 'Saiba mais',
       url: 'https://exemplo.com/oferta',
     });
+  });
+
+  it('B4. an accepted story revalidates Início and Explorar, both of which draw the story row (12.11-03)', async () => {
+    // The whole story (and no key the strict schema refuses), so the action reports success.
+    const published = {
+      id: created.id,
+      mediaKind: created.mediaKind,
+      caption: created.caption,
+      authorUserId: null,
+      mediaAssetId: MEDIA,
+      mediaVariantWidths: [],
+      mediaStatus: 'ready',
+      mediaFailureReason: null,
+      publishedAt: '2026-12-10T22:00:00.000Z',
+      expiresAt: '2026-12-11T22:00:00.000Z',
+      isActive: true,
+      durationSeconds: null,
+      likeCount: 0,
+      commentCount: 0,
+      viewerLiked: false,
+      highlightCount: 0,
+      viewerSeen: false,
+    };
+    vi.mocked(apiFetch).mockResolvedValue(status(201, published));
+    await expect(publishStoryAction(base)).resolves.toMatchObject({ ok: true });
+    expect(vi.mocked(revalidatePath).mock.calls.map(([target]) => target)).toEqual([
+      '/inicio',
+      '/explorar',
+    ]);
   });
 
   it('B3. with no button the redirect key is ABSENT from the request body, not null', async () => {

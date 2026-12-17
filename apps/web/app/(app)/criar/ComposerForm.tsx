@@ -249,7 +249,7 @@ function formatBytes(bytes: number): string {
 }
 
 /** D-472: a member publishes from Explorar and lands there, on top of the list (UI-D-495). */
-const MEMBER_LANDING = '/inicio?aba=explorar';
+const MEMBER_LANDING = '/explorar';
 
 const IMAGE_ACCEPT = mediaAcceptFor('image', 'post');
 const VIDEO_ACCEPT = mediaAcceptFor('video', 'post');

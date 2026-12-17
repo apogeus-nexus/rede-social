@@ -81,7 +81,7 @@ function exploreEmpty(
 /**
  * The story row's own section (10-12, UI-D-697..UI-D-700). It composes on the server from ONE read of
  * the authors route that `ExplorarBody` started before it awaited the feed, so the row never delays
- * the posts and the posts never delay the row: the chips and the feed render at once and the row
+ * the posts and the posts never delay the row: the feed renders at once and the row
  * swaps its three skeleton circles for the real ones.
  *
  * **The row is never the reason Explorar errors** (UI-D-700): a failed read (`page` is `null`) leaves
@@ -162,9 +162,9 @@ async function StoriesRowSection({
 }
 
 /**
- * The Explorar body (D-479, UI-D-493): `/inicio?aba=explorar` is the chip row, the story row (10-12,
- * UI-D-697, only for a member or a moderator with `social` and `stories` on) and the feed, and
- * nothing else - no welcome block, no `HomeSlots` widgets, no profile nudge. The
+ * The Explorar body (D-479, UI-D-493): under `/explorar`'s "Encontrar pessoas" row and banner (the
+ * page's, 12.11-03), the story row (10-12, UI-D-697, only for a member or a moderator with `social`
+ * and `stories` on) and the feed, and nothing else - no `HomeSlots` widgets, no profile nudge. The
  * feed is the SAME surface Início renders (`buildFeedSurface`, so the cards, the comment sheet, the
  * share and menu props and the Reels overlay are one implementation) fed by `scope: 'explorar'`
  * through `loadFeed`, the one fetch function the load-more and refresh actions also call.

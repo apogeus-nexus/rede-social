@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * 12.11-03 (AJU-05; D-986, UI-D-982..984): the `/explorar` page, its gate and its order. 12.9-05
  * (BANNER-24, BANNER-28, BANNER-29; UI-D-938, UI-D-941, UI-D-943): what it does with the Explorar
- * banner; those cases moved here with the page from `/inicio?aba=explorar`.
+ * banner; those cases moved here with the page from Início's tab.
  *
  * The page is an async server component: it is called directly with its collaborators mocked and the
  * element it returns is rendered to static markup with the REAL pt-BR catalog. `ExplorarBody`, which

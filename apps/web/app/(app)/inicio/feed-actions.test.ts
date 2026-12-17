@@ -14,6 +14,7 @@ import {
 } from '@/lib/feed';
 import {
   createCommentAction,
+  deletePostAction,
   likeCommentAction,
   likePostAction,
   loadCommentsAction,
@@ -291,6 +292,16 @@ describe('updatePostAction - the button (12.10-09)', () => {
       postId: POST,
     });
     expect(vi.mocked(revalidatePath)).toHaveBeenCalledWith('/inicio');
+    expect(vi.mocked(revalidatePath)).toHaveBeenCalledWith('/explorar');
     expect(vi.mocked(revalidatePath)).toHaveBeenCalledWith(`/post/${POST}`);
+  });
+
+  it('A4: a removed post revalidates Início, Explorar and its own page (12.11-03)', async () => {
+    await expect(deletePostAction(POST)).resolves.toEqual({ ok: true });
+    expect(vi.mocked(revalidatePath).mock.calls.map(([target]) => target)).toEqual([
+      '/inicio',
+      '/explorar',
+      `/post/${POST}`,
+    ]);
   });
 });

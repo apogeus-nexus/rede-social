@@ -369,7 +369,7 @@ describe('ComposerForm - the member variant (UI-D-504 a-c)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: PUBLISH }));
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
-    expect(replace).toHaveBeenCalledWith('/inicio?aba=explorar');
+    expect(replace).toHaveBeenCalledWith('/explorar');
     expect(toast.show).toHaveBeenCalledWith({
       tone: 'success',
       message: (catalogs.feed.toasts as Record<string, string>).created,

@@ -980,7 +980,7 @@ export function highlightEditStoryView(
  * Who gets Explorar's story row (UI-D-697): a member (`social.participate`) or a holder of
  * `moderation.manage`, with BOTH the `social` and the `stories` module on. The composed permissions
  * are the same set the API's guards evaluate, never a role; `support_tenant` holds neither and gets
- * no node, and with either module off `?aba=explorar` keeps UI-D-491's fallback. A holder of both
+ * no node, and with either module off there is no row. A holder of both
  * permissions reads as the member (the `exploreEmpty` order).
  */
 export function explorarStoriesRowKind(

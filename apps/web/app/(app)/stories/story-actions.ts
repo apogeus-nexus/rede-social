@@ -92,7 +92,11 @@ export async function publishStoryAction(
   const { result, refusal } = await attemptStoryPublish(body.data);
   // The new circle has to appear on the server-rendered home slot the admin lands back on; without
   // this they would read a cached page 1 that does not carry what they just published.
-  if (result.ok) revalidatePath('/inicio');
+  // Explorar draws the story row too (12.11-03).
+  if (result.ok) {
+    revalidatePath('/inicio');
+    revalidatePath('/explorar');
+  }
   // A story published into a community's highlight LANDS on that community (D-115), whose row must
   // carry it — so that page is invalidated too (Pitfall 8). One write carried the story, any new
   // highlight and the item (D-99): nothing here, or in the composer, runs a second request after it.
@@ -372,6 +376,7 @@ export async function deleteStoryAction(
   // The story leaves the strip, the history and every community's Destaques at once (T-05-52).
   if (result.ok && opts.data.revalidate !== false) {
     revalidatePath('/inicio');
+    revalidatePath('/explorar');
     revalidatePath('/stories/meus');
   }
   if (refusal) redirect(refusal);

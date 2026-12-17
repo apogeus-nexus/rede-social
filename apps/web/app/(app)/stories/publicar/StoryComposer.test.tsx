@@ -1027,7 +1027,7 @@ describe('StoryComposer — the member after a pick (UI-D-703)', () => {
       { communityId: null },
     );
     expect(toast.show).toHaveBeenCalledWith({ tone: 'success', message: 'Story publicado.' });
-    expect(push).toHaveBeenCalledWith('/inicio?aba=explorar');
+    expect(push).toHaveBeenCalledWith('/explorar');
   });
 });
 

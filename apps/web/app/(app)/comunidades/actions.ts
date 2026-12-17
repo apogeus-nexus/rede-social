@@ -560,6 +560,7 @@ export async function deleteCommunityAction(communityId: string): Promise<Commun
     revalidatePath('/comunidades');
     revalidatePath(`/comunidades/${communityId}`);
     revalidatePath('/inicio');
+    revalidatePath('/explorar');
     revalidatePath('/reels');
   }
   return result;

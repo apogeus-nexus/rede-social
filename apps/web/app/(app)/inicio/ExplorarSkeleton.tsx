@@ -5,7 +5,7 @@ const CARDS = [0, 1, 2];
 
 /**
  * Explorar's first load (UI-D-511, E02 loading): three `FeedCardSkeleton`s, the geometry of the
- * feed's own first paint, under the chip row (which renders at once, outside the `Suspense` this
+ * feed's own first paint, under the page's banner (which is awaited before the `Suspense` this
  * fills). `aria-busy`, no words: the skeleton says nothing about the page it waits for. The
  * sentinel keeps its own single skeleton.
  *

@@ -148,7 +148,7 @@ export async function ProfileGridSection({
       action={
         admin
           ? { href: '/inicio', label: t('grid.empty.own.ctaAdmin') }
-          : { href: '/inicio?aba=explorar', label: t('grid.empty.own.ctaMember') }
+          : { href: '/explorar', label: t('grid.empty.own.ctaMember') }
       }
     />,
   );

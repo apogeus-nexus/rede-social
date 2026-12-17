@@ -230,8 +230,7 @@ async function toggleHighlightMembership(
   }
 
   if (result.ok && args.data.place.revalidate) {
-    const { communityId } = args.data.place;
-    revalidatePath(communityId === null ? '/inicio' : `/comunidades/${communityId}`);
+    revalidatePlace(args.data.place);
   }
   if (refusal) redirect(refusal);
   return result;
@@ -268,9 +267,17 @@ export type HighlightCurationResult<T extends object = object> =
 
 const placeSchema = z.object({ communityId: z.uuid().nullable() }).strict();
 
-/** `/inicio` or the community page — the place's row is what the admin returns to. */
-function placePath(place: HighlightPlace): string {
-  return place.communityId === null ? '/inicio' : `/comunidades/${place.communityId}`;
+/**
+ * The pages the place's row lives on: the community page or, with no community, Início and Explorar
+ * (12.11-03).
+ */
+function revalidatePlace(place: HighlightPlace): void {
+  if (place.communityId !== null) {
+    revalidatePath(`/comunidades/${place.communityId}`);
+    return;
+  }
+  revalidatePath('/inicio');
+  revalidatePath('/explorar');
 }
 
 /** A Zod refusal of the TITLE is its own code (the step states the rule); any other is generic. */
@@ -311,7 +318,7 @@ async function curate<T extends object>(
     }
   }
 
-  if (result.ok) revalidatePath(placePath(place));
+  if (result.ok) revalidatePlace(place);
   if (refusal) redirect(refusal);
   return result;
 }

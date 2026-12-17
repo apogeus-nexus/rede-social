@@ -94,6 +94,7 @@ export async function createPostAction(input: unknown): Promise<PostWriteResult>
   // this they would read a cached page 1 that does not carry what they just published.
   if (result.ok) {
     revalidatePath('/inicio');
+    revalidatePath('/explorar');
     revalidatePath(`/post/${result.postId}`);
     // 10-14 (UI-D-711): a post born inside a community lands back on that community's page, which has
     // to carry it; the router cache would otherwise serve the page as it stood before the publish.

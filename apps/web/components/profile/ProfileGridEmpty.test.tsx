@@ -29,11 +29,11 @@ describe('ProfileGridEmpty', () => {
       <ProfileGridEmpty
         title="Você ainda não publicou"
         body="As publicações que você fizer em Explorar aparecem aqui."
-        action={{ href: '/inicio?aba=explorar', label: 'Ir para Explorar' }}
+        action={{ href: '/explorar', label: 'Ir para Explorar' }}
       />,
     );
     const link = screen.getByRole('link', { name: 'Ir para Explorar' });
-    expect(link.getAttribute('href')).toBe('/inicio?aba=explorar');
+    expect(link.getAttribute('href')).toBe('/explorar');
     expect(link.className).toContain('border');
   });
 

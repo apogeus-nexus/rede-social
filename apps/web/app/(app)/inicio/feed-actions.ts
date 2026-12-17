@@ -302,6 +302,7 @@ export async function updatePostAction(postId: string, input: unknown): Promise<
   // page, which a member may already be holding a share link to.
   if (result.ok) {
     revalidatePath('/inicio');
+    revalidatePath('/explorar');
     revalidatePath(`/post/${result.postId}`);
   }
 
@@ -326,6 +327,7 @@ export async function deletePostAction(postId: string): Promise<PostDeleteResult
     await softDeletePost(id.data);
     // The card has to leave every feed read, not just the column the member is looking at.
     revalidatePath('/inicio');
+    revalidatePath('/explorar');
     revalidatePath(`/post/${id.data}`);
     result = { ok: true };
   } catch (error) {

@@ -112,11 +112,12 @@ describe('createPostAction - a refused publish (11.1-17, UI-D-893)', () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
-  it('R7. positive control: an accepted post is ok and revalidates Início, the post and the community', async () => {
+  it('R7. positive control: an accepted post is ok and revalidates Início, Explorar, the post and the community', async () => {
     mocks.createPost.mockResolvedValue({ id: 'POST_NEW' });
 
     expect(await createPostAction(BODY)).toEqual({ ok: true, postId: 'POST_NEW' });
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/inicio');
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/explorar');
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/post/POST_NEW');
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/comunidades/${COMMUNITY}`);
   });

@@ -366,7 +366,7 @@ describe('add/removeStoryToHighlightAction — one toggle, one validated write (
     expect(revalidatePath).toHaveBeenCalledTimes(1);
   });
 
-  it('10. remove is a DELETE; revalidate:true in Início revalidates /inicio', async () => {
+  it('10. remove is a DELETE; revalidate:true in Início revalidates /inicio and /explorar', async () => {
     vi.mocked(apiFetch).mockResolvedValue(json(200, { highlighted: false, highlightCount: 0 }));
 
     await expect(
@@ -376,6 +376,7 @@ describe('add/removeStoryToHighlightAction — one toggle, one validated write (
       method: 'DELETE',
     });
     expect(revalidatePath).toHaveBeenCalledWith('/inicio');
+    expect(revalidatePath).toHaveBeenCalledWith('/explorar');
   });
 
   it.each([
@@ -430,7 +431,7 @@ describe('add/removeStoryToHighlightAction — one toggle, one validated write (
 /* ── 05.2-09: the manage screen's curation actions (HIGHLIGHT-01, T-05.2-39..43) ───────────── */
 
 describe('createHighlightAction — a new highlight at the END of its place (UI-D-72)', () => {
-  it('14. Início: the TRIMMED title is POSTed with no communityId, the row view answers, /inicio revalidates', async () => {
+  it('14. Início: the TRIMMED title is POSTed with no communityId, the row view answers, /inicio and /explorar revalidate', async () => {
     vi.mocked(apiFetch).mockResolvedValue(json(201, summary(H_HOME, null, 'Teste', 2)));
 
     const result = await createHighlightAction({ communityId: null }, '  Teste ');
@@ -455,6 +456,7 @@ describe('createHighlightAction — a new highlight at the END of its place (UI-
       },
     });
     expect(revalidatePath).toHaveBeenCalledWith('/inicio');
+    expect(revalidatePath).toHaveBeenCalledWith('/explorar');
   });
 
   it('15. a community place POSTs its communityId and revalidates that community page', async () => {
@@ -529,6 +531,7 @@ describe('reorderHighlightsAction — ONE full permutation per gesture (UI-D-73,
       [H_HOME, '3 stories'],
     ]);
     expect(revalidatePath).toHaveBeenCalledWith('/inicio');
+    expect(revalidatePath).toHaveBeenCalledWith('/explorar');
   });
 
   it('19. a 400 order_stale is { ok: false, code: order_stale } and nothing is revalidated', async () => {

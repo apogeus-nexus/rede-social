@@ -62,7 +62,7 @@ function FindPeopleRow({ label }: { label: string }) {
 }
 
 /**
- * `/explorar` (12.11-03, D-986, UI-D-982; until then `/inicio?aba=explorar`, D-479): top to bottom, a
+ * `/explorar` (12.11-03, D-986, UI-D-982; until then a tab of Início, D-479): top to bottom, a
  * screen-reader-only h1, "Encontrar pessoas", the school's banner, and `ExplorarBody`'s story row
  * (10-12) and feed with its composer. No `PageHeader`, no home widgets, no profile nudge. The menu
  * entry that leads here is the host's (`shellTabs`).

@@ -396,7 +396,7 @@ export function StoryComposer({
     (place) => place.communityId === null || !refused.has(place.communityId),
   );
   /** Where "close" and a confirmed discard go: back to where the admin started (UI-D-57). */
-  const home = member ? '/inicio?aba=explorar' : '/inicio';
+  const home = member ? '/explorar' : '/inicio';
   const origin = originCommunityId ? `/comunidades/${originCommunityId}` : home;
   /** UI-D-71: after `title_invalid`, a forced origin returns to the gate rather than to "Nenhum". */
   const forcedByOrigin = initialSelection.kind === 'choose';

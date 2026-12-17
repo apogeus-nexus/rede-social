@@ -383,7 +383,7 @@ describe('09.3 — deleteCommunityAction (PEND-07, D-553, D-554, D-557)', () => 
   const refusal = (products: unknown, count: unknown) =>
     new ApiClientError(409, 'CONFLICT', { community: 'unlock_active', products, count }, 'req-d');
 
-  it('success returns the id and revalidates the list, the page, Início and Reels', async () => {
+  it('success returns the id and revalidates the list, the page, Início, Explorar and Reels', async () => {
     vi.mocked(deleteCommunity).mockResolvedValue(undefined);
 
     const result = await deleteCommunityAction(COMMUNITY);
@@ -394,6 +394,7 @@ describe('09.3 — deleteCommunityAction (PEND-07, D-553, D-554, D-557)', () => 
       '/comunidades',
       `/comunidades/${COMMUNITY}`,
       '/inicio',
+      '/explorar',
       '/reels',
     ]);
   });

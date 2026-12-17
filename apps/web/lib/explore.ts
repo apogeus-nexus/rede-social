@@ -7,7 +7,7 @@
  * unit tests read the same values.
  */
 
-/** The route (until 12.11 it was `/inicio?aba=explorar`, which now redirects here). */
+/** The route (until 12.11 a tab of `/inicio`, whose old address redirects here). */
 export const EXPLORE_HREF = '/explorar';
 
 /** The key of the menu entry: the one a saved "Menu do app" names. */

@@ -102,7 +102,8 @@ describe('saveExplorarBannerAction: the request and its outcomes', () => {
     ]);
     expect(JSON.parse(init.body as string)).toEqual(BODY);
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/configuracoes/banner-do-explorar');
-    expect(mocks.revalidatePath).toHaveBeenCalledWith('/inicio');
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/explorar');
+    expect(mocks.revalidatePath).not.toHaveBeenCalledWith('/inicio');
   });
 
   it('sends the text and label normalised (the same fold the API applies)', async () => {
@@ -194,7 +195,8 @@ describe('setExplorarBannerEnabledAction: the request and its outcomes', () => {
       expect(init.method).toBe('PUT');
       expect(JSON.parse(init.body as string)).toEqual({ enabled });
       expect(mocks.revalidatePath).toHaveBeenCalledWith('/configuracoes/banner-do-explorar');
-      expect(mocks.revalidatePath).toHaveBeenCalledWith('/inicio');
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/explorar');
+      expect(mocks.revalidatePath).not.toHaveBeenCalledWith('/inicio');
     },
   );
 

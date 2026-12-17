@@ -88,7 +88,7 @@ export async function saveExplorarBannerAction(
       result = { ok: true, view: explorarBannerAdminAnswerSchema.parse(await res.json()) };
       // The admin screen and the members' Explorar both read the saved banner on the next request.
       revalidatePath('/configuracoes/banner-do-explorar');
-      revalidatePath('/inicio');
+      revalidatePath('/explorar');
     } else {
       const envelope = await readEnvelope(res);
       const word = envelope?.details?.banner;
@@ -147,7 +147,7 @@ export async function setExplorarBannerEnabledAction(
     if (res.ok) {
       result = { ok: true, view: explorarBannerAdminAnswerSchema.parse(await res.json()) };
       revalidatePath('/configuracoes/banner-do-explorar');
-      revalidatePath('/inicio');
+      revalidatePath('/explorar');
     } else {
       const envelope = await readEnvelope(res);
       if (res.status === 400 && envelope?.details?.banner === 'incomplete') {

@@ -45,7 +45,7 @@ function parseQuery(sp: SearchParams): string {
  * rows arrive with their buttons and are never N requests. The staff keep today's single-link row.
  * **11-23 (UI-D-868):** that read also carries the pair facts, so a row gains a round message control left of
  * Seguir for a viewer who holds `chat.direct`, and a pair with a block in either direction has no controls. The
- * member's back link is `/inicio?aba=explorar`, the staff's stays `/perfil`.
+ * member's back link is `/explorar`, the staff's stays `/perfil`.
  *
  * Server-rendered from `GET /v1/members` for the URL's `?q=`, so the first paint already carries the
  * right page and a shared link opens on the same query. Everything the list shows is the API's
@@ -98,7 +98,7 @@ export default async function MembersPage({
           sticky search pill below pins right under it (`MembersList`, `top-[2.75rem]`). */}
       <PageHeader
         title={t('title')}
-        backHref={canFollow ? '/inicio?aba=explorar' : '/perfil'}
+        backHref={canFollow ? '/explorar' : '/perfil'}
         backLabel={t('back')}
         className="md:static md:px-0"
       />

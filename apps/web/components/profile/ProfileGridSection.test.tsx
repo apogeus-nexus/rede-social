@@ -183,7 +183,7 @@ describe('ProfileGridSection (the other answers)', () => {
       screen.getByText('As publicações que você fizer em Explorar aparecem aqui.'),
     ).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Ir para Explorar' });
-    expect(link.getAttribute('href')).toBe('/inicio?aba=explorar');
+    expect(link.getAttribute('href')).toBe('/explorar');
   });
 
   it('open and empty, the admin owner who may publish: Início and its link', async () => {
