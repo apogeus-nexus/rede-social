@@ -737,15 +737,15 @@ Added by Phase 12.10 planning (2026-12-10). The tenant admin, and only the admin
 
 Added by Phase 12.11 planning (2026-12-17). The screen items of the owner's change request (A2, A3 and A6 to A19 except A4 and A5, plus N8): the messages entry is a paper plane named "Mensagens" and a sidebar row on the web, the phone top bar gets a search bar and the story rows lose their names, Explorar becomes a page of its own with a menu item, the message screens lose their titles, Events shows three exclusive lists with the information below the cover and a carousel of featured events, the own profile gets a three-line menu, an insights page and likes and comments counts. Only the featured mark needs a migration. There is no mockup approval gate (D-984) and the reference is ported onto our own components, never copied (D-985). The ids AJU-01..18 are the ones the Phase 12.11 research proposed. Decisions D-984..D-987, UI-D-975..UI-D-1005.
 
-- [ ] **AJU-01**: the messages entry is a paper plane that keeps the unread mark and is named "Mensagens" for every role *(UI-D-975, UI-D-976)*
-- [ ] **AJU-02**: on the web, Mensagens is a sidebar row with its counter and the header balloon is gone *(UI-D-977)*
+- [x] **AJU-01**: the messages entry is a paper plane that keeps the unread mark and is named "Mensagens" for every role *(UI-D-975, UI-D-976)*
+- [x] **AJU-02**: on the web, Mensagens is a sidebar row with its counter and the header balloon is gone *(UI-D-977)*
 - [ ] **AJU-03**: on the phone, a "Buscar na rede" bar takes the logo's place for whoever has search; others keep the logo *(UI-D-978..UI-D-980)*
 - [ ] **AJU-04**: on the phone the Início and Explorar story rows show no names; on the web they do *(UI-D-981)*
 - [ ] **AJU-05**: Explorar is a page of its own at `/explorar`; `/inicio?aba=explorar` redirects; access, banner, story row and links move with it *(D-986; UI-D-982..UI-D-984)*
 - [ ] **AJU-06**: a menu item "Explorar" (default top on the phone, sidebar row on the web) that the admin can place or hide in Menu do app, without invalidating saved menus *(D-986; UI-D-985)*
-- [ ] **AJU-07**: the Mensagens screens have no visible title or subtitle, keeping a screen-reader heading *(UI-D-986)*
-- [ ] **AJU-08**: the staff see every support case with photo, name, number, subject, last message, status and date, under today's filters *(UI-D-987, UI-D-988)*
-- [ ] **AJU-09**: a member sees only their own conversations with "Suporte" pinned first; no Equipe tab is shown *(UI-D-989, UI-D-990)*
+- [x] **AJU-07**: the Mensagens screens have no visible title or subtitle, keeping a screen-reader heading *(UI-D-986)*
+- [x] **AJU-08**: the staff see every support case with photo, name, number, subject, last message, status and date, under today's filters *(UI-D-987, UI-D-988)*
+- [x] **AJU-09**: a member sees only their own conversations with "Suporte" pinned first; no Equipe tab is shown *(UI-D-989, UI-D-990)*
 - [ ] **AJU-10**: an event manager can mark "Destacar este evento"; the mark is stored per tenant and only managers write it *(D-987; UI-D-998)*
 - [ ] **AJU-11**: Events opens with an automatic carousel of featured events with date, category, name, place, price, sign-up button, position mark and pause; with none featured there is no carousel *(D-987; UI-D-995..UI-D-997)*
 - [ ] **AJU-12**: Events shows three exclusive lists: Meus eventos, Próximos eventos, Eventos anteriores *(UI-D-990, UI-D-991)*
@@ -1678,15 +1678,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REDIR-37 | Phase 12.10 (plan 13) | Complete |
 | REDIR-38 | Phase 12.10 (plans 07, 08, 09, 10, 11, 12, 13) | Complete |
 | REDIR-39 | Phase 12.10 (plan 13) | Complete |
-| AJU-01 | Phase 12.11 (plan 01) | Pending |
-| AJU-02 | Phase 12.11 (plan 01) | Pending |
+| AJU-01 | Phase 12.11 (plan 01) | Complete |
+| AJU-02 | Phase 12.11 (plan 01) | Complete |
 | AJU-03 | Phase 12.11 (plan 02) | Pending |
 | AJU-04 | Phase 12.11 (plan 02) | Pending |
 | AJU-05 | Phase 12.11 (plan 03) | Pending |
 | AJU-06 | Phase 12.11 (plan 03) | Pending |
-| AJU-07 | Phase 12.11 (plan 01) | Pending |
-| AJU-08 | Phase 12.11 (plan 01) | Pending |
-| AJU-09 | Phase 12.11 (plan 01) | Pending |
+| AJU-07 | Phase 12.11 (plan 01) | Complete |
+| AJU-08 | Phase 12.11 (plan 01) | Complete |
+| AJU-09 | Phase 12.11 (plan 01) | Complete |
 | AJU-10 | Phase 12.11 (plan 07) | Pending |
 | AJU-11 | Phase 12.11 (plan 08) | Pending |
 | AJU-12 | Phase 12.11 (plan 04) | Pending |

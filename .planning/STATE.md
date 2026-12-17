@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.11"
 current_phase_name: Ajustes de tela
-current_plan: 1
-status: ready_to_execute
-stopped_at: Phase 12.11 planned (8 plans in 7 waves)
-last_updated: "2026-12-17T16:46:45.174Z"
+current_plan: 2
+status: executing
+stopped_at: Completed 12.11-01-PLAN.md
+last_updated: "2026-12-17T17:00:23.059Z"
 last_activity: 2026-12-17
-last_activity_desc: Phase 12.11 planned, plan check passed
-state_head: 72047fc33dc2d172c968d976927991dbcc1afb4c
+last_activity_desc: Phase 12.11 execution started
+state_head: 236312f03d1af927905622ea79bf118f14266c35
 progress:
   total_phases: 42
   completed_phases: 0
   total_plans: 602
-  completed_plans: 566
+  completed_plans: 567
   percent: 0
 ---
 
@@ -28,12 +28,12 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 
 ## Current Position
 
-Phase: 12.11 (Ajustes de tela) — READY TO EXECUTE
-Current Plan: 1
+Phase: 12.11 (Ajustes de tela) — EXECUTING
+Current Plan: 2
 Total Plans in Phase: 8
-Plan: 1 of 8
+Plan: 2 of 8
 Status: Ready to execute
-Last activity: 2026-12-17 - Phase 12.11 planned (8 plans, 7 waves), plan check passed; Phase 12.10 still not closed (UAT 3 pending, ledger P1..P30 his)
+Last activity: 2026-12-17 — Phase 12.11 execution started
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
@@ -465,6 +465,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.10 P09 | 11 min | 3 tasks | 14 files |
 | Phase 12.10 P12 | 24 min | 3 tasks | 11 files |
 | Phase 12.10 P13 | 11 min | 3 tasks | 9 files |
+| Phase 12.11 P01 | 11min | 3 tasks | 36 files |
 
 ## Accumulated Context
 
@@ -1318,6 +1319,8 @@ Recent decisions affecting current work:
 - [Phase 12.10]: 12.10-07: the post button block is create-only until plan 09; the create action gets the button as typed (destinationKind), the server action's second hop is plan 08's to fix
 - [Phase 12.10]: 12.10-09: the update PATCH names redirect only when the button changed (input-form object, null after a removal, absent otherwise); redirectToWire in lib/feed-write.ts is the one stored-to-input mapping for create and update
 - [Phase 12.10]: 12.10-12: the member word shows the frame card with the role sentence and no ring; page words and incomplete show card and ring only; the history marker separator is a hairline span — A member has no row to ring; a story has no page picker; Biome noJsxLiterals refuses a text separator
+- [Phase 12.11]: 12.11-01: the desktop rail list and the phone tab list are two constants (RAIL_MAIN_SLOTS, PHONE_TAB_SLOTS); chat is rail-only, so on the phone it stays a top bar slot
+- [Phase 12.11]: 12.11-01: a slot carries matches (current paths) and untitledPaths (no desktop header title) set by the host; isNavSlotCurrent is the one current-state rule
 
 ### Pending Todos
 
@@ -1473,6 +1476,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T14:54:47.124Z
-Stopped at: Phase 12.11 UI-SPEC approved
-Resume file: .planning/phases/12.11-ajustes-de-tela/12.11-UI-SPEC.md
+Last session: 2026-12-17T17:00:22.617Z
+Stopped at: Completed 12.11-01-PLAN.md
+Resume file: None

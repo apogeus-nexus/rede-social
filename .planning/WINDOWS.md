@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 86
+open_count: 88
 waived_count: 0
 fixed_count: 63
-total_count: 149
-last_updated: 2026-11-17T12:17:12.347Z
+total_count: 151
+last_updated: 2026-12-17T17:00:12.004Z
 ---
 
 # Broken Windows Ledger
@@ -164,6 +164,8 @@ last_updated: 2026-11-17T12:17:12.347Z
 | 147 | 10.1 | unrun-verify | .planning/phases/10.1-rede-social-ingresso-pago-do-evento-pela-kiwify/10.1-MANUAL-PROOFS.md |  | TICK-24: the first real sale of a real gateway product and its real refund are unproven (ledger row P1); every sale so far used the fake adapter | open |  | 2026-11-13T12:59:08.684Z |  |
 | 148 | 10.1 | unrun-verify | .planning/phases/10.1-rede-social-ingresso-pago-do-evento-pela-kiwify/10.1-MANUAL-PROOFS.md |  | UI-04: the paid-event screens (form section, buy zone, confirmed block, doors, Participantes, Pagamentos rows) were not walked on a real phone at 320 and 390 px in both themes under a tenant brand (ledger row P2) | open |  | 2026-11-13T12:59:08.764Z |  |
 | 149 | 12.4 | stub | apps/web/app/(app)/suporte/ThreadPane.tsx |  | 12.4-15: the staff rows 'Atribuir a…', 'Editar…' and 'Ver detalhes…' only set data-staff-sheet; the sheets are plan 12.4-19's | fixed |  | 2026-11-17T12:00:44.425Z | 2026-11-17T12:17:12.347Z |
+| 150 | 12.11 | unrun-verify | apps/web/e2e/shell.spec.ts |  | 12.11-01: shell, store and direct-chat Playwright specs updated and listed, not run | open |  | 2026-12-17T17:00:11.931Z |  |
+| 151 | 12.11 | unmet-truth | apps/api/tests/integration/modules.test.ts |  | 12.11-01: modules integration tests 10 and 12 fail locally because the demo tenant admin is a platform admin in the local database | open |  | 2026-12-17T17:00:12.004Z |  |
 
 ````json
 [
@@ -1954,6 +1956,30 @@ last_updated: 2026-11-17T12:17:12.347Z
     "reason": "",
     "recorded_at": "2026-11-17T12:00:44.425Z",
     "resolved_at": "2026-11-17T12:17:12.347Z"
+  },
+  {
+    "id": 150,
+    "kind": "unrun-verify",
+    "phase": "12.11",
+    "file": "apps/web/e2e/shell.spec.ts",
+    "line": null,
+    "description": "12.11-01: shell, store and direct-chat Playwright specs updated and listed, not run",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T17:00:11.931Z",
+    "resolved_at": null
+  },
+  {
+    "id": 151,
+    "kind": "unmet-truth",
+    "phase": "12.11",
+    "file": "apps/api/tests/integration/modules.test.ts",
+    "line": null,
+    "description": "12.11-01: modules integration tests 10 and 12 fail locally because the demo tenant admin is a platform admin in the local database",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T17:00:12.004Z",
+    "resolved_at": null
   }
 ]
 ````
