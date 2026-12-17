@@ -70,7 +70,7 @@ describe('EventPoster', () => {
     expect(screen.getByTestId('event-poster-pill').className).toContain('whitespace-nowrap');
   });
 
-  it('4. a null cover takes the gradient branch, which still carries the text', () => {
+  it('4. a null cover takes the gradient branch; the text sits below it as with a photo', () => {
     poster({ coverAssetId: null, coverVariantWidths: [] });
     expect(screen.getByTestId('event-cover-fallback')).toBeInTheDocument();
     expect(screen.queryByTestId('event-cover-image')).toBeNull();
@@ -210,6 +210,65 @@ describe('EventPoster Em breve tag and node note (10.2-14)', () => {
     poster({ tag: 'tag-sentinel', tagIcon: 'clock', note: <span>node-sentinel</span> });
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'aria-label-sentinel' })).toBeInTheDocument();
+  });
+});
+
+/**
+ * 12.11-04 (AJU-13, UI-D-992, UI-D-994) - the cover carries only the pill and the tag; category,
+ * title, place, value and note sit below it, and the date pill may carry the start hour.
+ */
+describe('EventPoster information below the cover (12.11-04)', () => {
+  const BELOW = ['category', 'title', 'place', 'value', 'note'] as const;
+
+  it('19. the cover holds only the pill and the tag; every line is below it, inside the ONE link', () => {
+    for (const cover of [
+      { testId: 'event-cover-image', coverAssetId: ASSET },
+      { testId: 'event-cover-fallback', coverAssetId: null },
+    ]) {
+      poster({
+        coverAssetId: cover.coverAssetId,
+        tag: 'tag-sentinel',
+        value: 'value-sentinel',
+        note: 'note-sentinel',
+      });
+      const box = screen.getByTestId(cover.testId);
+      const link = screen.getByRole('link');
+      expect(box).toContainElement(screen.getByTestId('event-poster-pill'));
+      expect(box).toContainElement(screen.getByTestId('event-poster-tag'));
+      for (const part of BELOW) {
+        const line = screen.getByTestId(`event-poster-${part}`);
+        expect(box.contains(line)).toBe(false);
+        expect(link).toContainElement(line);
+      }
+      expect(box.textContent).toBe('pill-sentineltag-sentinel');
+      // Nothing is written over the photo, so nothing darkens it.
+      expect(box.querySelector('[class*="bg-gradient-to-t"]')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('20. the value line is the host string; without it, and with no place or note, no element is drawn', () => {
+    poster({ value: 'value-sentinel' });
+    expect(screen.getByTestId('event-poster-value')).toHaveTextContent('value-sentinel');
+    cleanup();
+
+    poster({ place: '', note: '', value: '' });
+    for (const part of ['place', 'value', 'note'] as const) {
+      expect(screen.queryByTestId(`event-poster-${part}`)).toBeNull();
+    }
+  });
+
+  it('21. the date pill draws the hour after a middle dot, outside the capitals; without one, the label alone', () => {
+    poster({ badge: { kind: 'date', label: '3 FEV', time: '19h' } });
+    const pill = screen.getByTestId('event-poster-pill');
+    expect(pill.textContent).toBe('3 FEV · 19h');
+    const hour = screen.getByText('19h');
+    expect(pill).toContainElement(hour);
+    expect(hour.className).toContain('normal-case');
+    cleanup();
+
+    poster({ badge: { kind: 'date', label: '3 FEV' } });
+    expect(screen.getByTestId('event-poster-pill').textContent).toBe('3 FEV');
   });
 });
 

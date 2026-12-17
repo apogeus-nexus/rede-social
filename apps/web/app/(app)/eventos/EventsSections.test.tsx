@@ -323,7 +323,7 @@ describe('EventsSections — the poster of the list card (NOVF-04, UI-D-693)', (
  * anchor per card.
  */
 describe('EventsSections — the paid card (10.1-12, UI-D-744)', () => {
-  it('9. a paid card draws the tag and the price-first note inside its one link; a free card draws none', () => {
+  it('9. a paid card draws the price on its value line inside its one link; a card without a value draws none', () => {
     render(
       <EventsSections
         tenantName={TENANT}
@@ -331,11 +331,11 @@ describe('EventsSections — the paid card (10.1-12, UI-D-744)', () => {
           mine: [],
           upcoming: [
             card('paid', {
-              tag: 'Pago',
-              note: 'R$ 80,00 · Últimas 3 vagas',
+              value: 'R$ 80,00',
+              note: 'Últimas 3 vagas',
               ariaLabel: 'Evento paid, evento pago, R$ 80,00',
             }),
-            card('free'),
+            card('mine'),
           ],
           past: [],
         }}
@@ -343,15 +343,18 @@ describe('EventsSections — the paid card (10.1-12, UI-D-744)', () => {
     );
     const items = within(gallery(sections.upcoming.title ?? '')).getAllByRole('listitem');
     expect(items).toHaveLength(2);
-    const [paid, free] = items as [HTMLElement, HTMLElement];
-    expect(within(paid).getByTestId('event-poster-tag').textContent).toBe('Pago');
-    expect(within(paid).getByTestId('event-poster-note').textContent).toBe(
-      'R$ 80,00 · Últimas 3 vagas',
-    );
+    const [paid, bare] = items as [HTMLElement, HTMLElement];
+    expect(within(paid).getByTestId('event-poster-value').textContent).toBe('R$ 80,00');
+    expect(within(paid).getByTestId('event-poster-note').textContent).toBe('Últimas 3 vagas');
+    expect(within(paid).queryByTestId('event-poster-tag')).toBeNull();
     expect(within(paid).getAllByRole('link')).toHaveLength(1);
     expect(within(paid).getByRole('link').getAttribute('aria-label')).toContain('evento pago');
-    expect(within(free).queryByTestId('event-poster-tag')).toBeNull();
-    expect(within(free).getAllByRole('link')).toHaveLength(1);
+    expect(within(bare).queryByTestId('event-poster-value')).toBeNull();
+    expect(within(bare).getAllByRole('link')).toHaveLength(1);
+    // UI-D-992: in a grid row the posters align by the top.
+    expect(within(gallery(sections.upcoming.title ?? '')).getByRole('list').className).toContain(
+      'items-start',
+    );
   });
 });
 
@@ -396,7 +399,7 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
       t: icu as unknown as Parameters<typeof eventCardView>[1]['t'],
     });
 
-  it('the tracer: the Em breve tag with the Clock and the live price-first note inside ONE link', () => {
+  it('the tracer: the Em breve tag with the Clock, the price on its line and the live count inside ONE link', () => {
     // The seed sits exactly on a minute boundary (13 min to the opening), so any real time that passes between the mount
     // and the read tips the count to 12 min; a slow runner did exactly that (CI, 2026-12-01). The clock stands still.
     vi.useFakeTimers();
@@ -409,8 +412,9 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
     expect(tag.textContent).toBe('Em breve');
     expect(tag.querySelector('svg.lucide-clock')).not.toBeNull();
     expect(tag.querySelector('svg.lucide-ticket')).toBeNull();
+    expect(within(item as HTMLElement).getByTestId('event-poster-value').textContent).toBe(PRICE);
     expect(within(item as HTMLElement).getByTestId('event-poster-note').textContent).toBe(
-      `${PRICE} · Abre em 2 d 4 h 13 min`,
+      'Abre em 2 d 4 h 13 min',
     );
     expect(within(item as HTMLElement).getAllByRole('link')).toHaveLength(1);
     // The card's count is plain text: a link never holds a timer.
@@ -444,13 +448,11 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
       />,
     );
     const label = screen.getByRole('link').getAttribute('aria-label');
-    expect(screen.getByTestId('event-poster-note').textContent).toBe(`${PRICE} · Abre em 2 h`);
+    expect(screen.getByTestId('event-poster-note').textContent).toBe('Abre em 2 h');
     act(() => {
       vi.advanceTimersByTime(1_000);
     });
-    expect(screen.getByTestId('event-poster-note').textContent).toBe(
-      `${PRICE} · Abre em 1 h 59 min`,
-    );
+    expect(screen.getByTestId('event-poster-note').textContent).toBe('Abre em 1 h 59 min');
     expect(screen.getByRole('link').getAttribute('aria-label')).toBe(label);
   });
 
@@ -464,7 +466,18 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
       <EventsSections tenantName={TENANT} initial={{ mine: [], upcoming: [older], past: [] }} />,
     );
     expect(screen.queryByTestId('live-countdown-text')).toBeNull();
-    expect(screen.getByTestId('event-poster-tag').querySelector('svg.lucide-clock')).toBeNull();
+    // No seed: no "Em breve", and no tag at all since the price moved to its line.
+    expect(screen.queryByTestId('event-poster-tag')).toBeNull();
+    expect(screen.getByTestId('event-poster-value').textContent).toBe(PRICE);
+  });
+
+  it('the poster of a free event says Gratuito and its accessible name ends with ", gratuito"', () => {
+    const free = view({ paid: false, registrationOpensAt: undefined });
+    render(
+      <EventsSections tenantName={TENANT} initial={{ mine: [], upcoming: [free], past: [] }} />,
+    );
+    expect(screen.getByTestId('event-poster-value').textContent).toBe('Gratuito');
+    expect(screen.getByRole('link').getAttribute('aria-label')).toMatch(/, gratuito$/);
   });
 
   it('a card with no descriptor draws its static note, and a paid card keeps the Ticket', () => {
@@ -512,6 +525,7 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
         placeKind={free.placeKind}
         badge={free.badge}
         note={free.note}
+        value={free.value}
         tag={free.tag}
         coverAssetId={null}
         coverVariantWidths={[]}

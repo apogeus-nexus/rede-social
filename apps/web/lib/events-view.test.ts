@@ -133,7 +133,11 @@ describe('eventCardBadge — the gallery pill (2026-10-03, the REINE poster)', (
   });
 
   it('5. an event to come shows its date, "12 OUT", on the tenant calendar', () => {
-    expect(eventCardBadge(event(), SP, before, t)).toEqual({ kind: 'date', label: '12 OUT' });
+    expect(eventCardBadge(event(), SP, before, t)).toEqual({
+      kind: 'date',
+      label: '12 OUT',
+      time: '19h',
+    });
     // 23:30 to 23:59 local on the 12th is the 13th in UTC: the TENANT's day is printed.
     const late = event({
       startsAt: '2026-10-13T02:30:00.000000Z',
@@ -325,7 +329,9 @@ describe('the three galleries — "Meus eventos", "Próximos eventos" and "Event
       { tz: SP, nowMs: before, t },
     );
     expect(views.mine.map((card) => card.badge.kind)).toEqual(['registered', 'participated']);
-    expect(views.upcoming.map((card) => card.badge)).toEqual([{ kind: 'date', label: '12 OUT' }]);
+    expect(views.upcoming.map((card) => card.badge)).toEqual([
+      { kind: 'date', label: '12 OUT', time: '19h' },
+    ]);
     expect(views.past.map((card) => card.id)).toEqual(['past-open']);
   });
 
@@ -335,10 +341,10 @@ describe('the three galleries — "Meus eventos", "Próximos eventos" and "Event
     expect(view.category).toBe('Evento presencial');
     expect(view.place).toBe('Auditório da sede');
     expect(view.placeKind).toBe('venue');
-    expect(view.badge).toEqual({ kind: 'date', label: '12 OUT' });
+    expect(view.badge).toEqual({ kind: 'date', label: '12 OUT', time: '19h' });
     expect('note' in view).toBe(false);
     // The card prints no full date: its name carries it, and a date pill is not repeated.
-    expect(view.ariaLabel).toBe('Encontro anual, seg., 12 de out. · 19:00');
+    expect(view.ariaLabel).toBe('Encontro anual, seg., 12 de out. · 19:00, gratuito');
     expect(view.coverAlt).toBe('Capa do evento Encontro anual');
     expect(view.grayscale).toBe(false);
 
@@ -362,7 +368,7 @@ describe('the three galleries — "Meus eventos", "Próximos eventos" and "Event
     // In progress the when-line already says it: neither "Agora" nor the note is repeated.
     const live = at('2026-10-12T23:00:00Z');
     expect(eventCardView(event(), { tz: SP, nowMs: live, t }).ariaLabel).toBe(
-      'Encontro anual, Acontecendo agora · até 21:00',
+      'Encontro anual, Acontecendo agora · até 21:00, gratuito',
     );
     expect(
       eventCardView(event({ viewerStatus: 'going' }), { tz: SP, nowMs: live, t }).ariaLabel,
@@ -826,7 +832,9 @@ describe('2026-10-03 — the category, the city and "Últimas N vagas" on the ca
     const mine = card({ capacity: 50, confirmedCount: 49, viewerStatus: 'going' });
     expect(mine.note).toBe('Faltam 11 dias');
     const theirs = card({ capacity: 50, confirmedCount: 47 });
-    expect(theirs.ariaLabel).toBe('Encontro anual, seg., 12 de out. · 19:00, Últimas 3 vagas');
+    expect(theirs.ariaLabel).toBe(
+      'Encontro anual, seg., 12 de out. · 19:00, Últimas 3 vagas, gratuito',
+    );
   });
 });
 
@@ -1101,7 +1109,7 @@ const paidEvent = (overrides: Partial<EventDetail> = {}): EventDetail =>
   });
 
 describe('10.1-08 tracer: the member’s zone is a finished fact from one request instant', () => {
-  it('a paid event with a stored https link, R$ 80,00, 10 of 50 taken, seen before the start: buy, Pago tag, price-first note, buy action state', () => {
+  it('a paid event with a stored https link, R$ 80,00, 10 of 50 taken, seen before the start: buy, the price on the value line, buy action state', () => {
     const e = paidEvent();
     expect(eventSaleState(e, eventPhase(e.startsAt, e.endsAt, BEFORE))).toEqual({
       kind: 'buy',
@@ -1110,8 +1118,9 @@ describe('10.1-08 tracer: the member’s zone is a finished fact from one reques
     });
 
     const card = eventCardView(e, ctx());
-    expect(card.tag).toBe('ticket.badge');
-    expect(card.note).toBe(PRICE);
+    expect(card.value).toBe(PRICE);
+    expect(card).not.toHaveProperty('tag');
+    expect(card).not.toHaveProperty('note');
 
     const view = eventDetailView(e, ctx());
     expect(view.paid).toBe(true);
@@ -1216,7 +1225,7 @@ describe('10.1-08 eventSaleState: the price is a label (EP-23)', () => {
   });
 });
 
-describe('10.1-08 eventCardView: the Pago tag and the price-first note (D-755, UI-D-744)', () => {
+describe('10.1-08 eventCardView: the paid card, its value line and its name (D-755; UI-D-993)', () => {
   const NOW_P2 = at('2026-10-12T22:30:00Z');
   const NOW_P3 = at('2026-10-13T01:00:00Z');
   const card = (overrides: Partial<EventSummary>, nowMs = BEFORE) =>
@@ -1225,46 +1234,44 @@ describe('10.1-08 eventCardView: the Pago tag and the price-first note (D-755, U
       ctx(nowMs),
     );
 
-  it('draws the tag to a viewer who is not in, and not to one who is, cancelled or over', () => {
-    expect(card({}).tag).toBe('ticket.badge');
-    expect(card({ viewerStatus: 'not_going' }).tag).toBe('ticket.badge');
-    expect(card({ viewerStatus: 'going' }).tag).toBeUndefined();
+  it('shows the price to a viewer who is not in, and not to one who is, cancelled or over', () => {
+    expect(card({}).value).toBe(PRICE);
+    expect(card({ viewerStatus: 'not_going' }).value).toBe(PRICE);
+    expect(card({ viewerStatus: 'going' }).value).toBeUndefined();
     expect(
       card({ viewerStatus: 'checked_in', viewerCheckedInAt: '2026-10-12T21:30:00.000000Z' }, NOW_P2)
-        .tag,
+        .value,
     ).toBeUndefined();
-    expect(card({ status: 'cancelled' }).tag).toBeUndefined();
-    expect(card({}, NOW_P3).tag).toBeUndefined();
-    // Under way and still not in: the tag stays (the zone says the sale ended).
-    expect(card({}, NOW_P2).tag).toBe('ticket.badge');
+    expect(card({ status: 'cancelled' }).value).toBeUndefined();
+    expect(card({}, NOW_P3).value).toBeUndefined();
+    // Under way and still not in: the price stays (the zone says the sale ended).
+    expect(card({}, NOW_P2).value).toBe(PRICE);
+    // The "Pago" tag over the photo is gone: the line says it.
+    for (const view of [card({}), card({}, NOW_P2)]) expect(view).not.toHaveProperty('tag');
   });
 
-  it('puts the price first on the poster note, wrapping with the spots line', () => {
-    expect(card({ confirmedCount: 47 }).note).toBe(
-      k('card.priceNote', { price: PRICE, note: k('card.spotsLeft', { count: 3 }) }),
-    );
-    expect(card({ confirmedCount: 50 }).note).toBe(
-      k('card.priceNote', { price: PRICE, note: 'card.soldOut' }),
-    );
-    // No spots line: the price alone.
-    expect(card({ confirmedCount: 10 }).note).toBe(PRICE);
+  it('never puts the price on the note: the spots line stands alone', () => {
+    expect(card({ confirmedCount: 47 }).note).toBe(k('card.spotsLeft', { count: 3 }));
+    expect(card({ confirmedCount: 50 }).note).toBe('card.soldOut');
+    // No spots line: no note at all.
+    expect(card({ confirmedCount: 10 })).not.toHaveProperty('note');
   });
 
-  it('without a price only the tag shows and the spots note is the shipped one', () => {
+  it('without a price the value line reads Pago and the spots note is the shipped one', () => {
     const view = card({ ticketPriceCents: null, confirmedCount: 47 });
-    expect(view.tag).toBe('ticket.badge');
+    expect(view.value).toBe('card.valuePaid');
     expect(view.note).toBe(k('card.spotsLeft', { count: 3 }));
   });
 
   it('adds ", evento pago" or ", evento pago, R$ 80,00" to the accessible name', () => {
-    const base = eventCardView(event(), ctx()).ariaLabel;
+    const base = eventCardView(event(), ctx()).ariaLabel.replace(/card\.freeName$/, '');
     expect(card({}).ariaLabel).toBe(`${base}${k('card.paidPrice', { price: PRICE })}`);
     expect(card({ ticketPriceCents: null }).ariaLabel).toBe(`${base}card.paid`);
   });
 
-  it('a viewer who is in keeps their countdown: no tag, no price, no suffix', () => {
+  it('a viewer who is in keeps their countdown: no value, no price, no suffix', () => {
     const view = card({ viewerStatus: 'going' });
-    expect(view.tag).toBeUndefined();
+    expect(view).not.toHaveProperty('value');
     expect(view.note).toBe(k('card.countdown', { count: 7 }));
     expect(view.ariaLabel).toBe(
       eventCardView({ ...event(), viewerStatus: 'going' }, ctx()).ariaLabel,
@@ -1295,6 +1302,7 @@ describe('10.1-08 eventCardView: the Pago tag and the price-first note (D-755, U
       'placeKind',
       'badge',
       'note',
+      'value',
       'ariaLabel',
       'coverAssetId',
       'coverVariantWidths',
@@ -1937,15 +1945,16 @@ describe('10.2-10 eventCardView: Em breve replaces Pago, with the short count an
       real(nowMs),
     );
 
-  it('the tag is Em breve (never Pago) and the note is price first with the short count', () => {
+  it('the tag is Em breve (never Pago), the note is the short count and the price has its own line', () => {
     const view = card();
     expect(view.tag).toBe('Em breve');
-    expect(view.note).toBe(`${PRICE} · Abre em 2 d 4 h 13 min`);
+    expect(view.value).toBe(PRICE);
+    expect(view.note).toBe('Abre em 2 d 4 h 13 min');
     expect(view.countdown).toEqual({
       kind: 'opening',
       targetIso: OPENS,
       seedIso: SEED_2D,
-      price: PRICE,
+      price: null,
     });
   });
 
@@ -1976,7 +1985,7 @@ describe('10.2-10 eventCardView: Em breve replaces Pago, with the short count an
   });
 
   it('the accessible name ends in the absolute opening and the price and carries no count', () => {
-    const base = eventCardView(event(), real()).ariaLabel;
+    const base = eventCardView(event(), real()).ariaLabel.replace(/, gratuito$/, '');
     expect(card().ariaLabel).toBe(`${base}, evento pago, em breve, abre 7 out, 10:00, ${PRICE}`);
     expect(card({ ticketPriceCents: null }).ariaLabel).toBe(
       `${base}, evento pago, em breve, abre 7 out, 10:00`,
@@ -1987,13 +1996,14 @@ describe('10.2-10 eventCardView: Em breve replaces Pago, with the short count an
     expect(card({ confirmedCount: 48 }).ariaLabel).not.toContain('vagas');
   });
 
-  it('the card goes back to the shipped Pago card the moment the opening is not ahead (D-784)', () => {
+  it('the card goes back to the shipped paid card the moment the opening is not ahead (D-784)', () => {
     const back = card({ serverNow: OPENS });
     const shipped = eventCardView(
       { ...event(), paid: true, ticketPriceCents: 8000, capacity: 50 },
       real(),
     );
-    expect(back.tag).toBe('Pago');
+    expect(back).not.toHaveProperty('tag');
+    expect(back.value).toBe(PRICE);
     expect(back.note).toBe(shipped.note);
     expect(back.ariaLabel).toBe(shipped.ariaLabel);
     expect(back).not.toHaveProperty('countdown');
@@ -2004,7 +2014,8 @@ describe('10.2-10 eventCardView: Em breve replaces Pago, with the short count an
     expect(card({ status: 'cancelled' }).tag).toBeUndefined();
     expect(card({}, at('2026-10-13T01:00:00Z')).tag).toBeUndefined();
     const noSeed = card({ serverNow: undefined });
-    expect(noSeed.tag).toBe('Pago');
+    expect(noSeed).not.toHaveProperty('tag');
+    expect(noSeed.value).toBe(PRICE);
     expect(noSeed).not.toHaveProperty('countdown');
   });
 
@@ -2247,5 +2258,75 @@ describe('10.2-10 attendeeView: the neutral Antes da abertura mark (D-791, OPEN-
     expect(kinds(row({ origin: 'ticket', beforeOpening: false }))).toEqual(['paid']);
     // A free event's row carries no `origin` at all: no marks key, whatever stray flag it holds.
     expect(view(row({ beforeOpening: true }))).not.toHaveProperty('marks');
+  });
+});
+
+describe('12.11-04 eventCardView: the value line and the hour in the date pill (UI-D-993, UI-D-994)', () => {
+  const NOW_P2 = at('2026-10-12T22:30:00Z');
+  const NOW_P3 = at('2026-10-13T01:00:00Z');
+  const card = (overrides: Partial<EventSummary> = {}, nowMs = BEFORE) =>
+    eventCardView(event(overrides), real(nowMs));
+  const paid = { paid: true, ticketPriceCents: 8000, capacity: 50 } as const;
+  const NAME = 'Encontro anual, seg., 12 de out. · 19:00';
+
+  it('a paid offer with a price: the value is the formatted price, with no tag and no price in the note', () => {
+    const view = card({ ...paid, confirmedCount: 47 });
+    expect(view.value).toBe(PRICE);
+    expect(view).not.toHaveProperty('tag');
+    expect(view.note).toBe('Últimas 3 vagas');
+    expect(view.ariaLabel).toContain(PRICE);
+  });
+
+  it('paid without a price reads Pago; an event that is not paid reads Gratuito and its name says so', () => {
+    const unpriced = card({ paid: true, ticketPriceCents: null });
+    expect(unpriced.value).toBe('Pago');
+    expect(unpriced.ariaLabel).toBe(`${NAME}, evento pago`);
+    for (const free of [card(), card({ paid: false, ticketPriceCents: 8000 })]) {
+      expect(free.value).toBe('Gratuito');
+      expect(free.ariaLabel).toBe(`${NAME}, gratuito`);
+    }
+    // Never "Gratuito" on an event marked as paid.
+    for (const view of [card(paid), unpriced]) {
+      expect(view.value).not.toBe('Gratuito');
+      expect(view.ariaLabel).not.toContain('gratuito');
+    }
+  });
+
+  it('there is no value line when the viewer is in, or the event is over or cancelled', () => {
+    const closed: Array<[Partial<EventSummary>, number]> = [
+      [{ viewerStatus: 'going' }, BEFORE],
+      [{ viewerStatus: 'checked_in', viewerCheckedInAt: '2026-10-12T21:30:00.000000Z' }, NOW_P2],
+      [{ status: 'cancelled' }, BEFORE],
+      [{}, NOW_P3],
+    ];
+    for (const [overrides, nowMs] of closed) {
+      for (const view of [card(overrides, nowMs), card({ ...paid, ...overrides }, nowMs)]) {
+        expect(view).not.toHaveProperty('value');
+        expect(view.ariaLabel).not.toContain('gratuito');
+        expect(view.ariaLabel).not.toContain(PRICE);
+      }
+    }
+    // Under way and not in: the line stays.
+    expect(card({}, NOW_P2).value).toBe('Gratuito');
+  });
+
+  it('the date pill carries the start hour, 19h or 9h30, in the tenant zone; other states carry none', () => {
+    expect(card().badge).toEqual({ kind: 'date', label: '12 OUT', time: '19h' });
+    const morning = { startsAt: '2026-10-12T12:30:00.000000Z' };
+    expect(card(morning).badge.time).toBe('9h30');
+    expect(eventCardView(event(morning), { tz: MANAUS, nowMs: BEFORE, t }).badge.time).toBe('8h30');
+    const others = [
+      card({ viewerStatus: 'going' }),
+      card({}, NOW_P2),
+      card({}, NOW_P3),
+      card({ status: 'cancelled' }),
+    ];
+    expect(others.map((view) => view.badge.kind)).toEqual([
+      'registered',
+      'live',
+      'ended',
+      'cancelled',
+    ]);
+    for (const view of others) expect(view.badge).not.toHaveProperty('time');
   });
 });
