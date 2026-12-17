@@ -2563,7 +2563,7 @@ test.describe('10 member journey', () => {
   }) => {
     if (!tenant) throw new Error('the tenant was not provisioned');
     await login(page, tenant.author.email, SEED_PASSWORD, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
 
     // The own circle with no live story is the door to the composer.
     await row(page).getByRole('link', { name: S.own.action }).click();
@@ -2577,11 +2577,11 @@ test.describe('10 member journey', () => {
     await caption.fill(CAPTION);
     await page.getByRole('button', { name: S.publish.submit, exact: true }).click();
 
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/);
+    await expect(page).toHaveURL(/\/explorar$/);
     await expect(page.getByText(S.publish.toast, { exact: true })).toBeVisible();
     // The own circle now opens the author's stories instead of the composer.
     await expect(async () => {
-      await page.goto(`${tenant?.origin}/inicio?aba=explorar`);
+      await page.goto(`${tenant?.origin}/explorar`);
       await expect(row(page).getByRole('button', { name: S.circle.own })).toBeVisible({
         timeout: 3_000,
       });
@@ -2599,7 +2599,7 @@ test.describe('10 member journey', () => {
       name: S.circle.authorUnseen.replace('{name}', name),
     });
     await expect(async () => {
-      await page.goto(`${tenant?.origin}/inicio?aba=explorar`);
+      await page.goto(`${tenant?.origin}/explorar`);
       await expect(unseen).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 90_000, intervals: [2_000] });
 
@@ -2622,7 +2622,7 @@ test.describe('10 member journey', () => {
   }) => {
     if (!tenant) throw new Error('the tenant was not provisioned');
     await login(page, tenant.stranger.email, SEED_PASSWORD, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
     await expect(row(page).getByRole('link', { name: S.own.action })).toBeVisible();
     await expect(page.getByRole('button', { name: new RegExp(tenant.author.name) })).toHaveCount(0);
     await expect(page.getByTestId('story-caption')).toHaveCount(0);
@@ -2673,7 +2673,7 @@ test.describe('10 moderation and switch', () => {
   }) => {
     if (!tenant) throw new Error('the tenant was not provisioned');
     await login(page, tenant.adminEmail, SEED_PASSWORD, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
 
     // UI-D-699: the moderator's row, named for what it is, holding every member's circle.
     const row = page.getByRole('list', { name: SOC.stories.regionStaff });
@@ -2703,7 +2703,7 @@ test.describe('10 moderation and switch', () => {
     await expect(page.getByText(S.history.toasts.deleted, { exact: true })).toBeVisible();
 
     // Gone from the row, and in the log with the moderator as the actor and the author as the target.
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
     await expect(circle).toHaveCount(0);
     await page.goto(`${tenant.origin}/configuracoes/moderacao`);
     const first = page.getByRole('list', { name: M.log.label }).getByRole('listitem').first();

@@ -243,7 +243,7 @@ test.describe('buyer permissions, the member', () => {
     await expect(page.locator('[data-post-id]').first()).toContainText(names.post);
 
     // It lives ONLY there: Início and Explorar never list it.
-    for (const path of ['/inicio', '/inicio?aba=explorar']) {
+    for (const path of ['/inicio', '/explorar']) {
       await page.goto(`${hosts.demo}${path}`);
       await expect(page.getByText(names.post)).toHaveCount(0);
     }

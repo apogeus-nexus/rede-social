@@ -1612,9 +1612,10 @@ test.describe('10 member journey', () => {
       await expect(page.locator('[data-community-edit]')).toHaveCount(0);
 
       // D-706: the post is in neither Início nor Explorar (the follower follows the author).
-      for (const href of ['/inicio', '/inicio?aba=explorar']) {
+      for (const href of ['/inicio', '/explorar']) {
         await page.goto(`${tenant.origin}${href}`);
-        await expect(page.getByRole('tablist')).toBeVisible();
+        await expect(page).toHaveURL(`${tenant.origin}${href}`);
+        await expect(page.getByRole('region', { name: F.region })).toBeVisible();
         // The follower's Explorar holds the author's ordinary post: the feed rendered, and the
         // community post still is not in it.
         if (kind === 'follower' && href.includes('explorar')) {

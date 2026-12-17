@@ -66,11 +66,12 @@ import { closeTenantFixtures, setTenantModuleFlag } from './tenant-fixtures';
 /**
  * Phase 09 - Rede social, web end to end (started by plan 09-08, extended by 09-10..09-13).
  *
- * **09-08 (Explorar).** A member of a tenant with `social` on sees the Início · Explorar chip row,
- * opens Explorar and reads the posts of the people they follow and their own; the chip row and
- * Explorar are absent for a tenant without `social`, and `?aba=explorar` there reads as Início with
- * no notice. The rows below are the walk; later tasks of the plan add the empty states, the
- * composer entry by tab, the Administrador mark by audience and Reels over Explorar.
+ * **09-08 (Explorar).** A member of a tenant with `social` on has an Explorar entry in the menu,
+ * opens `/explorar` (a page of its own since 12.11-03, D-986; until then a tab of Início) and reads
+ * the posts of the people they follow and their own. A tenant without `social` has no entry, and
+ * both `/explorar` and the old `?aba=explorar` address end on Início with no notice. The rows below
+ * are the walk; later tasks of the plan add the empty states, the composer entry by page, the
+ * Administrador mark by audience and Reels over Explorar.
  *
  * **Seed.** `scripts/seed.ts` runs rede-lab with `social` ON and two follow edges (Álvaro follows
  * Helena, Helena follows Marcos); rede-demo has it OFF. This spec never edits the seeded graph: the
@@ -116,12 +117,15 @@ function nav(page: Page, mobile: boolean): Locator {
   return page.locator(mobile ? '[data-shell-nav="bottom"]' : '[data-shell-nav="rail"]');
 }
 
-/** The chip row: a tablist of links named "Áreas do início". */
-function chipRow(page: Page): Locator {
-  return page.getByRole('tablist', { name: S.tabs.label });
+/**
+ * The menu entry of `/explorar` (12.11-03), whichever bar draws it: the rail row on desktop, the
+ * top bar's icon on phones. The other bar stays in the DOM, hidden.
+ */
+function exploreEntry(page: Page): Locator {
+  return page.locator('a[data-slot="explore"]:visible');
 }
 
-test.describe('09-08 Explorar - the chip row and the feed of the people you follow', () => {
+test.describe('09-08 Explorar - its menu entry and the feed of the people you follow', () => {
   const memberPost = `${PREFIX} publicação de Helena para quem a segue.`;
 
   test.beforeAll(async () => {
@@ -135,46 +139,46 @@ test.describe('09-08 Explorar - the chip row and the feed of the people you foll
     await closeAdmin();
   });
 
-  test('a lab member opens Explorar from the chip row and reads the post of the person they follow', async ({
+  test('a lab member opens Explorar from the menu and reads the post of the person they follow', async ({
     page,
   }, testInfo) => {
     const mobile = isMobile(testInfo.project.name);
     await login(page, ALVARO, SEED_PASSWORD, hosts.lab);
 
-    // Início: the chip row is there, Início is the active chip, and the member post is NOT here.
-    const row = chipRow(page);
-    await expect(row).toBeVisible();
-    await expect(row.getByRole('tab')).toHaveText([S.tabs.home, S.tabs.explore]);
-    await expect(row.getByRole('tab', { name: S.tabs.home })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    // Início: the menu carries Explorar, there is no chip row, and the member post is NOT here.
+    const entry = exploreEntry(page);
+    await expect(entry).toHaveCount(1);
+    await expect(entry).toHaveAttribute('href', '/explorar');
     await expect(page.getByRole('region', { name: F.region })).toBeVisible();
+    await expect(page.getByRole('tablist')).toHaveCount(0);
     await expect(page.getByText(memberPost)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: S.find.cta })).toHaveCount(0);
+
+    // Explorar: a page of its own, its entry marked, and the followed member's post is here.
+    await entry.click();
+    await expect(page).toHaveURL(/\/explorar$/);
+    await expect(exploreEntry(page)).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByText(memberPost)).toBeVisible();
 
     // "Encontrar pessoas": the directory, as a labelled button (one of the two controls is hidden).
     await expect(page.getByRole('link', { name: S.find.cta })).toHaveAttribute('href', '/membros');
 
-    // Explorar: the chip is a link, the URL carries the tab, and the followed member's post is here.
-    await row.getByRole('tab', { name: S.tabs.explore }).click();
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/);
-    await expect(chipRow(page).getByRole('tab', { name: S.tabs.explore })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await expect(page.getByText(memberPost)).toBeVisible();
-
-    // Clean: the administrator's post is not in Explorar, and the BottomNav keeps Início active.
+    // Clean: the administrator's post is not in Explorar, and Início is no longer the active tab.
     await expect(page.getByText(seededFeed.newest)).toHaveCount(0);
-    await expect(
-      nav(page, mobile).getByRole('link', { name: NAV.home, exact: true }),
-    ).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('link', { name: S.find.cta })).toHaveAttribute('href', '/membros');
+    const home = nav(page, mobile).getByRole('link', { name: NAV.home, exact: true });
+    await expect(home).not.toHaveAttribute('aria-current', 'page');
 
-    // Back to Início through the first chip: the member post is gone again.
-    await chipRow(page).getByRole('tab', { name: S.tabs.home }).click();
+    // Back to Início through the menu: the member post is gone again.
+    await home.click();
     await expect(page).toHaveURL(/\/inicio$/);
     await expect(page.getByText(memberPost)).toHaveCount(0);
+  });
+
+  test('the old Início address of Explorar lands on /explorar', async ({ page }) => {
+    await login(page, ALVARO, SEED_PASSWORD, hosts.lab);
+    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await expect(page).toHaveURL(`${hosts.lab}/explorar`);
+    await expect(page.getByText(memberPost)).toBeVisible();
   });
 
   test('an unknown or repeated ?aba= reads as Início with no notice and no 404', async ({
@@ -183,26 +187,26 @@ test.describe('09-08 Explorar - the chip row and the feed of the people you foll
     await login(page, ALVARO, SEED_PASSWORD, hosts.lab);
     for (const query of ['?aba=xyz', '?aba=explorar&aba=explorar', '?aba=']) {
       await page.goto(`${hosts.lab}/inicio${query}`);
-      await expect(chipRow(page).getByRole('tab', { name: S.tabs.home })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
+      await expect(page).toHaveURL(`${hosts.lab}/inicio${query}`);
       await expect(page.getByText(memberPost)).toHaveCount(0);
       await expect(page.getByRole('region', { name: F.region })).toBeVisible();
     }
   });
 
-  test('a rede-demo member (social off) has no chip row, and ?aba=explorar reads as Início', async ({
+  test('a rede-demo member (social off) has no Explorar entry, and both its addresses read as Início', async ({
     page,
   }) => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
     await expect(page.getByRole('region', { name: F.region })).toBeVisible();
-    await expect(chipRow(page)).toHaveCount(0);
+    await expect(page.locator('a[data-slot="explore"]')).toHaveCount(0);
     await expect(page.getByRole('link', { name: S.find.cta })).toHaveCount(0);
 
-    await page.goto(`${hosts.demo}/inicio?aba=explorar`);
-    await expect(page.getByRole('region', { name: F.region })).toBeVisible();
-    await expect(chipRow(page)).toHaveCount(0);
+    for (const path of ['/inicio?aba=explorar', '/explorar']) {
+      await page.goto(`${hosts.demo}${path}`);
+      await expect(page).toHaveURL(`${hosts.demo}/inicio`);
+      await expect(page.getByRole('region', { name: F.region })).toBeVisible();
+      await expect(page.locator('a[data-slot="explore"]')).toHaveCount(0);
+    }
   });
 });
 
@@ -243,7 +247,7 @@ test.describe('09-08 composer entry, the Administrador mark and the three empty 
     await expect(page.getByRole('region', { name: F.region })).toBeVisible();
     await expect(composerEntry(page)).toHaveCount(0);
 
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     await expect(page.getByText(memberPost)).toBeVisible();
     await expect(composerEntry(page)).toHaveAttribute('href', '/criar');
 
@@ -252,10 +256,10 @@ test.describe('09-08 composer entry, the Administrador mark and the three empty 
     await expect(page.getByRole('region', { name: F.region })).toBeVisible();
     await expect(composerEntry(page)).toHaveAttribute('href', '/criar');
 
-    // The admin is a moderator: the chip row is there, Explorar lists the member post, no composer
+    // The admin is a moderator: the menu entry is there, Explorar lists the member post, no composer
     // entry, and no "Encontrar pessoas" (a moderator is outside the follow graph).
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
-    await expect(chipRow(page)).toBeVisible();
+    await page.goto(`${hosts.lab}/explorar`);
+    await expect(exploreEntry(page)).toHaveCount(1);
     await expect(page.getByText(memberPost)).toBeVisible();
     await expect(composerEntry(page)).toHaveCount(0);
     await expect(page.getByRole('link', { name: S.find.cta })).toHaveCount(0);
@@ -269,7 +273,7 @@ test.describe('09-08 composer entry, the Administrador mark and the three empty 
     await expect(adminCard).toBeVisible();
     await expect(adminCard.getByRole('img', { name: F.post.adminBadge })).toHaveCount(1);
 
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     const memberCard = page.getByRole('article').filter({ hasText: memberPost });
     await expect(memberCard).toBeVisible();
     await expect(memberCard.getByRole('img', { name: F.post.adminBadge })).toHaveCount(0);
@@ -315,7 +319,7 @@ test.describe('09-08 a tenant with the social module: empty states, community an
     if (!tenant) throw new Error('the tenant was not provisioned');
     const name = `Comunidade ${tenant.slug}`;
     await login(page, tenant.memberEmail, tenant.password, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
 
     // (a) follows nobody: the title, the body with the tenant, the outline action to the directory.
     await expect(page.getByRole('heading', { name: S.explore.emptyNone.title })).toBeVisible();
@@ -330,7 +334,7 @@ test.describe('09-08 a tenant with the social module: empty states, community an
 
     // (b) follows someone who has not posted: the server picks the other state.
     await followMember(tenant.memberEmail, quietEmail(tenant.slug), tenant.slug);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
     await expect(page.getByRole('heading', { name: S.explore.emptyQuiet.title })).toBeVisible();
     await expect(page.getByText(S.explore.emptyQuiet.body)).toBeVisible();
     await expect(region.getByRole('link', { name: S.explore.emptyQuiet.cta })).toHaveAttribute(
@@ -348,7 +352,7 @@ test.describe('09-08 a tenant with the social module: empty states, community an
   test('the moderator’s empty state has no action and no composer entry', async ({ page }) => {
     if (!tenant) throw new Error('the tenant was not provisioned');
     await login(page, tenant.adminEmail, tenant.password, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
     await expect(page.getByRole('heading', { name: S.explore.emptyStaff.title })).toBeVisible();
     await expect(page.getByText(S.explore.emptyStaff.body)).toBeVisible();
     const region = page.getByRole('region', { name: F.region });
@@ -472,7 +476,7 @@ test.describe('09-08 Reels over Explorar: a tap on a member video (D-481, UI-D-5
 
   /** Taps the video of the member post in Explorar and returns what the way back must restore. */
   async function tapVideoInExplorar(page: Page): Promise<{ before: number; card: Locator }> {
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     const card = page.locator(`[data-post-id="${postId}"]`);
     await expect(card).toBeVisible();
     const frame = card.getByTestId('feed-video-frame');
@@ -504,7 +508,7 @@ test.describe('09-08 Reels over Explorar: a tap on a member video (D-481, UI-D-5
     // Reels over Explorar, on the SAME pathname and query, already on that video (the queue is "Todos").
     const overlay = page.getByRole('dialog', { name: R.region });
     await expect(overlay).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/inicio\\?aba=explorar&reel=${postId}$`));
+    await expect(page).toHaveURL(new RegExp(`/explorar\\?reel=${postId}$`));
     await expect(reelPage(page).locator('[data-reel-caption-text]')).toHaveText(caption, {
       timeout: 15_000,
     });
@@ -520,11 +524,8 @@ test.describe('09-08 Reels over Explorar: a tap on a member video (D-481, UI-D-5
     // The arrow: the overlay is gone, the address is Explorar's, and the card is where it was.
     await overlay.getByRole('button', { name: R.backToPost }).click();
     await expect(overlay).toHaveCount(0);
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/);
-    await expect(chipRow(page).getByRole('tab', { name: S.tabs.explore })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(page).toHaveURL(/\/explorar$/);
+    await expect(exploreEntry(page)).toHaveAttribute('aria-current', 'page');
     await expect(card).toBeInViewport();
     const after = await page.locator('#app-scroll').evaluate((node) => node.scrollTop);
     expect(Math.abs(after - before)).toBeLessThanOrEqual(4);
@@ -540,7 +541,7 @@ test.describe('09-08 Reels over Explorar: a tap on a member video (D-481, UI-D-5
 
     const overlay = page.getByRole('dialog', { name: R.region });
     await expect(overlay).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/inicio\\?aba=explorar&reel=${postId}$`));
+    await expect(page).toHaveURL(new RegExp(`/explorar\\?reel=${postId}$`));
     await expect(reelPage(page).locator('[data-reel-caption-text]')).toHaveText(caption, {
       timeout: 15_000,
     });
@@ -548,7 +549,7 @@ test.describe('09-08 Reels over Explorar: a tap on a member video (D-481, UI-D-5
 
     await overlay.getByRole('button', { name: R.backToPost }).click();
     await expect(overlay).toHaveCount(0);
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/);
+    await expect(page).toHaveURL(/\/explorar$/);
     await expect(card).toBeInViewport();
   });
 });
@@ -626,7 +627,7 @@ test.describe('09-08 the post-card rows of Explorar: shapes, many, one, long tex
     if (!tenant) throw new Error('the tenant was not provisioned');
     await hangStreams(page);
     await login(page, tenant.memberEmail, tenant.password, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
 
     // A full first page, newest first (E02 populated); the captions are the order's witness.
     await expect(cards(page)).toHaveCount(10);
@@ -664,7 +665,7 @@ test.describe('09-08 the post-card rows of Explorar: shapes, many, one, long tex
     await page.setViewportSize({ width: 320, height: 720 });
     await hangStreams(page);
     await login(page, tenant.memberEmail, tenant.password, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
 
     const card = cards(page).first();
     await expect(card).toContainText(UNBROKEN.slice(0, 40));
@@ -677,16 +678,17 @@ test.describe('09-08 the post-card rows of Explorar: shapes, many, one, long tex
     const box = await name.boundingBox();
     if (!box) throw new Error('the author name has no box');
     expect(box.x + box.width).toBeLessThanOrEqual(320);
-    // The chip row fits too: two tabs and the collapsed icon control, no scrolling tablist.
-    const row = chipRow(page);
-    expect(await row.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    // The find row is the collapsed icon control, and the top bar's Explorar icon fits too.
     await expect(page.getByTestId('inicio-find-people-icon')).toBeVisible();
+    const entry = await exploreEntry(page).boundingBox();
+    if (!entry) throw new Error('the Explorar entry has no box');
+    expect(entry.x + entry.width).toBeLessThanOrEqual(320);
   });
 
   test('one post is one card: no cursor, no end-of-list copy', async ({ page }) => {
     if (!tenant) throw new Error('the tenant was not provisioned');
     await login(page, soloReaderEmail, tenant.password, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
     await expect(cards(page)).toHaveCount(1);
     await expect(cards(page).first()).toContainText(captions.solo);
     await scrollToBottom(page);
@@ -702,7 +704,7 @@ test.describe('09-08 the post-card rows of Explorar: shapes, many, one, long tex
     if (!tenant) throw new Error('the tenant was not provisioned');
     await hangStreams(page);
     await login(page, tenant.memberEmail, tenant.password, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
     await expect(cards(page)).toHaveCount(10);
 
     await breakServerActions(page);
@@ -741,7 +743,7 @@ test.describe('09-09 the member composer: a member publishes from Explorar and l
     page,
   }) => {
     await login(page, HELENA, SEED_PASSWORD, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     await composerEntry(page).click();
     await expect(page).toHaveURL(/\/criar$/);
 
@@ -759,13 +761,10 @@ test.describe('09-09 the member composer: a member publishes from Explorar and l
     await page.getByRole('button', { name: COMPOSER.publish, exact: true }).click();
 
     // UI-D-495: Explorar, the new card on top, the created toast.
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/);
+    await expect(page).toHaveURL(/\/explorar$/);
     await expect(page.getByText(F.toasts.created)).toBeVisible();
     await expect(cards(page).first()).toContainText(memberCaption);
-    await expect(chipRow(page).getByRole('tab', { name: S.tabs.explore })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(exploreEntry(page)).toHaveAttribute('aria-current', 'page');
 
     // The API stamped the audience: the member's post is for followers (D-473), whatever the screen did.
     expect(await visibilityOfPostWithCaption(memberCaption)).toBe('followers');
@@ -899,7 +898,7 @@ test.describe('09-09 the member composer under the tenant limits (video off)', (
     await captionField(page).fill(caption);
     await page.getByRole('button', { name: COMPOSER.publish, exact: true }).click();
 
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/);
+    await expect(page).toHaveURL(/\/explorar$/);
     const card = cards(page).first();
     await expect(card).toContainText(PREFIX);
     await expect(card).toContainText(F.caption.more);
@@ -954,7 +953,7 @@ test.describe('09-09 the member composer under the tenant limits (video on)', ()
     await expect(page.getByRole('button', { name: COMPOSER.publish, exact: true })).toBeEnabled();
 
     await page.getByRole('button', { name: COMPOSER.publish, exact: true }).click();
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/);
+    await expect(page).toHaveURL(/\/explorar$/);
     await expect(cards(page).first()).toContainText(`${PREFIX} vídeo de membro dentro do limite.`);
     await expect(cards(page).first().getByTestId('feed-video-frame')).toBeVisible();
   });
@@ -1054,7 +1053,7 @@ test.describe('09-09 the moderator removal and the member wording of the author 
     page,
   }) => {
     await login(page, users.labAdmin, SEED_PASSWORD, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     const card = cardById(page, removeId);
     await expect(card).toBeVisible();
     const told = await notificationCountFor(HELENA, LAB);
@@ -1081,7 +1080,7 @@ test.describe('09-09 the moderator removal and the member wording of the author 
     // And the post is gone for its author too.
     await page.context().clearCookies();
     await login(page, HELENA, SEED_PASSWORD, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     await expect(cardById(page, ownId)).toBeVisible();
     await expect(cardById(page, removeId)).toHaveCount(0);
   });
@@ -1090,7 +1089,7 @@ test.describe('09-09 the moderator removal and the member wording of the author 
     page,
   }) => {
     await login(page, users.labAdmin, SEED_PASSWORD, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     const card = cardById(page, failId);
     await expect(card).toBeVisible();
 
@@ -1108,7 +1107,7 @@ test.describe('09-09 the moderator removal and the member wording of the author 
     context,
   }) => {
     await login(page, HELENA, SEED_PASSWORD, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     const own = cardById(page, ownId);
     await expect(own).toBeVisible();
 
@@ -1307,7 +1306,7 @@ test.describe('09-10 /membros for a member: the split row, Você, the batch stat
     // The back link of a member viewer goes to Explorar.
     await expect(page.getByRole('link', { name: 'Voltar' }).first()).toHaveAttribute(
       'href',
-      '/inicio?aba=explorar',
+      '/explorar',
     );
   });
 
@@ -1715,7 +1714,7 @@ test.describe('09-11 a like or a comment refused because the viewer stopped foll
     page,
   }) => {
     await login(page, ALVARO, SEED_PASSWORD, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     const card = page.locator(`[data-post-id="${postId}"]`);
     await expect(card).toBeVisible();
 
@@ -1725,7 +1724,7 @@ test.describe('09-11 a like or a comment refused because the viewer stopped foll
     await expect(page.getByText(F.errors.followRequired)).toBeVisible();
     await expect(card).toHaveCount(0);
     // Still on Explorar: a reaction, not a navigation and not an error screen.
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/);
+    await expect(page).toHaveURL(/\/explorar$/);
     await expect(page.getByText(F.errors.generic)).toHaveCount(0);
   });
 
@@ -1733,7 +1732,7 @@ test.describe('09-11 a like or a comment refused because the viewer stopped foll
     page,
   }) => {
     await login(page, ALVARO, SEED_PASSWORD, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     const card = page.locator(`[data-post-id="${postId}"]`);
     await expect(card).toBeVisible();
     await card.getByRole('button', { name: F.actions.comment, exact: true }).click();
@@ -1777,7 +1776,7 @@ test.describe('09-11 a like or a comment refused because the viewer stopped foll
     test.setTimeout(120_000);
     await hangStreams(page);
     await login(page, ALVARO, SEED_PASSWORD, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     const card = page.locator(`[data-post-id="${videoPostId}"]`);
     await expect(card).toBeVisible();
     const frame = card.getByTestId('feed-video-frame');
@@ -2033,7 +2032,7 @@ test.describe('09-11 "Siga para ver": social off hides the post, re-enabling res
 /**
  * 10-15 (MSTORY-03, D-714, UI-D-697, UI-D-698): what each kind of member finds in Explorar once a
  * member has a live story, on a phone. The follower finds the author's circle with the unseen name
- * in a row that sits BETWEEN the chip row and the feed (the author's ordinary post is the positive
+ * in a row that sits BETWEEN "Encontrar pessoas" and the feed (the author's ordinary post is the positive
  * control that the feed rendered); the author finds their own circle opening their stories instead
  * of the composer; a stranger who follows nobody finds neither the circle nor the post.
  *
@@ -2075,12 +2074,12 @@ test.describe('10 member journey', () => {
 
   const row = (page: Page) => page.getByRole('list', { name: S.stories.region });
 
-  test('the follower finds the author’s circle between the chips and the feed, unseen, beside their own "+"', async ({
+  test('the follower finds the author’s circle between the find row and the feed, unseen, beside their own "+"', async ({
     page,
   }) => {
     if (!tenant) throw new Error('the tenant was not provisioned');
     await login(page, tenant.follower.email, SEED_PASSWORD, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
     const circle = row(page).getByRole('button', {
       name: ST.circle.authorUnseen.replace('{name}', tenant.author.name),
     });
@@ -2088,17 +2087,18 @@ test.describe('10 member journey', () => {
     await expect(row(page).getByRole('link', { name: ST.own.action })).toBeVisible();
     await expect(page.getByText(POST)).toBeVisible();
 
-    // UI-D-697: between the chips and the feed, in that order, with no hairline or heading of its own.
-    const chips = await chipRow(page).boundingBox();
+    // UI-D-697: between "Encontrar pessoas" and the feed, in that order, with no hairline or
+    // heading of its own.
+    const find = await page.getByTestId('inicio-find-people').boundingBox();
     const circles = await row(page).boundingBox();
     const feed = await cards(page).first().boundingBox();
-    expect(chips && circles && feed, 'the three blocks are on screen').toBeTruthy();
-    expect((chips?.y ?? 0) + (chips?.height ?? 0)).toBeLessThanOrEqual((circles?.y ?? 0) + 1);
+    expect(find && circles && feed, 'the three blocks are on screen').toBeTruthy();
+    expect((find?.y ?? 0) + (find?.height ?? 0)).toBeLessThanOrEqual((circles?.y ?? 0) + 1);
     expect((circles?.y ?? 0) + (circles?.height ?? 0)).toBeLessThanOrEqual((feed?.y ?? 0) + 1);
 
     // The row exists only in Explorar: Início carries no member circle.
     await page.goto(`${tenant.origin}/inicio`);
-    await expect(chipRow(page)).toBeVisible();
+    await expect(page.getByRole('region', { name: F.region })).toBeVisible();
     await expect(
       page.getByRole('button', {
         name: ST.circle.authorUnseen.replace('{name}', tenant.author.name),
@@ -2109,7 +2109,7 @@ test.describe('10 member journey', () => {
   test('the author’s own circle opens their stories instead of the composer', async ({ page }) => {
     if (!tenant) throw new Error('the tenant was not provisioned');
     await login(page, tenant.author.email, SEED_PASSWORD, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
     await expect(row(page).getByRole('button', { name: ST.circle.own })).toBeVisible();
     await expect(row(page).getByRole('link', { name: ST.own.action })).toHaveCount(0);
   });
@@ -2119,7 +2119,7 @@ test.describe('10 member journey', () => {
   }) => {
     if (!tenant) throw new Error('the tenant was not provisioned');
     await login(page, tenant.stranger.email, SEED_PASSWORD, tenant.origin);
-    await page.goto(`${tenant.origin}/inicio?aba=explorar`);
+    await page.goto(`${tenant.origin}/explorar`);
     await expect(row(page).getByRole('link', { name: ST.own.action })).toBeVisible();
     await expect(page.getByRole('button', { name: new RegExp(tenant.author.name) })).toHaveCount(0);
     await expect(page.getByText(POST)).toHaveCount(0);

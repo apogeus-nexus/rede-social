@@ -53,6 +53,9 @@ const appRoutes = JSON.parse(fs.readFileSync(path.join(nextDir, 'app-path-routes
 /** Source keys that MUST exist (Phase 2 tree). Extend when a new authenticated route ships. */
 const REQUIRED_KEYS = [
   '/(app)/inicio/page',
+  // Phase 12.11 (D-986): Explorar, a page of its own since then. Session, permissions and the feed
+  // are read per request.
+  '/(app)/explorar/page',
   '/(app)/configuracoes/page',
   '/(app)/perfil/page',
   // Phase 4: the feed's own routes. `/post/[postId]` is the FEED-07 share target and is therefore

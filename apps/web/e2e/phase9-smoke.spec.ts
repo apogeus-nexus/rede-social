@@ -47,7 +47,7 @@ import { ensureWorker } from './worker';
  *   5. SC 3 (D-475): the administrator sees the member post in Explorar and removes it through the
  *      menu and the confirmation; Alvaro and Marcos no longer see it, and its link is the standard
  *      not-found screen.
- *   6. SC 1 on rede-demo (no `social`): no chip row, no composer outside Início (none at all for a
+ *   6. SC 1 on rede-demo (no `social`): no Explorar entry, no composer outside Início (none at all for a
  *      member), and a bare not-found for the id of a rede-lab member post.
  *
  * What this spec deliberately does not prove: the visual fit of any of these screens and anything on
@@ -117,9 +117,9 @@ test.afterAll(async () => {
   await closeAdmin();
 });
 
-/** The chip row: a tablist of links named "Áreas do início". */
-function chipRow(page: Page): Locator {
-  return page.getByRole('tablist', { name: S.tabs.label });
+/** The menu entry of `/explorar` in the bar the viewport draws (rail row, or top icon on phones). */
+function exploreEntry(page: Page): Locator {
+  return page.locator('a[data-slot="explore"]:visible');
 }
 
 /** The composer entry, wherever the shell put it: the phone's FAB, or the desktop header button. */
@@ -203,8 +203,8 @@ test.describe('Phase 9 smoke - Rede social: follow, member posts and Explorar', 
     const toldAlvaro = await notificationCountFor(ALVARO, LAB);
     const toldHelena = await notificationCountFor(HELENA, LAB);
     await signInAs(page, HELENA, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
-    await expect(chipRow(page)).toBeVisible();
+    await page.goto(`${hosts.lab}/explorar`);
+    await expect(exploreEntry(page)).toHaveAttribute('aria-current', 'page');
     await composerEntry(page).click();
     await expect(page).toHaveURL(/\/criar$/);
     await expect(page.getByText(F.composer.audience)).toBeVisible();
@@ -222,7 +222,7 @@ test.describe('Phase 9 smoke - Rede social: follow, member posts and Explorar', 
     await expect(publish).toBeEnabled();
     await publish.click();
 
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/, { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/explorar$/, { timeout: 30_000 });
     await expect(page.getByText(F.toasts.created)).toBeVisible();
     const feedCards = page.getByRole('region', { name: F.region }).getByRole('article');
     await expect(feedCards.first()).toContainText(caption);
@@ -238,8 +238,8 @@ test.describe('Phase 9 smoke - Rede social: follow, member posts and Explorar', 
     await expect(cardById(page, postId)).toHaveCount(0);
     await expect(page.getByText(caption)).toHaveCount(0);
 
-    await chipRow(page).getByRole('tab', { name: S.tabs.explore }).click();
-    await expect(page).toHaveURL(/\/inicio\?aba=explorar$/);
+    await exploreEntry(page).click();
+    await expect(page).toHaveURL(/\/explorar$/);
     const alvaroCard = cardById(page, postId);
     await expect(alvaroCard).toBeVisible();
     await expect(alvaroCard).toContainText(caption);
@@ -265,7 +265,7 @@ test.describe('Phase 9 smoke - Rede social: follow, member posts and Explorar', 
     const followersBefore = await followerCountOf(HELENA, LAB);
 
     await expect(cardById(page, postId)).toHaveCount(0);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     await expect(page.getByRole('region', { name: F.region })).toBeVisible();
     await expect(cardById(page, postId)).toHaveCount(0);
     await hangStreams(page);
@@ -308,7 +308,7 @@ test.describe('Phase 9 smoke - Rede social: follow, member posts and Explorar', 
 
     // ── 5. the administrator removes it through the menu (SC 3, D-475) ────────────────────────────
     await signInAs(page, users.labAdmin, hosts.lab);
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     const adminCard = cardById(page, postId);
     await expect(adminCard).toBeVisible();
     await expect(cardById(page, video.postId)).toBeVisible();
@@ -324,7 +324,7 @@ test.describe('Phase 9 smoke - Rede social: follow, member posts and Explorar', 
     // Alvaro and Marcos no longer see it, and the link is the standard not-found screen.
     for (const email of [ALVARO, MARCOS]) {
       await signInAs(page, email, hosts.lab);
-      await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+      await page.goto(`${hosts.lab}/explorar`);
       await expect(page.getByRole('region', { name: F.region })).toBeVisible();
       await expect(cardById(page, postId)).toHaveCount(0);
       await expect(page.getByText(caption)).toHaveCount(0);
@@ -336,13 +336,14 @@ test.describe('Phase 9 smoke - Rede social: follow, member posts and Explorar', 
     // ── 6. rede-demo (no `social`): none of it exists there (SC 1) ───────────────────────────────
     await signInAs(page, users.demoMember, hosts.demo);
     await expect(page.getByRole('region', { name: F.region })).toBeVisible();
-    await expect(chipRow(page)).toHaveCount(0);
+    await expect(page.locator('a[data-slot="explore"]')).toHaveCount(0);
     await expect(composerEntry(page)).toHaveCount(0);
     await expect(page.getByRole('link', { name: S.find.cta })).toHaveCount(0);
 
     await page.goto(`${hosts.demo}/inicio?aba=explorar`);
+    await expect(page).toHaveURL(`${hosts.demo}/inicio`);
     await expect(page.getByRole('region', { name: F.region })).toBeVisible();
-    await expect(chipRow(page)).toHaveCount(0);
+    await expect(page.locator('a[data-slot="explore"]')).toHaveCount(0);
     await expect(composerEntry(page)).toHaveCount(0);
 
     // A rede-lab member post id (the video, still live in rede-lab) is a bare not-found here.

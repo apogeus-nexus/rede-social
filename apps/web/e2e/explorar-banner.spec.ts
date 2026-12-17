@@ -3,6 +3,7 @@ import { type Browser, devices, expect, type Page, test } from '@playwright/test
 import postgres from 'postgres';
 import bannerMessages from '../messages/pt-BR/admin.explorarBanner.json' with { type: 'json' };
 import appMessages from '../messages/pt-BR/app.json' with { type: 'json' };
+import feedMessages from '../messages/pt-BR/feed.json' with { type: 'json' };
 import socialMessages from '../messages/pt-BR/social.json' with { type: 'json' };
 import { hosts, isRemote, login, SEED_PASSWORD, users } from './fixtures';
 
@@ -14,7 +15,7 @@ import { hosts, isRemote, login, SEED_PASSWORD, users } from './fixtures';
  *
  * It drives the admin of `rede-lab` configuring the banner from Configuracoes (an image from the shared
  * fixture, a text, a button label, an app page), turning it on, a lab member seeing it as the FIRST block after
- * the chip row in Explorar and tapping it into the app page in the same tab, the admin switching the destination
+ * "Encontrar pessoas" in Explorar (`/explorar` since 12.11-03) and tapping it into the app page in the same tab, the admin switching the destination
  * to an external link (a new tab, `rel="noopener noreferrer"`), a member of the OTHER tenant never seeing it, and
  * the switch off removing it. Every sentence it asserts is read from the pt-BR catalogs: there is no pt-BR
  * literal in this file.
@@ -43,7 +44,7 @@ test.use({ serviceWorkers: 'block' });
 const B = bannerMessages.admin.explorarBanner;
 const ROW = appMessages.app.settings.rows.explorarBanner;
 const NEW_TAB = socialMessages.social.explore.banner.newTab;
-const TABS = socialMessages.social.tabs;
+const F = feedMessages.feed;
 
 /** The banner's parts: the text and the label are typed by the spec, so they carry a per-run stamp. */
 const RUN = Date.now().toString(36);
@@ -105,7 +106,10 @@ async function restoreBanner(): Promise<void> {
 /** The phone project's own preset, for the second and third browser contexts of a case. */
 const PHONE = { ...devices['iPhone 14'], serviceWorkers: 'block' as const };
 
-/** Opens Explorar as `email` of `origin` in its own context (the admin keeps its session), runs `check`, closes. */
+/**
+ * Opens `/explorar` as `email` of `origin` in its own context (the admin keeps its session), runs
+ * `check`, closes. A tenant without `social` lands on Início, which carries the same feed region.
+ */
 async function asMember(
   browser: Browser,
   origin: string,
@@ -116,8 +120,8 @@ async function asMember(
   try {
     const page = await context.newPage();
     await login(page, email, SEED_PASSWORD, origin);
-    await page.goto(`${origin}/inicio?aba=explorar`);
-    await expect(page.getByRole('tablist', { name: TABS.label })).toBeVisible();
+    await page.goto(`${origin}/explorar`);
+    await expect(page.getByRole('region', { name: F.region })).toBeVisible();
     await check(page);
   } finally {
     await context.close();
@@ -176,7 +180,7 @@ test.describe('12.9 Explorar banner - configured by the admin, seen first in Exp
     await expect(page.getByText(B.status.on)).toBeVisible();
   });
 
-  test('a lab member sees it first in Explorar, after the chip row, and an app page opens in the same tab', async ({
+  test('a lab member sees it first in Explorar, after the find row, and an app page opens in the same tab', async ({
     browser,
   }) => {
     await asMember(browser, hosts.lab, users.labMember, async (page) => {
@@ -184,12 +188,12 @@ test.describe('12.9 Explorar banner - configured by the admin, seen first in Exp
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', PAGE_PATH);
       await expect(link).not.toHaveAttribute('target', /.+/);
-      // The first block after the chip row: below it, above the first post.
-      const chips = await page.getByRole('tablist', { name: TABS.label }).boundingBox();
+      // The first block after "Encontrar pessoas": below it, above the first post.
+      const find = await page.getByTestId('inicio-find-people').boundingBox();
       const card = await link.boundingBox();
       const posts = page.locator('article');
       const firstPost = (await posts.count()) > 0 ? await posts.first().boundingBox() : null;
-      expect(chips && card && card.y >= chips.y + chips.height).toBe(true);
+      expect(find && card && card.y >= find.y + find.height).toBe(true);
       if (card && firstPost) expect(card.y).toBeLessThan(firstPost.y);
 
       await link.click();
@@ -219,7 +223,7 @@ test.describe('12.9 Explorar banner - configured by the admin, seen first in Exp
       await link.click();
       expect((await popup).url()).toContain('example.com');
       // the member's own tab stays on Explorar
-      await expect(member).toHaveURL(/\/inicio\?aba=explorar$/);
+      await expect(member).toHaveURL(/\/explorar$/);
     });
   });
 

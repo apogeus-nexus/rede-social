@@ -459,7 +459,7 @@ test.describe('pinned posts', () => {
     await pinFromPage(page, feederPost);
 
     // Explorar lists the author's own member post; its menu is the feed's: no pin row of any wording.
-    await page.goto(`${hosts.lab}/inicio?aba=explorar`);
+    await page.goto(`${hosts.lab}/explorar`);
     await expect(postCard(page, feederPost)).toBeVisible();
     await openMenu(page, feederPost);
     await expect(sheet(page).getByRole('button', { name: F.menu.delete })).toBeVisible();

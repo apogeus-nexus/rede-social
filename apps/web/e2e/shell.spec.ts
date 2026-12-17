@@ -15,6 +15,7 @@ import eventsMessages from '../messages/pt-BR/events.json' with { type: 'json' }
 import feedMessages from '../messages/pt-BR/feed.json' with { type: 'json' };
 import notificationMessages from '../messages/pt-BR/notifications.json' with { type: 'json' };
 import reelsMessages from '../messages/pt-BR/reels.json' with { type: 'json' };
+import socialMessages from '../messages/pt-BR/social.json' with { type: 'json' };
 import storeMessages from '../messages/pt-BR/store.json' with { type: 'json' };
 import { closeBrandingAdmin, setTenantPhoneMenu } from './branding-admin';
 import { expectTenantBrand, hosts, isRemote, login, SEED_PASSWORD, users } from './fixtures';
@@ -143,20 +144,29 @@ function visibleNav(page: Page, mobile: boolean): Locator {
 /**
  * 2026-10-23 (the grouped desktop rail): the phone's tab names as the rail reads them — the home tab
  * is "Feed" while the feed module is on, Perfil lives in the desktop account menu (the rail's account
- * card, the desktop header's since 2026-10-26), not the rail's tabs, and with the store on the Loja
- * closes the rail's navigation (the phone keeps it a TopBar slot).
+ * card, the desktop header's since 2026-10-26), not the rail's tabs. The rail's navigation then
+ * closes with the slots it lifts from the header (`RAIL_MAIN_SLOTS`), in order: Explorar with the
+ * social module on (12.11-03, D-986), the Loja with the store on, Mensagens with the chat on
+ * (12.11-01). The phone keeps those three in the TopBar or the bottom bar.
  */
 function navFor(
   mobile: boolean,
   labels: string[],
-  { feed = true, store = false }: { feed?: boolean; store?: boolean } = {},
+  {
+    feed = true,
+    explore = false,
+    store = false,
+    chat = false,
+  }: { feed?: boolean; explore?: boolean; store?: boolean; chat?: boolean } = {},
 ) {
   if (mobile) return labels;
   return [
     ...labels
       .filter((label) => label !== 'Perfil')
       .map((label) => (feed && label === 'Início' ? 'Feed' : label)),
+    ...(explore ? [socialMessages.social.tabs.explore] : []),
     ...(store ? [storeMessages.store.nav] : []),
+    ...(chat ? [chatMessages.chat.nav] : []),
   ];
 }
 
@@ -242,10 +252,16 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     // kernel entries. 2026-10-23: the row is full (Reels declares `yieldsTabTo: ['courses']`), so
     // Reels keeps its tab and Perfil is the rail's alone: the phone's BottomNav ends at Eventos. The
     // lab case below reads Início · Reels · Eventos · Perfil — the difference is the communities and
-    // courses flags, rendered. The store is on here, so the desktop rail ends at the Loja.
-    expect(await navLinkNames(nav)).toEqual(
-      navFor(mobile, ['Início', 'Comunidades', MEMBROS, REELS, 'Eventos'], { store: true }),
+    // courses flags, rendered. The store and the chat are on here, so the desktop rail ends at the
+    // Loja and then Mensagens; `social` is off, so no Explorar. A count suffix after a comma is a
+    // row's state, not its name.
+    expect((await navLinkNames(nav)).map((name) => name.split(',')[0])).toEqual(
+      navFor(mobile, ['Início', 'Comunidades', MEMBROS, REELS, 'Eventos'], {
+        store: true,
+        chat: true,
+      }),
     );
+    await expect(page.locator('a[data-slot="explore"]')).toHaveCount(0);
     await expect(nav.getByRole('link', { name: mobile ? 'Início' : 'Feed' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -312,8 +328,16 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     // 06-01: rede-lab has `events` on (D-17), so the Eventos tab sits after Reels (order 40).
     // 08.5-11 (D-401): the school is OFF here, so this bar is exactly the pre-08.5 one: Reels is
     // still a tab, no Cursos tab, and no Reels slot in the TopBar or the desktop shortcuts. The
-    // row is not full, so Perfil stays in the phone's BottomNav too (2026-10-23).
-    expect(await navLinkNames(nav)).toEqual(navFor(mobile, ['Início', REELS, 'Eventos', 'Perfil']));
+    // row is not full, so Perfil stays in the phone's BottomNav too (2026-10-23). `social` is on:
+    // Explorar (12.11-03) closes the desktop rail and is a top icon on the phone, so the bottom bar
+    // is unchanged.
+    expect(await navLinkNames(nav)).toEqual(
+      navFor(mobile, ['Início', REELS, 'Eventos', 'Perfil'], { explore: true }),
+    );
+    await expect(page.locator('a[data-slot="explore"]:visible')).toHaveAttribute(
+      'href',
+      '/explorar',
+    );
     await expect(page.locator('a[href="/cursos"]')).toHaveCount(0);
     await expect(
       page.locator('header a[data-slot="reels"], [data-shell-shortcuts] a[data-slot="reels"]'),

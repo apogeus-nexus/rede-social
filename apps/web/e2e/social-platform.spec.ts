@@ -5,7 +5,6 @@ import communitiesMessages from '../messages/pt-BR/communities.json' with { type
 import platformModulesSocial from '../messages/pt-BR/platformModules.social.json' with {
   type: 'json',
 };
-import socialMessages from '../messages/pt-BR/social.json' with { type: 'json' };
 import storiesMessages from '../messages/pt-BR/stories.json' with { type: 'json' };
 import { closeAdmin, createFeedPostAs, envValue, getTenantModuleFlag } from './admin';
 import { closeFeedAdmin } from './feed-admin';
@@ -466,7 +465,6 @@ test.describe('10 moderation and switch', () => {
   test.describe.configure({ mode: 'serial', timeout: 300_000 });
   const L = platformModulesSocial.platformModules.social.limits;
   const C = communitiesMessages.communities;
-  const S = socialMessages.social;
   const ST = storiesMessages.stories;
   const STAMP = Date.now().toString(36);
   const NAME = `${JOURNEY_PREFIX}comunidade do switch ${STAMP}`;
@@ -576,8 +574,9 @@ test.describe('10 moderation and switch', () => {
     await expect(editControl).toBeVisible();
     await page.goto(`${t.origin}/comunidades`);
     await expect(createControl).toBeVisible();
-    await page.goto(`${t.origin}/inicio?aba=explorar`);
-    await expect(page.getByRole('tablist', { name: S.tabs.label })).toBeVisible();
+    await page.goto(`${t.origin}/explorar`);
+    await expect(page).toHaveURL(`${t.origin}/explorar`);
+    await expect(page.locator('a[data-slot="explore"]:visible')).toHaveCount(1);
 
     // Off, from the platform panel (no dialog going off).
     const context = await browser.newContext();
@@ -615,16 +614,16 @@ test.describe('10 moderation and switch', () => {
       page.getByRole('link', { name: ST.own.actionCommunity.replace('{community}', NAME) }),
     ).toHaveCount(0);
 
-    // The list: no create control; Explorar reads as Início and the chip row is gone.
+    // The list: no create control; `/explorar` sends to Início and its menu entry is gone.
     await page.goto(`${t.origin}/comunidades`);
     await expect(
       page.locator('main a[data-testid="community-card"]').filter({ hasText: NAME }),
     ).toHaveCount(1);
     await expect(createControl).toHaveCount(0);
-    await page.goto(`${t.origin}/inicio?aba=explorar`);
+    await page.goto(`${t.origin}/explorar`);
+    await expect(page).toHaveURL(`${t.origin}/inicio`);
     await expect(page.locator('main').first()).toBeVisible();
-    await expect(page.getByRole('tablist', { name: S.tabs.label })).toHaveCount(0);
-    await expect(page.getByRole('tab', { name: S.tabs.explore })).toHaveCount(0);
+    await expect(page.locator('a[data-slot="explore"]')).toHaveCount(0);
 
     // On again: the confirmation first, then every control is back.
     await sw.click();
@@ -637,8 +636,9 @@ test.describe('10 moderation and switch', () => {
     await expect(editControl).toBeVisible();
     await page.goto(`${t.origin}/comunidades`);
     await expect(createControl).toBeVisible();
-    await page.goto(`${t.origin}/inicio?aba=explorar`);
-    await expect(page.getByRole('tablist', { name: S.tabs.label })).toBeVisible();
+    await page.goto(`${t.origin}/explorar`);
+    await expect(page).toHaveURL(`${t.origin}/explorar`);
+    await expect(page.locator('a[data-slot="explore"]:visible')).toHaveCount(1);
 
     await context.close();
   });
