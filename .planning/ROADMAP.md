@@ -2661,7 +2661,7 @@ Plans:
 
 **Out of this phase:** A4 (already true), A1 (Ferramentas in the menu, ships with N5), A5 (feed filters, ships with the podcasts, N3), and the entries of areas that do not exist yet (Notas fiscais, Recompensas, Pedidos).
 
-**Plans:** 4/8 plans executed
+**Plans:** 5/8 plans executed
 
 Plans:
 
@@ -2680,7 +2680,7 @@ Plans:
 
 **Wave 4** *(blocked on 12.11-03)*
 
-- [ ] 12.11-05-PLAN.md — Perfil: the three-line menu, the insights page, no Eventos and Comunidades sections at the end (AJU-14, 15, 16, 18)
+- [x] 12.11-05-PLAN.md — Perfil: the three-line menu, the insights page, no Eventos and Comunidades sections at the end (AJU-14, 15, 16, 18)
 
 **Wave 5** *(blocked on 12.11-05)*
 
@@ -2830,7 +2830,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.7. Fixar publicações no próprio perfil (INSERTED) | 9/9 | In Progress|  |
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
-| 12.11. Ajustes de tela (INSERTED) | 4/8 | In Progress|  |
+| 12.11. Ajustes de tela (INSERTED) | 5/8 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---

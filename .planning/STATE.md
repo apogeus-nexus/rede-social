@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.11"
 current_phase_name: Ajustes de tela
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Completed 12.11-03-PLAN.md
-last_updated: "2026-12-17T17:37:47.617Z"
+stopped_at: Completed 12.11-05-PLAN.md
+last_updated: "2026-12-17T17:48:43.893Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 12.11 execution started
-state_head: c5fec1bc019d77d009f6654b274da3aa9f6ee27a
+state_head: bb57db0b59908efb2cd22337eadedb53d09f4cbd
 progress:
   total_phases: 42
   completed_phases: 0
   total_plans: 602
-  completed_plans: 570
+  completed_plans: 571
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.11 (Ajustes de tela) — EXECUTING
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 8
-Plan: 5 of 8
+Plan: 6 of 8
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 12.11 execution started
 
@@ -469,6 +469,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.11 P04 | 8min | 3 tasks | 17 files |
 | Phase 12.11 P02 | 10min | 3 tasks | 32 files |
 | Phase 12.11 P03 | 11min | 3 tasks | 52 files |
+| Phase 12.11 P05 | 9min | 3 tasks | 46 files |
 
 ## Accumulated Context
 
@@ -1330,6 +1331,8 @@ Recent decisions affecting current work:
 - [Phase 12.11]: 12.11-02: phone brand assertions in e2e go through expectTenantBrand (rail home link name, title off the generic host); logo checks on phones read /busca
 - [Phase 12.11]: 12.11-03: /explorar is its own page with a host-added menu entry under the same rule as the gate (showsInicioTabs); /inicio?aba=explorar redirects forwarding reel only
 - [Phase 12.11]: 12.11-03: event deletion and nudge dismissal keep revalidating only /inicio (Explorar shows neither); banner actions revalidate only /explorar
+- [Phase 12.11]: [12.11-05] The insights page decides by the session's role before any read; one rule (hasInsights) serves the page, the menu row and the old-link redirect
+- [Phase 12.11]: [12.11-05] The profile menu is navigation, not access control: each row mirrors its page's gate, and Gestão shows to admin_tenant only
 
 ### Pending Todos
 
@@ -1485,6 +1488,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T17:37:47.215Z
-Stopped at: Completed 12.11-03-PLAN.md
+Last session: 2026-12-17T17:48:43.492Z
+Stopped at: Completed 12.11-05-PLAN.md
 Resume file: None
