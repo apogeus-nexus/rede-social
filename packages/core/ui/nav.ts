@@ -115,6 +115,14 @@ export interface NavItem {
    * Never from the bootstrap: the host decides it (`withPhoneTabSlots`).
    */
   phoneTab?: true;
+  /**
+   * 12.11-02 (UI-D-978, UI-D-979): this SLOT is the app's search. While it sits at the top of the
+   * phone, the TopBar draws it as a wide pill in the logo's place instead of an icon; these are the
+   * pill's words (`label`, also its accessible name, and `shortLabel` for a narrow pill). Read on
+   * slots only; the desktop never reads it. Never from the bootstrap: the host marks the slot and
+   * words it (`withSearchEntry`).
+   */
+  search?: { label: string; shortLabel: string };
 }
 
 /** What the shell renders: the tab row (BottomNav / rail nav) and the slot row (TopBar / desktop header). */
@@ -324,6 +332,23 @@ export function withPhoneTabSlots(nav: ShellNav, keys: ReadonlyArray<string>): S
     topbar: nav.topbar.map((slot) =>
       named.has(slot.key) ? { ...slot, phoneTab: true as const } : slot,
     ),
+  };
+}
+
+/**
+ * The nav with the named SLOT marked as the app's search (`NavItem.search`), worded by the host. A
+ * key with no slot in the row (a tab key included) leaves the nav as it is, and the tabs never
+ * change.
+ */
+export function withSearchEntry(
+  nav: ShellNav,
+  key: string,
+  words: NonNullable<NavItem['search']>,
+): ShellNav {
+  if (!nav.topbar.some((slot) => slot.key === key)) return nav;
+  return {
+    ...nav,
+    topbar: nav.topbar.map((slot) => (slot.key === key ? { ...slot, search: words } : slot)),
   };
 }
 

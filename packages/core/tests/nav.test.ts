@@ -34,6 +34,7 @@ import {
   withPhoneLayout,
   withPhoneTabSlots,
   withRailMainSlots,
+  withSearchEntry,
   withTabDots,
   withTabOverrides,
 } from '../ui';
@@ -509,6 +510,40 @@ describe('withRailMainSlots (2026-10-23: the host moves a slot up into the rail 
     const moved = withRailMainSlots(nav, ['communities', 'chat']);
     expect(moved.topbar.some((slot) => slot.railMain)).toBe(false);
     expect(moved.tabs.some((tab) => tab.railMain)).toBe(false);
+  });
+});
+
+describe('withSearchEntry (12.11-02, UI-D-978: the host marks the slot that is the search)', () => {
+  const nav = buildNav(
+    [
+      ...modules,
+      {
+        key: 'feed',
+        nav: { order: 8, placement: 'topbar', href: '/busca', icon: 'search', label: 'Buscar' },
+      },
+    ],
+    labels,
+  );
+  const words = { label: 'Buscar na rede', shortLabel: 'Buscar' };
+
+  it('marks only the named slot, keeps the row order and never touches the tabs or the input', () => {
+    const marked = withSearchEntry(nav, 'feed', words);
+    expect(marked.topbar.map((slot) => [slot.key, slot.search ?? null])).toEqual(
+      nav.topbar.map((slot) => [slot.key, slot.key === 'feed' ? words : null]),
+    );
+    expect(marked.tabs).toBe(nav.tabs);
+    expect(nav.topbar.some((slot) => slot.search)).toBe(false);
+  });
+
+  it('leaves the nav as it is for a key with no slot, a tab key included', () => {
+    expect(withSearchEntry(nav, 'communities', words)).toBe(nav);
+    expect(withSearchEntry(nav, 'chat', words)).toBe(nav);
+  });
+
+  it('the mark travels with the slot through the phone layout', () => {
+    const marked = withSearchEntry(nav, 'feed', words);
+    const top = phoneChrome(marked.tabs, marked.topbar, { bar: [], top: ['feed'], hidden: [] }).top;
+    expect(top.find((slot) => slot.key === 'feed')?.search).toEqual(words);
   });
 });
 

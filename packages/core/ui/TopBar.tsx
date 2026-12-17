@@ -1,6 +1,7 @@
 'use client';
 
 import { Avatar, Badge, cn } from '@rede-social/ui';
+import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AreaMenu } from './AreaMenu';
@@ -66,12 +67,18 @@ const BAR_CLASSES_DENSE = 'flex h-12 items-center justify-between px-2 min-[360p
 const CLUSTER_CLASSES = 'flex shrink-0 items-center gap-1 min-[360px]:gap-3';
 const CLUSTER_CLASSES_DENSE =
   'flex shrink-0 items-center gap-0 min-[360px]:gap-1 min-[376px]:gap-2 min-[396px]:gap-3';
+/** 12.11-02 (UI-D-979): beside the search pill the icons abut, so the pill takes what is left. */
+const CLUSTER_CLASSES_SEARCH = 'flex shrink-0 items-center gap-0';
 
 /** The separator between the brand and the area's name: a glyph, not copy (never translated). */
 const AREA_SEPARATOR = '· ';
 
 const slotLinkClasses =
   'relative inline-flex h-11 w-11 items-center justify-center rounded-full text-text transition-colors hover:bg-bg-hover active:bg-bg-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
+
+/** The search pill's 44px hit area; the 40px pill is drawn inside it. */
+const searchLinkClasses =
+  'flex h-11 w-full min-w-11 items-center rounded-full active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
 
 /**
  * Mobile TopBar ported from the prototype (UI-SPEC §Shell Contract): fixed under the safe area,
@@ -85,20 +92,40 @@ const slotLinkClasses =
  * square logo alone is only 28px wide. Hidden on desktop (`md:hidden`) — the rail carries the same
  * information there.
  *
- * How many slots the bar draws (Phase 12.8, UI-D-923). The default top row is Lupa, Notificações and
- * Suporte (three slots) plus the avatar: the Reels is a TAB and the Loja a bottom-bar tab
- * (`withPhoneTabSlots`), so neither sits at the top. The "Menu do app" editor lets the administrator
- * put at most two items of their own at the top (the lupa being one that may take those places), so
- * through the editor the row is at most four. FIVE arises in exactly one way: a phone menu saved
- * before the lupa existed that names two top items and not the lupa, where `phoneChrome` appends the
- * unnamed lupa after them. Six or more is UNREACHABLE (two named items, the unnamed lupa and the two
- * counter slots make five), so no wider step exists and no editor warning is needed.
+ * The search pill (12.11-02, UI-D-978 to UI-D-980). While the slot the host marked as the search
+ * (`NavItem.search`, `withSearchEntry`) sits at the top of the phone, it is not an icon: a pill that
+ * links to it takes the logo's place and the remaining slots (the CLUSTER) stand beside it with no
+ * gap. The pill is a link, never a text field. Its wrapper is a `@container`: below 144px the pill
+ * reads its short words, below 104px the icon alone, the accessible name always the long ones. On the
+ * search page itself the home link comes back (the page has its own field) and the slot stays out of
+ * the cluster. Inside an area the bar draws neither logo nor pill, only the area's name, and the
+ * area's menu keeps the search among its shortcuts. Without a marked slot at the top (no `feed`
+ * module, or the administrator moved or hid it) the bar is the one with the logo.
  *
- * The geometry is chosen by `barSlots.length`, as plain string constants (no `cn`, so no class is
- * merged or reordered). With FOUR OR FEWER slots the classes are the ones the bar always had: `px-4`
- * and `gap-1` below 360px, `gap-3` from 360px. With FIVE OR MORE the dense ladder applies. Each
- * target stays 44px (`h-11 w-11`). The home link's width is
- * `W - 2 * padding - (n * 44 + 36 + n * gap)` (36 is the avatar ring):
+ * How many icons the bar draws (Phase 12.8, UI-D-923; 12.11-02). The default top row of a tenant is
+ * the search (the pill), Notificações and Mensagens plus the avatar: the Reels is a TAB and the Loja
+ * a bottom-bar tab (`withPhoneTabSlots`), so neither sits at the top. The "Menu do app" editor lets
+ * the administrator put at most two items of their own at the top, and `phoneChrome` appends after
+ * them every slot the saved menu does not name. So FIVE icons arise from a saved menu that names two
+ * top items and leaves one other top slot unnamed, and a sixth slot can exist only as the search
+ * itself, which is never drawn as an icon here: the bar never draws six icons.
+ *
+ * The geometry is chosen by the CLUSTER's length, as plain string constants (no `cn`, so no class is
+ * merged or reordered). With FOUR OR FEWER icons the padding is `px-4`; with FIVE OR MORE it is
+ * `px-2` below 360px (the dense ladder). Each target stays 44px (`h-11 w-11`). Beside the home link
+ * the gap is `gap-1` below 360px and `gap-3` from 360px (dense: 0, 4, 8 and 12px by width); beside
+ * the pill it is always 0.
+ *
+ * With the pill, its width is `W - 2 * padding - (n * 44 + 36)` (36 is the avatar ring), n being the
+ * cluster's icons:
+ *
+ * | W (px) | n = 2 | n = 3 | n = 4 | n = 5 |
+ * | ------ | ----- | ----- | ----- | ----- |
+ * | 320    | 164   | 120   | 76    | 48    |
+ * | 360    | 204   | 160   | 116   | 72    |
+ * | 390    | 234   | 190   | 146   | 102   |
+ *
+ * With the home link, its width is `W - 2 * padding - (n * 44 + 36 + n * gap)`:
  *
  * | W (px)     | padding | gap | n = 3 | n = 4 | n = 5 |
  * | ---------- | ------- | --- | ----- | ----- | ----- |
@@ -117,7 +144,8 @@ const slotLinkClasses =
  * wordmark drawn `object-contain` shrinks to about 48 x 11px at 320px, and a square logo stays whole.
  *
  * `data-shell-topbar` is what tokens.css hides while a full-screen surface declares
- * `data-shell-hide="chrome"` (the story viewer); `data-shell-brand` marks the home link for tests.
+ * `data-shell-hide="chrome"` (the story viewer); `data-shell-brand` marks the home link and
+ * `data-shell-search` the pill, for tests.
  *
  * Media chrome (UI-D-81): while the active nav entry declares `chrome: 'media'` the bar is not
  * rendered at all, so the video surface owns the top of the screen. The rule is declarative — it reads
@@ -147,8 +175,17 @@ export function TopBar({
   // 2026-10-28: a `phoneTab` slot (the Loja) is the BottomNav's; the bar and its menus leave it out.
   // 2026-11-05: the administrator may move items here, tabs included, or out (`phoneChrome`).
   const barSlots = phoneChrome(tabs ?? [], slots, layout).top;
-  // Phase 12.8 (UI-D-923): five or more slots take the dense ladder; four or fewer keep today's classes.
-  const dense = barSlots.length >= 5;
+  // 12.11-02 (UI-D-978): the slot the host marked as the search, while it is at the top of the phone.
+  // It leaves the icon cluster; the pill stands for it, except on the search page and in an area.
+  const searchSlot = barSlots.find((slot) => slot.search);
+  const cluster = searchSlot ? barSlots.filter((slot) => slot !== searchSlot) : barSlots;
+  const pill =
+    searchSlot?.search && !area && !isNavItemActive(pathname, searchSlot.href)
+      ? { href: searchSlot.href, words: searchSlot.search }
+      : null;
+  // Phase 12.8 (UI-D-923): five or more icons take the dense ladder; four or fewer keep today's classes.
+  const dense = cluster.length >= 5;
+  const clusterClasses = dense ? CLUSTER_CLASSES_DENSE : CLUSTER_CLASSES;
 
   // UI-D-423: the lookup reads the slots too, so a media entry that yielded its tab (Reels while
   // Cursos is a tab) still owns the screen when reached from its TopBar slot.
@@ -160,20 +197,50 @@ export function TopBar({
       className="fixed inset-x-0 top-0 z-50 border-b border-border bg-bg-secondary pt-[var(--safe-top)] md:hidden"
     >
       <div className={dense ? BAR_CLASSES_DENSE : BAR_CLASSES}>
-        <div className="flex min-w-0 items-center gap-2">
-          <Link href="/inicio" data-shell-brand className="flex h-11 min-w-11 items-center">
-            <TenantLogo logoUrl={brand.logoUrl} displayName={brand.displayName} size="topbar" />
-          </Link>
-          {area ? (
+        {pill ? (
+          // The container query's box has no padding, so 144px and 104px are the pill's outer width.
+          <div className="@container flex min-w-11 flex-1">
+            <Link
+              href={pill.href}
+              data-shell-search
+              aria-label={pill.words.label}
+              className={searchLinkClasses}
+            >
+              <span className="flex h-10 w-full items-center gap-2 rounded-full bg-bg-input px-3 text-sm text-text-secondary @max-[104px]:justify-center">
+                <Search aria-hidden size={20} strokeWidth={1.5} className="shrink-0" />
+                <span className="truncate @max-[144px]:hidden">{pill.words.label}</span>
+                <span className="hidden truncate @max-[144px]:inline @max-[104px]:sr-only">
+                  {pill.words.shortLabel}
+                </span>
+              </span>
+            </Link>
+          </div>
+        ) : area && searchSlot ? (
+          // UI-D-980: with search on, an area names itself alone, with no logo and no pill.
+          <div className="flex min-w-0 items-center gap-2">
             <span
               data-shell-area={area.key}
-              className="min-w-0 truncate text-sm font-semibold text-text-secondary"
+              className="min-w-0 truncate text-base font-bold leading-tight text-text"
             >
-              <span aria-hidden>{AREA_SEPARATOR}</span>
               {area.label}
             </span>
-          ) : null}
-        </div>
+          </div>
+        ) : (
+          <div className="flex min-w-0 items-center gap-2">
+            <Link href="/inicio" data-shell-brand className="flex h-11 min-w-11 items-center">
+              <TenantLogo logoUrl={brand.logoUrl} displayName={brand.displayName} size="topbar" />
+            </Link>
+            {area ? (
+              <span
+                data-shell-area={area.key}
+                className="min-w-0 truncate text-sm font-semibold text-text-secondary"
+              >
+                <span aria-hidden>{AREA_SEPARATOR}</span>
+                {area.label}
+              </span>
+            ) : null}
+          </div>
+        )}
 
         {area ? (
           <AreaMenu
@@ -184,8 +251,8 @@ export function TopBar({
             pathname={pathname}
           />
         ) : (
-          <div data-shell-slots className={dense ? CLUSTER_CLASSES_DENSE : CLUSTER_CLASSES}>
-            {barSlots.map((slot) => {
+          <div data-shell-slots className={pill ? CLUSTER_CLASSES_SEARCH : clusterClasses}>
+            {cluster.map((slot) => {
               const Icon = iconFor(slot.icon);
               const active = isNavSlotCurrent(pathname, slot);
               const count = slot.badge ? shown[slot.badge] : 0;

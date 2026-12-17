@@ -7,11 +7,14 @@ import {
   AppShell,
   buildNav,
   HomeSlots,
+  type NavArea,
   type NavLabels,
   type NavModule,
+  withAreas,
   withPhoneLayout,
   withPhoneTabSlots,
   withRailMainSlots,
+  withSearchEntry,
   withTabDots,
 } from '../ui';
 
@@ -1288,5 +1291,162 @@ describe('the chat slot with `matches` (12.11-01)', () => {
       'aria-current',
       'page',
     );
+  });
+});
+
+/**
+ * 12.11-02 (UI-D-978 to UI-D-980): the slot the host marked as the search is drawn by the phone's
+ * TopBar as a pill in the logo's place, never as an icon; without it the bar is the one with the logo.
+ */
+describe('the search pill (12.11-02)', () => {
+  const words = { label: 'Buscar na rede', shortLabel: 'Buscar' };
+  const slot = (
+    key: NavModule['key'],
+    href: string,
+    order: number,
+    extra: Partial<NonNullable<NavModule['nav']>> = {},
+  ): NavModule => ({
+    key,
+    nav: { placement: 'topbar', label: key, icon: 'search', href, order, ...extra },
+  });
+  const modules: NavModule[] = [
+    {
+      key: 'events',
+      nav: { label: 'Eventos', icon: 'calendar-days', href: '/eventos', order: 20 },
+    },
+    slot('store', '/loja', 5),
+    slot('stories', '/fotos', 6),
+    slot('feed', '/busca', 8),
+    slot('notifications', '/notificacoes', 10, { badge: 'unreadNotifications' }),
+    slot('chat', '/suporte', 20, { badge: 'unreadConversations' }),
+  ];
+  const base = () => buildNav(modules, labels);
+  const marked = () =>
+    withPhoneTabSlots(withSearchEntry(base(), 'feed', words), ['store', 'stories']);
+  const eventsArea: NavArea = {
+    key: 'events',
+    label: 'Eventos',
+    menuLabel: 'Menu de Eventos',
+    screens: [{ key: 'events-home', href: '/eventos', icon: 'calendar-days', label: 'Eventos' }],
+  };
+
+  const bar = (container: HTMLElement) =>
+    container.querySelector('[data-shell-topbar]') as HTMLElement;
+  const pill = (container: HTMLElement) =>
+    bar(container).querySelector('[data-shell-search]') as HTMLElement | null;
+  const cluster = (container: HTMLElement) =>
+    bar(container).querySelector('[data-shell-slots]') as HTMLElement;
+  const keys = (container: HTMLElement) =>
+    [...cluster(container).querySelectorAll('a[data-slot]')].map((a) =>
+      a.getAttribute('data-slot'),
+    );
+
+  it('draws the pill where the logo was, a named link to the search and never a field; the magnifier leaves the cluster', () => {
+    const { container } = render(shell({ nav: marked() }));
+    const link = pill(container) as HTMLElement;
+    expect(link.tagName).toBe('A');
+    expect(link).toHaveAttribute('href', '/busca');
+    expect(within(bar(container)).getByRole('link', { name: 'Buscar na rede' })).toBe(link);
+    expect(bar(container).querySelector('input')).toBeNull();
+    expect(link).toHaveClass('h-11', 'min-w-11');
+    expect(link.parentElement).toHaveClass('@container', 'flex-1', 'min-w-11');
+    expect(link.parentElement?.getAttribute('class')).not.toMatch(/(^| )p[xy]?-/);
+    expect(link.firstElementChild).toHaveClass('h-10', 'rounded-full', 'bg-bg-input', 'px-3');
+    // The long words from 144px, the short ones under it, visually hidden under 104px.
+    expect(within(link).getByText('Buscar na rede')).toHaveClass('truncate', '@max-[144px]:hidden');
+    expect(within(link).getByText('Buscar')).toHaveClass(
+      'hidden',
+      '@max-[144px]:inline',
+      '@max-[104px]:sr-only',
+    );
+    expect(bar(container).querySelector('[data-shell-brand]')).toBeNull();
+    expect(keys(container)).toEqual(['notifications', 'chat']);
+    expect(cluster(container).getAttribute('class')).toBe('flex shrink-0 items-center gap-0');
+    expect(cluster(container).parentElement?.getAttribute('class')).toBe(
+      'flex h-12 items-center justify-between px-4',
+    );
+    // The rail keeps the tenant and the desktop header keeps its lupa.
+    expect(container.querySelector('aside [data-shell-brand]')).not.toBeNull();
+    expect(container.querySelector('header[data-shell-header] a[data-slot="feed"]')).not.toBeNull();
+  });
+
+  it('keeps the unread badges on the icons beside the pill', () => {
+    const { container } = render(
+      shell({ nav: marked(), counters: { unreadNotifications: 120, unreadConversations: 0 } }),
+    );
+    expect(cluster(container).querySelector('a[data-slot="notifications"]')).toHaveTextContent(
+      '99+',
+    );
+  });
+
+  it.each([
+    ['moved to the bottom bar', { bar: ['feed'], top: [], hidden: [] }],
+    ['hidden', { bar: [], top: [], hidden: ['feed'] }],
+  ])('with the search slot %s the bar keeps the logo and draws no pill', (_name, layout) => {
+    const { container } = render(shell({ nav: withPhoneLayout(marked(), layout) }));
+    expect(pill(container)).toBeNull();
+    expect(bar(container).querySelector('[data-shell-brand]')).toHaveClass('min-w-11');
+    expect(keys(container)).toEqual(['notifications', 'chat']);
+    expect(cluster(container).getAttribute('class')).toBe(
+      'flex shrink-0 items-center gap-1 min-[360px]:gap-3',
+    );
+  });
+
+  it('on /busca (and under it) the logo stays and the magnifier still leaves the cluster', () => {
+    for (const pathname of ['/busca', '/busca/outra']) {
+      route.pathname = pathname;
+      const { container } = render(shell({ nav: marked() }));
+      expect(pill(container)).toBeNull();
+      expect(bar(container).querySelector('[data-shell-brand]')).not.toBeNull();
+      expect(bar(container).querySelector('a[data-slot="feed"]')).toBeNull();
+      expect(keys(container)).toEqual(['notifications', 'chat']);
+      expect(cluster(container).getAttribute('class')).toBe(
+        'flex shrink-0 items-center gap-1 min-[360px]:gap-3',
+      );
+      cleanup();
+    }
+  });
+
+  it('five icons beside the pill take the dense padding, which leaves it 48px at 320px', () => {
+    const nav = withPhoneLayout(withSearchEntry(base(), 'feed', words), {
+      bar: [],
+      top: ['store', 'stories', 'events'],
+      hidden: [],
+    });
+    const { container } = render(shell({ nav }));
+    expect(keys(container)).toEqual(['store', 'stories', 'events', 'notifications', 'chat']);
+    expect(pill(container)).not.toBeNull();
+    expect(cluster(container).parentElement?.getAttribute('class')).toBe(
+      'flex h-12 items-center justify-between px-2 min-[360px]:px-4',
+    );
+    expect(cluster(container).getAttribute('class')).toBe('flex shrink-0 items-center gap-0');
+    // 320 - 2 x 8 (padding) - 5 x 44 (icons) - 36 (avatar ring), with no gap anywhere.
+    expect(320 - 16 - 5 * 44 - 36).toBe(48);
+  });
+
+  it('UI-D-980: in an area the bar draws the area name alone and the menu keeps the search', () => {
+    route.pathname = '/eventos';
+    const { container } = render(shell({ nav: withAreas(marked(), [eventsArea]) }));
+    const name = bar(container).querySelector('[data-shell-area="events"]') as HTMLElement;
+    expect(name.textContent).toBe('Eventos');
+    expect(name).toHaveClass('text-base', 'font-bold', 'text-text', 'truncate');
+    expect(pill(container)).toBeNull();
+    expect(bar(container).querySelector('[data-shell-brand]')).toBeNull();
+    fireEvent.click(within(bar(container)).getByRole('button', { name: 'Menu de Eventos' }));
+    expect(bar(container).querySelector('[data-area-menu-panel] a[href="/busca"]')).not.toBeNull();
+  });
+
+  it('in an area without search the bar stays logo, separator and area', () => {
+    route.pathname = '/eventos';
+    const nav = withPhoneLayout(withAreas(marked(), [eventsArea]), {
+      bar: [],
+      top: [],
+      hidden: ['feed'],
+    });
+    const { container } = render(shell({ nav }));
+    const name = bar(container).querySelector('[data-shell-area="events"]') as HTMLElement;
+    expect(name.textContent).toBe('· Eventos');
+    expect(name).toHaveClass('text-sm', 'font-semibold', 'text-text-secondary');
+    expect(bar(container).querySelector('[data-shell-brand]')).not.toBeNull();
   });
 });

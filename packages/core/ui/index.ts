@@ -55,6 +55,7 @@ export {
   withPhoneLayout,
   withPhoneTabSlots,
   withRailMainSlots,
+  withSearchEntry,
   withTabDots,
   withTabOverrides,
 } from './nav';

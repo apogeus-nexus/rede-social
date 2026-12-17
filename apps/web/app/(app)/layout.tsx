@@ -9,6 +9,7 @@ import {
   withPhoneLayout,
   withPhoneTabSlots,
   withRailMainSlots,
+  withSearchEntry,
   withTabDots,
 } from '@rede-social/core/ui';
 import { CHAT_PERMISSIONS } from '@rede-social/module-chat/contracts';
@@ -151,33 +152,39 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // while `social` is on): decided from the permission DATA, never a role, and only its href and label change.
   // 12.11-01 (UI-D-977): the same call marks the slot current on both message paths, for every viewer, and
   // the desktop rail lists it under Principal after the Loja.
-  const nav = withConversationsDestination(
-    withPhoneLayout(
-      withPhoneTabSlots(
-        withRailMainSlots(
-          withAreas(
-            withCollapsingTabs(
-              withTabDots(
-                tabs,
-                Object.fromEntries(dots.map(([key, dot]) => [key, dot.description])),
+  // 12.11-02 (UI-D-978): the feed's slot is the app's search, so the phone's TopBar draws it as the
+  // "Buscar na rede" pill in the logo's place while it is at the top.
+  const nav = withSearchEntry(
+    withConversationsDestination(
+      withPhoneLayout(
+        withPhoneTabSlots(
+          withRailMainSlots(
+            withAreas(
+              withCollapsingTabs(
+                withTabDots(
+                  tabs,
+                  Object.fromEntries(dots.map(([key, dot]) => [key, dot.description])),
+                ),
+                Object.fromEntries(
+                  collapsingTabsFor(tabs.tabs).map((tab) => [
+                    tab.key,
+                    t('nav.backToTop', { tab: tab.label }),
+                  ]),
+                ),
               ),
-              Object.fromEntries(
-                collapsingTabsFor(tabs.tabs).map((tab) => [
-                  tab.key,
-                  t('nav.backToTop', { tab: tab.label }),
-                ]),
-              ),
+              areasFor([...tabs.tabs, ...tabs.topbar], (key) => tRoot(key), bootstrap),
             ),
-            areasFor([...tabs.tabs, ...tabs.topbar], (key) => tRoot(key), bootstrap),
+            RAIL_MAIN_SLOTS,
           ),
-          RAIL_MAIN_SLOTS,
+          PHONE_TAB_SLOTS,
         ),
-        PHONE_TAB_SLOTS,
+        savedPhoneLayout(branding),
       ),
-      savedPhoneLayout(branding),
+      bootstrap.permissions,
+      tRoot('chat.navConversations'),
     ),
-    bootstrap.permissions,
-    tRoot('chat.navConversations'),
+    'feed',
+    { label: tRoot('feed.searchBar.label'), shortLabel: tRoot('feed.searchBar.short') },
   );
   const dotBoundaries = dots.flatMap(([, dot]) => (dot.until ? [dot.until] : []));
 

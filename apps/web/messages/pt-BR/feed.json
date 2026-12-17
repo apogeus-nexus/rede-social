@@ -2,6 +2,10 @@
   "feed": {
     "region": "Feed principal",
     "nav": "Buscar",
+    "searchBar": {
+      "label": "Buscar na rede",
+      "short": "Buscar"
+    },
     "search": {
       "title": "Buscar",
       "back": "Voltar",
