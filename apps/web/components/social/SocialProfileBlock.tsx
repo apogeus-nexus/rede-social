@@ -37,13 +37,40 @@ type SocialProfileDataProps = Omit<SocialProfileBlockProps, 'permissions'> & {
  * button that then appears. A viewer without `chat.direct` gets one block, the Seguir button's.
  */
 export function SocialCountsSkeleton({
+  mode = 'member',
   canChat = false,
   postsCell = false,
 }: {
+  /** 12.11 (UI-D-1005): `own` draws the totals card's shape, at its height, and no action zone. */
+  mode?: 'member' | 'own';
   canChat?: boolean;
   /** 12.6 (UI-D-907): a third cell while the "Publicações" cell is expected, never a "0". */
   postsCell?: boolean;
 }) {
+  if (mode === 'own') {
+    return (
+      <div
+        aria-busy
+        className="flex flex-col gap-4 rounded-2xl border border-border bg-bg-secondary py-4"
+      >
+        {(postsCell ? [3, 2] : [2]).map((cells) => (
+          <div key={cells} className={`grid ${cells === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {[0, 1, 2].slice(0, cells).map((cell) => (
+              <div key={cell} className="flex min-h-11 flex-col items-center justify-center gap-1">
+                <span className="flex h-6 items-center">
+                  <Skeleton variant="text" width="2rem" className="h-4" />
+                </span>
+                <span className="flex h-4 items-center">
+                  <Skeleton variant="text" width="4rem" className="h-3" />
+                </span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <>
       <div
@@ -124,6 +151,13 @@ export async function SocialProfileData({
       viewerFollows={data.viewerFollows}
       {...(postsResult?.status === 'ok' ? { postCount: postsResult.count } : {})}
       {...(postsResult?.status === 'locked' ? { postsLocked: true } : {})}
+      // 12.11 (N8): what the publications received goes to the own profile only; absent is never a 0.
+      {...(mode === 'own' && postsResult?.status === 'ok'
+        ? {
+            ...(postsResult.likes === undefined ? {} : { likeCount: postsResult.likes }),
+            ...(postsResult.comments === undefined ? {} : { commentCount: postsResult.comments }),
+          }
+        : {})}
       canFollow={data.canFollow}
       canMessage={data.canMessage}
       blockedByViewer={data.blockedByViewer}
@@ -153,7 +187,13 @@ export function SocialProfileBlock({ permissions, ...rest }: SocialProfileBlockP
 
   return (
     <Suspense
-      fallback={<SocialCountsSkeleton canChat={canChat} postsCell={rest.postsCount === true} />}
+      fallback={
+        <SocialCountsSkeleton
+          mode={rest.mode ?? 'member'}
+          canChat={canChat}
+          postsCell={rest.postsCount === true}
+        />
+      }
     >
       <SocialProfileData {...rest} canChat={canChat} />
     </Suspense>

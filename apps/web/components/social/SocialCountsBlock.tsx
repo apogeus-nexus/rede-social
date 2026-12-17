@@ -38,6 +38,12 @@ export interface SocialCountsBlockProps {
    */
   postsLocked?: boolean;
   /**
+   * 12.11 (N8, UI-D-1005): likes and comments received on the person's own publications. Drawn in `own` mode only;
+   * absent when the API did not send them, and then the card has no such cell.
+   */
+  likeCount?: number;
+  commentCount?: number;
+  /**
    * 11-23 (D-720, D-722, UI-D-867): the finished facts of the social read, all optional because an API older
    * than the web does not send them (the zone then reads as the shipped one). The zone is driven by these and
    * by `canChat`, never by a role and never by a "blocked me" flag (T-11-03).
@@ -54,6 +60,9 @@ export interface SocialCountsBlockProps {
  * member's profile, the follow control beneath it. It is a client component only because the follower
  * count has to follow the server's answer to a follow without a reload: the control reports
  * `{ followerCount }` and the row re-renders.
+ *
+ * **The own profile is a card (12.11, UI-D-1005):** publications, likes and comments received, then the two linked
+ * cells as a second row. Another member's profile keeps the hairline row.
  *
  * **Counts are public, lists are private.** In `member` mode the cells are plain `div`s (no link, no
  * cursor); in `own` mode they link to `/perfil/seguidores` and `/perfil/seguindo`, which take no id
@@ -80,6 +89,8 @@ export function SocialCountsBlock({
   viewerFollows,
   postCount,
   postsLocked = false,
+  likeCount,
+  commentCount,
   canFollow,
   canMessage,
   blockedByViewer,
@@ -120,6 +131,23 @@ export function SocialCountsBlock({
   return (
     <div className="flex flex-col">
       <FollowCounts
+        card={own}
+        {...(own && likeCount !== undefined
+          ? {
+              likes: {
+                value: formatFollowCount(likeCount),
+                label: t('counts.likes', { count: likeCount }),
+              },
+            }
+          : {})}
+        {...(own && commentCount !== undefined
+          ? {
+              comments: {
+                value: formatFollowCount(commentCount),
+                label: t('counts.comments', { count: commentCount }),
+              },
+            }
+          : {})}
         {...(postsLocked
           ? {
               posts: {

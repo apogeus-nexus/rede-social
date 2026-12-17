@@ -94,10 +94,8 @@ function plural(message: string, count: number): string {
 /** `Seguir {name}` as the control's accessible name. */
 const followName = (name: string) => S.follow.ariaFollow.replace('{name}', name);
 
-/** The counts row of the viewer's own profile: three cells (Publicações, Seguidores, Seguindo). */
-const threeCellRow = (page: Page) => page.locator('div.grid.grid-cols-3.border-y');
-/** The admin's lone cell. */
-const loneCellRow = (page: Page) => page.locator('div.grid.grid-cols-1.border-y');
+/** The totals card of the viewer's own profile (12.11): publications first, then likes and comments. */
+const totalsCard = (page: Page) => page.locator('[data-slot="profile-totals"]');
 const tiles = (page: Page) => page.getByTestId('profile-post-tile');
 const gridSection = (page: Page) => page.getByTestId('profile-grid-section');
 
@@ -151,10 +149,10 @@ test.describe('12.6 profile grid - the publications grid on a phone', () => {
     await login(page, OWNER, SEED_PASSWORD, hosts.lab);
     await page.goto(`${hosts.lab}/perfil`);
 
-    // The counts row has three cells and the posts cell is the FIRST one, showing the live count (2).
-    const row = threeCellRow(page);
+    // The card: publications is the FIRST cell, showing the live count (2); the follow cells are the second row.
+    const row = totalsCard(page);
     await expect(row).toBeVisible();
-    const first = row.locator('> *').first();
+    const first = row.locator('> * > *').first();
     await expect(first).toContainText(plural(S.counts.posts, 2));
     await expect(first).toContainText('2');
 
@@ -210,18 +208,19 @@ test.describe('12.6 profile grid - the publications grid on a phone', () => {
     await expect(page.getByText(S.gridLock.title)).toHaveCount(0);
   });
 
-  test('3. the administrator /perfil shows the lone Publicações cell above the grid', async ({
+  test('3. the administrator /perfil shows the totals card with no follower cell above the grid', async ({
     page,
   }) => {
     await login(page, users.labAdmin, SEED_PASSWORD, hosts.lab);
     await page.goto(`${hosts.lab}/perfil`);
 
-    // The admin has no follower counts (D-467): one centred cell, no follower or following cell.
-    const cell = loneCellRow(page);
+    // The admin has no follower counts (D-467): publications, likes and comments, no follower or following cell.
+    const cell = totalsCard(page);
     await expect(cell).toBeVisible();
-    await expect(cell).toContainText(plural(S.counts.posts, 1));
+    await expect(cell.locator('> * > *')).toHaveCount(3);
+    await expect(cell.locator('> * > *').first()).toContainText(plural(S.counts.posts, 1));
     await expect(cell).not.toContainText(S.counts.following);
-    await expect(threeCellRow(page)).toHaveCount(0);
+    await expect(cell.getByRole('link')).toHaveCount(0);
 
     // The organization's posts are the admin's grid, directly under the cell.
     await expect(gridSection(page)).toBeVisible();
@@ -240,8 +239,7 @@ test.describe('12.6 profile grid - the publications grid on a phone', () => {
     await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
     await expect(gridSection(page)).toHaveCount(0);
     await expect(tiles(page)).toHaveCount(0);
-    await expect(threeCellRow(page)).toHaveCount(0);
-    await expect(loneCellRow(page)).toHaveCount(0);
+    await expect(totalsCard(page)).toHaveCount(0);
     await expect(page.getByText(P.grid.empty.own.title)).toHaveCount(0);
     await expect(page.getByLabel(P.grid.loading)).toHaveCount(0);
   });
@@ -273,7 +271,7 @@ test.describe('12.6 profile grid - the publications grid on a phone', () => {
     await login(page, DELETER, SEED_PASSWORD, hosts.lab);
     await page.goto(`${hosts.lab}/perfil`);
     await expect(tiles(page)).toHaveCount(1);
-    await expect(threeCellRow(page).locator('> *').first()).toContainText('1');
+    await expect(totalsCard(page).locator('> * > *').first()).toContainText('1');
 
     await tiles(page).first().click();
     await expect(page).toHaveURL(new RegExp(`/post/${deletablePostId}$`));
@@ -294,7 +292,7 @@ test.describe('12.6 profile grid - the publications grid on a phone', () => {
     await expect(page).toHaveURL(/\/perfil$/);
     await expect(tiles(page)).toHaveCount(0);
     await expect(page.getByText(P.grid.empty.own.title)).toBeVisible();
-    await expect(threeCellRow(page).locator('> *').first()).toContainText('0');
+    await expect(totalsCard(page).locator('> * > *').first()).toContainText('0');
   });
 
   test('7. UIC-22: at 320 and 390px the tiles measure about 105 and 129px and nothing scrolls sideways', async ({
