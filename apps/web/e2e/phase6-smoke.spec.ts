@@ -178,14 +178,17 @@ async function navLabels(page: Page): Promise<string[]> {
  * 2026-10-23 (the grouped desktop rail): the phone's tab names as the visible nav reads them — on
  * the desktop the home tab is "Feed" while the feed module is on, Perfil lives in the rail's account
  * card, not among its tabs, and with the store on the Loja closes the rail's navigation (the phone
- * keeps it a TopBar slot). The phone's BottomNav is unchanged.
+ * keeps it the bottom bar's last tab, since 2026-10-28). The phone's BottomNav closes with the
+ * apps square ("Apps"), the last link in it.
  */
 function navFor(
   page: Page,
   labels: string[],
   { feed = true, store = false }: { feed?: boolean; store?: boolean } = {},
 ): string[] {
-  if ((page.viewportSize()?.width ?? 0) < 768) return labels;
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    return [...labels, ...(store ? ['Loja'] : []), 'Apps'];
+  }
   return [
     ...labels
       .filter((label) => label !== 'Perfil')
@@ -284,7 +287,9 @@ test.describe('Phase 6 smoke — events, in both directions of its flag, and the
     // has the school on, so Cursos (Membros for a member) sits before Eventos; 2026-10-23: Reels
     // keeps its tab between them and the full row leaves Perfil to the desktop rail.
     expect(await navLabels(page)).toEqual(
-      navFor(page, ['Início', 'Comunidades', 'Membros', 'Reels', 'Eventos'], { store: true }),
+      navFor(page, ['Início', 'Comunidades', 'Ferramentas', 'Membros', 'Reels', 'Eventos'], {
+        store: true,
+      }),
     );
 
     // 2026-10-03 (replacing the D-202 Início card): the seeded in-progress event is an event to

@@ -41,7 +41,8 @@ import { ensureWorker } from './worker';
  * member bootstrap within the flags TTL → `/v1/feed` 200/404 → the home slot appearing and
  * disappearing — now runs through the PANEL on a real module, with no SQL shortcut. A provisioned
  * tenant gets every default module, so the nav reads
- * ['Início', 'Comunidades', 'Reels', 'Eventos', 'Perfil']: the FEED ships a home slot and no tab
+ * ['Início', 'Comunidades', 'Ferramentas', 'Reels', 'Eventos', 'Perfil'] (Ferramentas is the
+ * host's own tab, on every tenant; on the phone the apps square follows): the FEED ships a home slot and no tab
  * (D-55), `communities` ships a tab (D-40, 05-01), `reels` a tab that REQUIRES the feed
  * (D-121/D-123, 05.3-01) and `events` the Eventos tab (D-55, 06-01). With the feed off the Reels
  * tab therefore leaves too while its own flag stays on, and it returns with the feed — an
@@ -283,14 +284,17 @@ async function navLabels(page: Page): Promise<string[]> {
  * 2026-10-23 (the grouped desktop rail): the phone's tab names as the visible nav reads them — on
  * the desktop the home tab is "Feed" while the feed module is on, Perfil lives in the rail's account
  * card, not among its tabs, and with the store on the Loja closes the rail's navigation (the phone
- * keeps it a TopBar slot). The phone's BottomNav is unchanged.
+ * keeps it the bottom bar's last tab, since 2026-10-28). The phone's BottomNav closes with the
+ * apps square ("Apps"), the last link in it.
  */
 function navFor(
   page: Page,
   labels: string[],
   { feed = true, store = false }: { feed?: boolean; store?: boolean } = {},
 ): string[] {
-  if ((page.viewportSize()?.width ?? 0) < 768) return labels;
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    return [...labels, ...(store ? ['Loja'] : []), 'Apps'];
+  }
   return [
     ...labels
       .filter((label) => label !== 'Perfil')
@@ -655,7 +659,7 @@ test.describe('02-16 — Phase 2 smoke on a panel-provisioned throwaway tenant',
     // manifests' own entries, which every newly provisioned tenant gets with the default module set
     // (05-01, 05.3-01).
     expect(await navLabels(page)).toEqual(
-      navFor(page, ['Início', 'Comunidades', 'Reels', 'Eventos', 'Perfil']),
+      navFor(page, ['Início', 'Comunidades', 'Ferramentas', 'Reels', 'Eventos', 'Perfil']),
     );
     // RENDERED brand colour on the active item (02-14 alias scoping inside [data-brand-root]).
     await expect.poll(() => activeNavColor(page)).toBe(hexToRgb(PRIMARY_2));
@@ -811,7 +815,7 @@ test.describe('02-16 — Phase 2 smoke on a panel-provisioned throwaway tenant',
       expect(await modulesOf()).toContain('feed');
       expect((await feedApi()).status).toBe(200);
       expect(await navLabels(memberPage)).toEqual(
-        navFor(memberPage, ['Início', 'Comunidades', 'Reels', 'Eventos', 'Perfil']),
+        navFor(memberPage, ['Início', 'Comunidades', 'Ferramentas', 'Reels', 'Eventos', 'Perfil']),
       );
 
       // (b) Panel path: Feed off → the stored flag, the member's bootstrap, the API and the home
@@ -838,7 +842,9 @@ test.describe('02-16 — Phase 2 smoke on a panel-provisioned throwaway tenant',
       // D-121: the feed-requiring Reels tab left with the feed; its own flag was never touched.
       // With the feed off the desktop's home tab keeps the name "Início" (no feed behind it).
       expect(await navLabels(memberPage)).toEqual(
-        navFor(memberPage, ['Início', 'Comunidades', 'Eventos', 'Perfil'], { feed: false }),
+        navFor(memberPage, ['Início', 'Comunidades', 'Ferramentas', 'Eventos', 'Perfil'], {
+          feed: false,
+        }),
       );
       expect(await getTenantModuleFlag(slug, 'reels')).toBe(true);
       await expect(visibleNav(memberPage).getByRole('link', { name: 'Feed' })).toHaveCount(0);
@@ -856,7 +862,7 @@ test.describe('02-16 — Phase 2 smoke on a panel-provisioned throwaway tenant',
       await memberPage.goto(`${origin}/inicio`);
       await expect(feedRegion(memberPage)).toBeVisible();
       expect(await navLabels(memberPage)).toEqual(
-        navFor(memberPage, ['Início', 'Comunidades', 'Reels', 'Eventos', 'Perfil']),
+        navFor(memberPage, ['Início', 'Comunidades', 'Ferramentas', 'Reels', 'Eventos', 'Perfil']),
       );
     } finally {
       await setTenantModuleFlag(slug, 'feed', true);

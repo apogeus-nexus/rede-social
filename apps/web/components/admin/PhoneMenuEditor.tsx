@@ -102,6 +102,8 @@ export function PhoneMenuEditor({
   const [pending, setPending] = useState(false);
   /** The refusal or failure sentence of the footer row, or `null` (`role="alert"`). */
   const [failure, setFailure] = useState<string | null>(null);
+  /** A save stopped because the bar holds more than the rules take. */
+  const [overRefused, setOverRefused] = useState(false);
   /** The item whose button must hold the focus once a keyboard move has re-rendered. */
   const refocus = useRef<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -114,6 +116,13 @@ export function PhoneMenuEditor({
   });
 
   const byKey = new Map(items.map((item) => [item.key, item]));
+  // The shell's own menu may draw more items than a saved one may hold (the contract's limit), so the
+  // bar can open over it: the editor says so, and how many to take out. The sentence follows the draft.
+  const barOver =
+    bar.length > PHONE_BAR_MAX
+      ? t('barOver', { max: PHONE_BAR_MAX, count: bar.length - PHONE_BAR_MAX })
+      : null;
+  const alert = failure ?? (overRefused ? barOver : null);
   const hidden = items
     .map((item) => item.key)
     .filter((key) => !bar.includes(key) && !top.includes(key) && !unnamed.includes(key));
@@ -190,11 +199,13 @@ export function PhoneMenuEditor({
   const save = async () => {
     if (pending) return;
     setFailure(null);
+    setOverRefused(false);
     // The items the shell knows and the draft leaves out of both bars: only known keys are sent.
     const menu: PhoneMenu = { bar: [...bar], top: [...top], hidden };
     // The shared rules stop a menu the API would refuse (a stale layout; the buttons never allow one).
     if (!isDefault && validatePhoneMenu(menu) !== null) {
-      setFailure(t('errors.rules'));
+      if (barOver) setOverRefused(true);
+      else setFailure(t('errors.rules'));
       return;
     }
     setPending(true);
@@ -349,6 +360,11 @@ export function PhoneMenuEditor({
           <p className="text-xs font-semibold text-text">
             {`${t('bar')} · ${t('barCount', { n: bar.length, max: PHONE_BAR_MAX })}`}
           </p>
+          {barOver ? (
+            <p data-testid="menu-bar-over" className="text-xs font-normal text-danger">
+              {barOver}
+            </p>
+          ) : null}
           <p className="text-xs font-normal text-text-tertiary">{t('barHelp')}</p>
           <p className="mt-2 text-xs font-semibold text-text">
             {`${t('top')} · ${t('topCount', { n: top.length, max: PHONE_TOP_MAX })}`}
@@ -441,9 +457,9 @@ export function PhoneMenuEditor({
 
       <div className="flex flex-col gap-3 px-4 pb-6 md:px-0">
         <p className="text-xs font-normal text-text-tertiary">{t('scope')}</p>
-        {failure ? (
+        {alert ? (
           <p role="alert" className="text-sm font-normal text-danger">
-            {failure}
+            {alert}
           </p>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-2">

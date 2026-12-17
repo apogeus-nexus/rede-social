@@ -38,10 +38,18 @@ const lookup = (ns: string, key: string, values?: Record<string, unknown>) => {
   return String(raw ?? key).replace(/\{(\w+)\}/g, (_, name) => String(values?.[name] ?? ''));
 };
 
-vi.mock('next-intl', () => ({
-  useTranslations: (ns: string) => (key: string, values?: Record<string, unknown>) =>
-    lookup(ns, key, values),
-}));
+// The real formatter, so a plural sentence (`barOver`) reads as the administrator sees it.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl');
+  return {
+    useTranslations: (namespace: string) =>
+      createTranslator({
+        locale: 'pt-BR',
+        messages: { admin } as never,
+        namespace: namespace as never,
+      }),
+  };
+});
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@rede-social/ui', async (orig) => ({
   ...(await orig<typeof import('@rede-social/ui')>()),
@@ -437,5 +445,77 @@ describe('PhoneMenuEditor, the lupa row and its preview chip (UIC-38 to UIC-46)'
 
   it('the catalog sentence is exact', () => {
     expect(lookup('admin.menu', 'unnamedNote')).toBe(NOTE);
+  });
+});
+
+/**
+ * The shell's own menu may draw more items than a saved menu may hold (a school with every module and
+ * Ferramentas has seven): the editor says so, and how many to take out, before and at Save.
+ */
+describe('PhoneMenuEditor with more bar items than the rules take', () => {
+  const TOOLS = { key: 'tools', label: 'Ferramentas', icon: 'wrench' };
+  const EXTRA = { key: 'reels', label: 'Reels', icon: 'film' };
+  const SEVEN_ITEMS = [...ITEMS_LUPA, TOOLS];
+  const SEVEN = {
+    bar: ['home', 'communities', 'tools', 'events', 'feed', 'store', 'profile'],
+    top: [] as string[],
+  };
+  const over = (count: string) =>
+    `A barra passou de 6 itens. Para salvar mudanças, tire ${count} da barra.`;
+
+  /** A change that leaves the bar as long as it was: Comunidades one place to the right. */
+  const reorder = () => {
+    const button = document.querySelector('[data-menu-item="communities"] button') as HTMLElement;
+    fireEvent.keyDown(button, { key: 'ArrowRight' });
+  };
+  const seven = () => setup({ items: SEVEN_ITEMS, defaults: SEVEN, initial: SEVEN });
+
+  it('opens saying how many to take out', () => {
+    seven();
+    expect(screen.getByTestId('menu-bar-over').textContent).toBe(over('1 item'));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('counts in the plural with two over', () => {
+    const eight = { bar: [...SEVEN.bar, 'reels'], top: [] as string[] };
+    setup({ items: [...SEVEN_ITEMS, EXTRA], defaults: eight, initial: eight });
+    expect(screen.getByTestId('menu-bar-over').textContent).toBe(over('2 itens'));
+  });
+
+  it('a change and Save call neither action and show that sentence, not the rules one', async () => {
+    const { onSave, onClear } = seven();
+    reorder();
+    await act(async () => fireEvent.click(saveButton()));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClear).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(over('1 item'));
+  });
+
+  it('once one item is hidden the sentence goes and Save sends six', async () => {
+    const { onSave } = seven();
+    reorder();
+    await act(async () => fireEvent.click(saveButton()));
+    place('tools', 'hidden');
+    expect(screen.queryByTestId('menu-bar-over')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => fireEvent.click(saveButton()));
+    // Comunidades had swapped places with Ferramentas, which is now out of the bar.
+    expect(onSave).toHaveBeenCalledWith({
+      bar: ['home', 'communities', 'events', 'feed', 'store', 'profile'],
+      top: [],
+      hidden: ['tools'],
+    });
+  });
+
+  it('"Restaurar o padrão" over a saved six clears it, though the shell\'s own menu has seven', async () => {
+    const six = { bar: SEVEN.bar.filter((key) => key !== 'tools'), top: [] as string[] };
+    const { onSave, onClear } = setup({ items: SEVEN_ITEMS, defaults: SEVEN, initial: six });
+    expect(screen.queryByTestId('menu-bar-over')).toBeNull();
+    fireEvent.click(screen.getByTestId('menu-restore'));
+    expect(screen.getByTestId('menu-bar-over').textContent).toBe(over('1 item'));
+    await act(async () => fireEvent.click(saveButton()));
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

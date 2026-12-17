@@ -93,12 +93,12 @@ const bellSlot = (page: Page) =>
  * declares `yieldsTabTo: ['courses']`, which says the row is full while the school is on.
  * **2026-10-23:** a full row no longer moves Reels to the TopBar: Reels KEEPS its tab and the kernel
  * Perfil turns rail-only. On rede-demo (school on) the phone's BottomNav reads Início · Comunidades
- * · Cursos (Membros for a member) · Reels · Eventos, with Perfil's door the TopBar avatar beside Loja,
- * Notificações and Mensagens; the desktop rail reads the same tabs plus Perfil (and, since 12.11,
- * ends Loja, Mensagens), and the desktop shortcuts (the rail's bottom group, the desktop header's
+ * · Ferramentas · Cursos (Membros for a member) · Reels · Eventos · Loja and then the apps square,
+ * with Perfil's door the TopBar avatar beside Notificações and Mensagens; the desktop rail reads the
+ * same tabs plus Perfil (and, since 12.11, ends Loja, Mensagens), and the desktop shortcuts (the rail's bottom group, the desktop header's
  * since 2026-10-26) have no Reels.
- * rede-lab (school off) is the D-401 control: Início · Reels · Eventos · Perfil on
- * both chromes, exactly as before the phase. The two seed
+ * rede-lab (school off) is the D-401 control: Início · Ferramentas · Reels · Eventos · Perfil on
+ * both chromes (the phone adds the apps square). The two seed
  * tenants therefore differ HERE as well — which makes this assertion a second witness for the
  * module flags rather than the sameness it used to be. What still separates the two tenants in
  * every other respect is what the rest of this file measures: the brand token, the logo, the
@@ -159,7 +159,7 @@ function navFor(
     chat = false,
   }: { feed?: boolean; explore?: boolean; store?: boolean; chat?: boolean } = {},
 ) {
-  if (mobile) return labels;
+  if (mobile) return [...labels, ...(store ? [storeMessages.store.nav] : []), 'Apps'];
   return [
     ...labels
       .filter((label) => label !== 'Perfil')
@@ -250,13 +250,14 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     // 05-01 / 06-01 / 08.5-11: rede-demo has the `communities` (order 20), `courses` and `reels`
     // (order 30 both, key order puts Cursos first) and `events` (order 40) tabs between the two
     // kernel entries. 2026-10-23: the row is full (Reels declares `yieldsTabTo: ['courses']`), so
-    // Reels keeps its tab and Perfil is the rail's alone: the phone's BottomNav ends at Eventos. The
-    // lab case below reads Início · Reels · Eventos · Perfil — the difference is the communities and
-    // courses flags, rendered. The store and the chat are on here, so the desktop rail ends at the
+    // Reels keeps its tab and Perfil is the rail's alone. The host's Ferramentas sits after
+    // Comunidades. The phone's BottomNav goes on to the Loja (2026-10-28) and the apps square. The
+    // lab case below reads Início · Ferramentas · Reels · Eventos · Perfil — the difference is the
+    // communities and courses flags, rendered. The store and the chat are on here, so the desktop rail ends at the
     // Loja and then Mensagens; `social` is off, so no Explorar. A count suffix after a comma is a
     // row's state, not its name.
     expect((await navLinkNames(nav)).map((name) => name.split(',')[0])).toEqual(
-      navFor(mobile, ['Início', 'Comunidades', MEMBROS, REELS, 'Eventos'], {
+      navFor(mobile, ['Início', 'Comunidades', 'Ferramentas', MEMBROS, REELS, 'Eventos'], {
         store: true,
         chat: true,
       }),
@@ -329,10 +330,11 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     // 08.5-11 (D-401): the school is OFF here, so this bar is exactly the pre-08.5 one: Reels is
     // still a tab, no Cursos tab, and no Reels slot in the TopBar or the desktop shortcuts. The
     // row is not full, so Perfil stays in the phone's BottomNav too (2026-10-23). `social` is on:
-    // Explorar (12.11-03) closes the desktop rail and is a top icon on the phone, so the bottom bar
-    // is unchanged.
+    // Explorar (12.11-03) closes the desktop rail and is a top icon on the phone, so it is not in
+    // the bottom bar. Ferramentas sits after Início (no Comunidades here) and the phone's bar closes
+    // with the apps square.
     expect(await navLinkNames(nav)).toEqual(
-      navFor(mobile, ['Início', REELS, 'Eventos', 'Perfil'], { explore: true }),
+      navFor(mobile, ['Início', 'Ferramentas', REELS, 'Eventos', 'Perfil'], { explore: true }),
     );
     await expect(page.locator('a[data-slot="explore"]:visible')).toHaveAttribute(
       'href',

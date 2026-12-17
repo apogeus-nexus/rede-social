@@ -56,6 +56,9 @@ const REQUIRED_KEYS = [
   // Phase 12.11 (D-986): Explorar, a page of its own since then. Session, permissions and the feed
   // are read per request.
   '/(app)/explorar/page',
+  // Ferramentas and Apps (coming soon): both read the session per request.
+  '/(app)/ferramentas/page',
+  '/(app)/apps/page',
   '/(app)/configuracoes/page',
   '/(app)/perfil/page',
   '/(app)/perfil/insights/page',

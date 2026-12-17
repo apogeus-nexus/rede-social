@@ -132,6 +132,7 @@
       "locked": "Início fica sempre na barra.",
       "profileNote": "O Perfil também abre pela foto no topo.",
       "unnamedNote": "Aparece no topo até você escolher um lugar.",
+      "barOver": "A barra passou de {max} itens. Para salvar mudanças, tire {count, plural, one {# item} other {# itens}} da barra.",
       "barFull": "A barra já tem {max} itens.",
       "barMin": "A barra precisa de pelo menos {min} itens.",
       "topFull": "O topo já tem {max} itens extras.",

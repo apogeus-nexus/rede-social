@@ -91,14 +91,17 @@ async function navLabels(page: Page): Promise<string[]> {
  * 2026-10-23 (the grouped desktop rail): the phone's tab names as the visible nav reads them — on
  * the desktop the home tab is "Feed" while the feed module is on, Perfil lives in the rail's account
  * card, not among its tabs, and with the store on the Loja closes the rail's navigation (the phone
- * keeps it a TopBar slot). The phone's BottomNav is unchanged.
+ * keeps it the bottom bar's last tab, since 2026-10-28). The phone's BottomNav closes with the
+ * apps square ("Apps"), the last link in it.
  */
 function navFor(
   page: Page,
   labels: string[],
   { feed = true, store = false }: { feed?: boolean; store?: boolean } = {},
 ): string[] {
-  if ((page.viewportSize()?.width ?? 0) < 768) return labels;
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    return [...labels, ...(store ? ['Loja'] : []), 'Apps'];
+  }
   return [
     ...labels
       .filter((label) => label !== 'Perfil')
@@ -158,7 +161,9 @@ test.describe('Phase 4 smoke — the feed, in both directions of its module flag
     // keeps its tab and the kernel Perfil is the desktop rail's alone (the phone's door is the
     // TopBar avatar).
     expect(await navLabels(page)).toEqual(
-      navFor(page, ['Início', 'Comunidades', 'Membros', 'Reels', 'Eventos'], { store: true }),
+      navFor(page, ['Início', 'Comunidades', 'Ferramentas', 'Membros', 'Reels', 'Eventos'], {
+        store: true,
+      }),
     );
     // The feed still ships no tab of its own (D-55): on the phone no "Feed" link at all; on the
     // desktop (2026-10-23) the HOME tab is named "Feed" and leads to /inicio — the only one.
@@ -191,7 +196,9 @@ test.describe('Phase 4 smoke — the feed, in both directions of its module flag
     await expect(page.getByText(APP.home.soonTitle, { exact: true })).toBeVisible();
     // This throwaway tenant has no `reels` row at all, so D-121's `requires` is not what keeps the
     // Reels tab away here (05.3-09 proves that on its own tenant). The feed is off: "Início".
-    expect(await navLabels(page)).toEqual(navFor(page, ['Início', 'Perfil'], { feed: false }));
+    expect(await navLabels(page)).toEqual(
+      navFor(page, ['Início', 'Ferramentas', 'Perfil'], { feed: false }),
+    );
 
     // The module-disabled rule, across the routes a member could reach: 404 MODULE_DISABLED on all
     // of them. A 403 anywhere here would tell a member the feature exists and is being withheld.
@@ -237,7 +244,7 @@ test.describe('Phase 4 smoke — the feed, in both directions of its module flag
     await expect(page.getByText(APP.home.soonTitle, { exact: true })).toHaveCount(0);
     // Still no tab: turning the module on adds a slot, never a navigation entry (D-55). The
     // throwaway tenant has no `reels` row, so no Reels tab either (not D-121's doing).
-    expect(await navLabels(page)).toEqual(navFor(page, ['Início', 'Perfil']));
+    expect(await navLabels(page)).toEqual(navFor(page, ['Início', 'Ferramentas', 'Perfil']));
   });
 
   test('4. the deleted reference module leaves no trace a browser or an API client can see (D-19)', async ({
@@ -259,7 +266,9 @@ test.describe('Phase 4 smoke — the feed, in both directions of its module flag
     // assertion about the DELETED module rather than about a nav that happens to be kernel-only.
     // 2026-10-23: the full row keeps Reels as a tab and leaves Perfil to the desktop rail.
     expect(await navLabels(page)).toEqual(
-      navFor(page, ['Início', 'Comunidades', 'Membros', 'Reels', 'Eventos'], { store: true }),
+      navFor(page, ['Início', 'Comunidades', 'Ferramentas', 'Membros', 'Reels', 'Eventos'], {
+        store: true,
+      }),
     );
     await expect(page.locator('#exemplo')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Exemplo', exact: true })).toHaveCount(0);
