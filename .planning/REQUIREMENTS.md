@@ -746,7 +746,7 @@ Added by Phase 12.11 planning (2026-12-17). The screen items of the owner's chan
 - [x] **AJU-07**: the Mensagens screens have no visible title or subtitle, keeping a screen-reader heading *(UI-D-986)*
 - [x] **AJU-08**: the staff see every support case with photo, name, number, subject, last message, status and date, under today's filters *(UI-D-987, UI-D-988)*
 - [x] **AJU-09**: a member sees only their own conversations with "Suporte" pinned first; no Equipe tab is shown *(UI-D-989, UI-D-990)*
-- [ ] **AJU-10**: an event manager can mark "Destacar este evento"; the mark is stored per tenant and only managers write it *(D-987; UI-D-998)*
+- [x] **AJU-10**: an event manager can mark "Destacar este evento"; the mark is stored per tenant and only managers write it *(D-987; UI-D-998)*
 - [ ] **AJU-11**: Events opens with an automatic carousel of featured events with date, category, name, place, price, sign-up button, position mark and pause; with none featured there is no carousel *(D-987; UI-D-995..UI-D-997)*
 - [x] **AJU-12**: Events shows three exclusive lists: Meus eventos, Próximos eventos, Eventos anteriores *(UI-D-990, UI-D-991)*
 - [x] **AJU-13**: category, name, place and value sit below the cover; the date (with start hour) or state stays over the image *(UI-D-992..UI-D-994)*
@@ -1687,7 +1687,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AJU-07 | Phase 12.11 (plan 01) | Complete |
 | AJU-08 | Phase 12.11 (plan 01) | Complete |
 | AJU-09 | Phase 12.11 (plan 01) | Complete |
-| AJU-10 | Phase 12.11 (plan 07) | Pending |
+| AJU-10 | Phase 12.11 (plan 07) | Complete |
 | AJU-11 | Phase 12.11 (plan 08) | Pending |
 | AJU-12 | Phase 12.11 (plan 04) | Complete |
 | AJU-13 | Phase 12.11 (plan 04) | Complete |
