@@ -144,6 +144,22 @@ async function updatedAtOf(eventId: string): Promise<string | undefined> {
   return row?.updated_at;
 }
 
+async function featuredOf(eventId: string): Promise<boolean | undefined> {
+  const [row] = await adminSql<{ featured: boolean }[]>`
+    select featured from public.events where id = ${eventId}::uuid`;
+  return row?.featured;
+}
+
+/** The reminder jobs armed for one event, as the queue stores them. */
+async function reminderJobsOf(eventId: string) {
+  const rows = await adminSql<{ id: string; state: string; start_after: string }[]>`
+    select id::text as id, state::text as state, start_after::text as start_after
+      from pgboss.job_common
+     where name = 'events.reminder' and data->>'eventId' = ${eventId}
+     order by id`;
+  return [...rows];
+}
+
 /** Every upcoming item the MEMBER sees, walked with the returned cursors. */
 async function memberUpcoming(): Promise<EventSummary[]> {
   const seen: EventSummary[] = [];
@@ -877,5 +893,68 @@ describe('events admin', () => {
     expect(((await detail.json()) as EventSummary).featured).toBe(true);
     const edit = (await (await editRead(created.id)).json()) as EventEdit;
     expect(edit.featured).toBe(true);
+  });
+
+  it('19. keep-on-omit: a PUT without the key keeps the mark, an explicit false clears it, an explicit true sets it again (D-987)', async () => {
+    const body = inPerson('destaque mantido', 6);
+    const created = await create({ ...body, featured: true });
+
+    const renamed = await put(created.id, { ...body, title: `${body.title} renomeado` });
+    expect(renamed.status).toBe(200);
+    expect(((await renamed.json()) as EventSummary).featured).toBe(true);
+    expect(await featuredOf(created.id)).toBe(true);
+
+    const cleared = await put(created.id, { ...body, featured: false });
+    expect(cleared.status).toBe(200);
+    expect(((await cleared.json()) as EventSummary).featured).toBe(false);
+    expect(await featuredOf(created.id)).toBe(false);
+
+    const marked = await put(created.id, { ...body, featured: true });
+    expect(((await marked.json()) as EventSummary).featured).toBe(true);
+    expect(await featuredOf(created.id)).toBe(true);
+  });
+
+  it('20. create default: an event created without the key is not featured', async () => {
+    const created = await create(inPerson('sem destaque', 6));
+    expect(created.featured).toBe(false);
+    expect(await featuredOf(created.id)).toBe(false);
+  });
+
+  it('21. a member cannot write the mark: create and PUT with `featured` are 403 and nothing changes (T-12.11-19)', async () => {
+    const body = inPerson('destaque de membro', 6);
+    const created = await create(body);
+    const before = await updatedAtOf(created.id);
+
+    const posted = await request('/v1/events', tokens.demoMember, {
+      method: 'POST',
+      body: JSON.stringify({ ...inPerson('criado por membro', 6), featured: true }),
+    });
+    expect(posted.status).toBe(403);
+    const written = await put(created.id, { ...body, featured: true }, tokens.demoMember);
+    expect(written.status).toBe(403);
+
+    expect(await featuredOf(created.id)).toBe(false);
+    expect(await updatedAtOf(created.id)).toBe(before);
+    const [row] = await adminSql<{ total: number }[]>`
+      select count(*)::int as total from public.events
+       where title = ${`${TEST_TITLE_PREFIX} criado por membro`}`;
+    expect(row?.total).toBe(0);
+  });
+
+  it('22. changing only the mark is a real change that leaves the reminder jobs as they were', async () => {
+    const body = inPerson('destaque e lembretes', 7);
+    const created = await create(body);
+    const armed = await reminderJobsOf(created.id);
+    expect(armed).toHaveLength(2);
+    const before = updates.length;
+
+    expect((await put(created.id, { ...body, featured: true })).status).toBe(200);
+    await settle();
+
+    expect(await featuredOf(created.id)).toBe(true);
+    expect(await reminderJobsOf(created.id)).toEqual(armed);
+    const emitted = updates.slice(before).filter((event) => event.eventId === created.id);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]?.timesChanged).toBe(false);
   });
 });
