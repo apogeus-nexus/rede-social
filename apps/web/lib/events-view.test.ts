@@ -286,11 +286,11 @@ function detail(overrides: Partial<EventDetail> = {}): EventDetail {
   };
 }
 
-describe('the two galleries — "Meus eventos" and "Outros eventos"', () => {
+describe('the three galleries — "Meus eventos", "Próximos eventos" and "Eventos anteriores"', () => {
   const before = at('2026-10-01T12:00:00Z');
   const checkedIn = '2026-09-20T21:30:00.000000Z';
 
-  it('12. mine: the viewer’s events to come, then the ended ones they checked in to; others: the rest, in the API order', () => {
+  it('12. mine: the viewer’s events to come, then the ended ones they checked in to; upcoming and past: the rest, in the API order', () => {
     const going = event({ id: 'going', viewerStatus: 'going' });
     const open = event({ id: 'open' });
     const here = event({ id: 'here', viewerStatus: 'checked_in', viewerCheckedInAt: checkedIn });
@@ -307,19 +307,26 @@ describe('the two galleries — "Meus eventos" and "Outros eventos"', () => {
     const missed = event({ id: 'missed', viewerStatus: 'going' });
     const pastOpen = event({ id: 'past-open' });
 
-    const { mine, others } = splitEventSections(
+    const lists = splitEventSections(
       [going, open, here, declined, called],
       [attended, missed, pastOpen],
     );
-    expect(mine.map((item) => item.id)).toEqual(['going', 'here', 'called-off', 'attended']);
-    expect(others.map((item) => item.id)).toEqual(['open', 'declined', 'missed', 'past-open']);
+    expect(lists.mine.map((item) => item.id)).toEqual(['going', 'here', 'called-off', 'attended']);
+    expect(lists.upcoming.map((item) => item.id)).toEqual(['open', 'declined']);
+    expect(lists.past.map((item) => item.id)).toEqual(['missed', 'past-open']);
+    // Exclusive (UI-D-991): every event in exactly one list, the attended ended one and the cancelled
+    // one the viewer answered included.
+    const ids = [...lists.mine, ...lists.upcoming, ...lists.past].map((item) => item.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(8);
 
     const views = eventSectionsView(
-      { upcoming: [going, open], past: [attended] },
+      { upcoming: [going, open], past: [attended, pastOpen] },
       { tz: SP, nowMs: before, t },
     );
     expect(views.mine.map((card) => card.badge.kind)).toEqual(['registered', 'participated']);
-    expect(views.others.map((card) => card.badge)).toEqual([{ kind: 'date', label: '12 OUT' }]);
+    expect(views.upcoming.map((card) => card.badge)).toEqual([{ kind: 'date', label: '12 OUT' }]);
+    expect(views.past.map((card) => card.id)).toEqual(['past-open']);
   });
 
   it('13. a card composes href, name, alt, category, place, pill, note and grayscale from one instant', () => {

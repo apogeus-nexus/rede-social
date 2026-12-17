@@ -14,10 +14,10 @@ import { refreshEventSectionsAction } from './actions';
 export interface EventsSectionsProps {
   /** The galleries the SERVER rendered, already formatted; `null` when it could not read them. */
   initial: EventSectionsView | null;
-  /** The tenant's display name, in the "Outros eventos" empty state. */
+  /** The tenant's display name, in the "Próximos eventos" empty state. */
   tenantName: string;
   /**
-   * The composed `events.event.manage` permission (06-04): the "Outros eventos" empty state then
+   * The composed `events.event.manage` permission (06-04): the "Próximos eventos" empty state then
    * speaks to the manager and carries the "Criar evento" link (D-77).
    */
   canManage?: boolean;
@@ -112,7 +112,7 @@ function Gallery({
   empty,
   action,
 }: {
-  section: 'mine' | 'others';
+  section: 'mine' | 'upcoming' | 'past';
   title: string;
   subtitle: string;
   cards: EventCardView[];
@@ -175,7 +175,7 @@ function Gallery({
  * tags of every tagged card. `null` (no island) for a page with no such card, so no timer is mounted.
  */
 function boundaryRefreshFor(sections: EventSectionsView): ReactNode {
-  const cards = [...sections.mine, ...sections.others];
+  const cards = [...sections.mine, ...sections.upcoming, ...sections.past];
   const soon = cards.flatMap((card) =>
     card.countdown?.kind === 'opening' ? [card.countdown] : [],
   );
@@ -222,14 +222,16 @@ export function EventsSkeleton({ headers }: { headers: { title: string; subtitle
 }
 
 /**
- * The `/eventos` body (2026-10-03, the REINE prototype): two galleries, "Meus eventos" (the events
- * the member is in, then the ones they took part in) and "Outros eventos" (the rest, the ones to come
- * first). It receives FINISHED card views from the server (the page and the refresh action): no
- * instant is formatted and no clock is read here (UI-D-203), and the order is the server's.
+ * The `/eventos` body (2026-10-03, the REINE prototype; 12.11-04, UI-D-991): three exclusive
+ * galleries, "Meus eventos" (the events the member is in, then the ones they took part in),
+ * "Próximos eventos" (the other ones to come) and "Eventos anteriores" (the other ended ones, drawn
+ * only when there is one). It receives FINISHED card views from the server (the page and the refresh
+ * action): no instant is formatted and no clock is read here (UI-D-203), and the order is the
+ * server's.
  *
- * States: the galleries (each with its own empty card), and an unreadable first load (the generic
- * error card with a retry). A pull refreshes both galleries at once; a failed refresh keeps what is
- * on screen.
+ * States: the galleries ("Meus" and "Próximos" each with their own empty card), and an unreadable
+ * first load (the generic error card with a retry). A pull refreshes the three at once; a failed
+ * refresh keeps what is on screen.
  */
 export function EventsSections({
   initial,
@@ -295,18 +297,18 @@ export function EventsSections({
           }
         />
         <Gallery
-          section="others"
-          title={t('sections.others.title')}
-          subtitle={t('sections.others.subtitle')}
-          cards={sections.others}
+          section="upcoming"
+          title={t('sections.upcoming.title')}
+          subtitle={t('sections.upcoming.subtitle')}
+          cards={sections.upcoming}
           empty={
             <GalleryEmpty
-              testId="events-empty-others"
-              title={t('sections.others.emptyTitle')}
+              testId="events-empty-upcoming"
+              title={t('sections.upcoming.emptyTitle')}
               body={
                 canManage
-                  ? t('sections.others.emptyBodyManager')
-                  : t('sections.others.emptyBody', { tenant: tenantName })
+                  ? t('sections.upcoming.emptyBodyManager')
+                  : t('sections.upcoming.emptyBody', { tenant: tenantName })
               }
               action={
                 canManage ? (
@@ -323,6 +325,16 @@ export function EventsSections({
             />
           }
         />
+        {/* Nothing in the past is no news: the gallery is drawn only when it holds something. */}
+        {sections.past.length > 0 ? (
+          <Gallery
+            section="past"
+            title={t('sections.past.title')}
+            subtitle={t('sections.past.subtitle')}
+            cards={sections.past}
+            empty={null}
+          />
+        ) : null}
       </>
     );
   }

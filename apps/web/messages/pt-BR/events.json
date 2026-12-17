@@ -30,6 +30,17 @@
         "emptyTitle": "Nada por aqui ainda",
         "emptyBody": "Quando você confirmar presença num evento, ele aparece nesta galeria."
       },
+      "upcoming": {
+        "title": "Próximos eventos",
+        "subtitle": "Encontros que vêm aí",
+        "emptyTitle": "Nenhum evento marcado",
+        "emptyBody": "Os próximos eventos de {tenant} vão aparecer aqui.",
+        "emptyBodyManager": "Crie um evento para convidar os membros."
+      },
+      "past": {
+        "title": "Eventos anteriores",
+        "subtitle": "Encontros que já aconteceram"
+      },
       "others": {
         "title": "Outros eventos",
         "subtitle": "Encontros abertos e eventos que já aconteceram",

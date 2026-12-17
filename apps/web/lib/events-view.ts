@@ -448,26 +448,25 @@ export function eventSaleState(
 }
 
 /**
- * The two galleries of `/eventos` (2026-10-03, the REINE prototype's "Meus eventos" and "Outros
- * eventos"), from the two periods the API pages:
+ * The three exclusive galleries of `/eventos` (12.11-04, AJU-12, UI-D-991), from the two periods the
+ * API pages:
  * - `mine`: the events the viewer is in that have not ended (a "Vou" or a check-in), then the ended
  *   ones they checked in to;
- * - `others`: every other event, the ones that have not ended first, then the ended ones.
+ * - `upcoming`: the events that have not ended and the viewer is not in;
+ * - `past`: the ended events the viewer did not check in to.
  * A cancelled event stays where the viewer's answer puts it (D-201): a "Vou" keeps it in `mine`,
- * where its pill says it was cancelled. The order inside each half is the API's (upcoming by start,
+ * where its pill says it was cancelled. The order inside each list is the API's (upcoming by start,
  * past most recent first), never restated.
  */
 export function splitEventSections(
   upcoming: readonly EventSummary[],
   past: readonly EventSummary[],
-): { mine: EventSummary[]; others: EventSummary[] } {
+): { mine: EventSummary[]; upcoming: EventSummary[]; past: EventSummary[] } {
   const attended = (event: EventSummary) => event.viewerCheckedInAt !== null;
   return {
     mine: [...upcoming.filter(isViewerIn), ...past.filter(attended)],
-    others: [
-      ...upcoming.filter((event) => !isViewerIn(event)),
-      ...past.filter((event) => !attended(event)),
-    ],
+    upcoming: upcoming.filter((event) => !isViewerIn(event)),
+    past: past.filter((event) => !attended(event)),
   };
 }
 
@@ -731,19 +730,21 @@ export function eventCardView(
   };
 }
 
-/** The two galleries, finished. */
-export type EventSectionsView = { mine: EventCardView[]; others: EventCardView[] };
+/** The three galleries, finished. */
+export type EventSectionsView = {
+  mine: EventCardView[];
+  upcoming: EventCardView[];
+  past: EventCardView[];
+};
 
-/** Both periods → the two galleries' cards (`splitEventSections`, then `eventCardView`). */
+/** Both periods → the three galleries' cards (`splitEventSections`, then `eventCardView`). */
 export function eventSectionsView(
-  { upcoming, past }: { upcoming: readonly EventSummary[]; past: readonly EventSummary[] },
+  periods: { upcoming: readonly EventSummary[]; past: readonly EventSummary[] },
   ctx: { tz: string; nowMs: number; t: Translator },
 ): EventSectionsView {
-  const { mine, others } = splitEventSections(upcoming, past);
-  return {
-    mine: mine.map((event) => eventCardView(event, ctx)),
-    others: others.map((event) => eventCardView(event, ctx)),
-  };
+  const { mine, upcoming, past } = splitEventSections(periods.upcoming, periods.past);
+  const card = (event: EventSummary) => eventCardView(event, ctx);
+  return { mine: mine.map(card), upcoming: upcoming.map(card), past: past.map(card) };
 }
 
 /**

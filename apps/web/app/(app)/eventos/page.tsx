@@ -10,10 +10,11 @@ import { EventsSections } from './EventsSections';
  * `/eventos` (EVENT-02) — the tenant's events, reached from the `Eventos` BottomNav/rail tab the
  * module's manifest declares (D-55, UI-D-215).
  *
- * **Two galleries (2026-10-03, the REINE prototype).** "Meus eventos" holds the events the member is
- * in (a "Vou" or a check-in) that have not ended, then the ended ones they checked in to; "Outros
- * eventos" holds the rest, the ones to come first. Each is a row of posters that scrolls sideways,
- * under its title in the brand's ink. The split is made here from the two periods the API already
+ * **Three exclusive galleries (12.11-04, UI-D-991).** "Meus eventos" holds the events the member is
+ * in (a "Vou" or a check-in) that have not ended, then the ended ones they checked in to; "Próximos
+ * eventos" the other ones to come; "Eventos anteriores" the other ended ones, only when there is one.
+ * Each is a row of posters that scrolls sideways, under its title in the brand's ink. The split is
+ * made here from the two periods the API already
  * pages (`loadEventSections`, `splitEventSections`): no new endpoint. The page has no visible title,
  * as in the prototype; its `h1` stays for assistive tech, and the galleries are its `h2`s.
  *

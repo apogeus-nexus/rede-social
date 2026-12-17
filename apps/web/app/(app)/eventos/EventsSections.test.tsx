@@ -9,12 +9,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type EventCardView, eventCardView } from '@/lib/events-view';
 
 /**
- * 2026-10-03 — the `/eventos` galleries (the REINE prototype's "Meus eventos" and "Outros eventos").
+ * 2026-10-03 — the `/eventos` galleries (the REINE prototype); since 12.11-04 (UI-D-991) three
+ * exclusive ones: "Meus eventos", "Próximos eventos" and "Eventos anteriores".
  *
  * The catalog is the REAL `events.json`, so an assertion here fails when the pt-BR copy drifts. The
  * refresh action is stubbed. Four claims:
  *  1. each gallery is a region named by its title, holding one poster link per view, in order;
- *  2. an empty gallery has its own card, and the manager's "Outros" one offers "Criar evento";
+ *  2. "Meus" and "Próximos" have their own empty cards (the manager's "Próximos" one offers "Criar
+ *     evento") and an empty "Anteriores" is not drawn;
  *  3. the manager's create control sits beside the first gallery's title;
  *  4. an unreadable first load renders the generic error card, whose retry refreshes the galleries.
  */
@@ -78,7 +80,8 @@ afterEach(() => {
 const TENANT = 'Tenant Demo';
 const sections = catalog.sections as {
   mine: Record<string, string>;
-  others: Record<string, string>;
+  upcoming: Record<string, string>;
+  past: Record<string, string>;
 };
 
 function card(id: string, overrides: Partial<EventCardView> = {}): EventCardView {
@@ -111,45 +114,54 @@ describe('EventsSections', () => {
           mine: [
             card('a', { badge: { kind: 'registered', label: 'Inscrito' }, note: 'Faltam 4 dias' }),
           ],
-          others: [card('b'), card('c')],
+          upcoming: [card('b'), card('c')],
+          past: [card('d', { badge: { kind: 'ended', label: 'Encerrado' } })],
         }}
       />,
     );
     const mine = gallery(sections.mine.title ?? '');
-    const others = gallery(sections.others.title ?? '');
+    const upcoming = gallery(sections.upcoming.title ?? '');
+    const past = gallery(sections.past.title ?? '');
     expect(within(mine).getByText(sections.mine.subtitle ?? '')).toBeTruthy();
-    expect(within(others).getByText(sections.others.subtitle ?? '')).toBeTruthy();
-    expect(
-      within(mine)
+    expect(within(upcoming).getByText(sections.upcoming.subtitle ?? '')).toBeTruthy();
+    expect(within(past).getByText(sections.past.subtitle ?? '')).toBeTruthy();
+    const hrefs = (region: HTMLElement) =>
+      within(region)
         .getAllByRole('link')
-        .map((link) => link.getAttribute('href')),
-    ).toEqual(['/eventos/a']);
+        .map((link) => link.getAttribute('href'));
+    expect(hrefs(mine)).toEqual(['/eventos/a']);
+    expect(hrefs(past)).toEqual(['/eventos/d']);
     expect(
-      within(others)
+      within(upcoming)
         .getAllByRole('link')
         .map((link) => link.getAttribute('aria-label')),
     ).toEqual(['Evento b, seg., 12 de out. · 19:00', 'Evento c, seg., 12 de out. · 19:00']);
     // A list each, so assistive tech announces how many; "Meus eventos" comes first.
-    expect(within(others).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(upcoming).getAllByRole('listitem')).toHaveLength(2);
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual([sections.mine.title, sections.others.title]);
+    ).toEqual([sections.mine.title, sections.upcoming.title, sections.past.title]);
     expect(within(mine).getByTestId('event-poster-note').textContent).toBe('Faltam 4 dias');
   });
 
-  it('2. an empty gallery has its own card; the manager’s "Outros" one offers "Criar evento"', () => {
-    render(<EventsSections tenantName={TENANT} initial={{ mine: [], others: [] }} />);
+  it('2. "Meus" and "Próximos" have their own empty cards; the manager’s "Próximos" one offers "Criar evento"', () => {
+    render(<EventsSections tenantName={TENANT} initial={{ mine: [], upcoming: [], past: [] }} />);
     expect(screen.getByTestId('events-empty-mine').textContent).toContain(sections.mine.emptyBody);
-    const others = screen.getByTestId('events-empty-others');
-    expect(others.textContent).toContain(`Os eventos de ${TENANT}`);
-    expect(others.querySelector('[data-events-empty-create]')).toBeNull();
+    const upcoming = screen.getByTestId('events-empty-upcoming');
+    expect(upcoming.textContent).toContain(sections.upcoming.emptyTitle);
+    expect(upcoming.textContent).toContain(`Os próximos eventos de ${TENANT} vão aparecer aqui.`);
+    expect(upcoming.querySelector('[data-events-empty-create]')).toBeNull();
     cleanup();
 
     render(
-      <EventsSections tenantName={TENANT} canManage initial={{ mine: [card('a')], others: [] }} />,
+      <EventsSections
+        tenantName={TENANT}
+        canManage
+        initial={{ mine: [card('a')], upcoming: [], past: [] }}
+      />,
     );
-    const managed = screen.getByTestId('events-empty-others');
-    expect(managed.textContent).toContain(sections.others.emptyBodyManager);
+    const managed = screen.getByTestId('events-empty-upcoming');
+    expect(managed.textContent).toContain(sections.upcoming.emptyBodyManager);
     expect(managed.querySelector('a[data-events-empty-create]')).toHaveProperty(
       'href',
       expect.stringMatching(/\/eventos\/novo$/),
@@ -157,22 +169,39 @@ describe('EventsSections', () => {
     expect(screen.queryByTestId('events-empty-mine')).toBeNull();
   });
 
+  it('2b. an empty "Eventos anteriores" is not drawn: no region, no heading, no empty card', () => {
+    render(
+      <EventsSections
+        tenantName={TENANT}
+        initial={{ mine: [], upcoming: [card('b')], past: [] }}
+      />,
+    );
+    expect(screen.queryByRole('region', { name: sections.past.title ?? '' })).toBeNull();
+    expect(screen.queryByText(sections.past.subtitle ?? '')).toBeNull();
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual([sections.mine.title, sections.upcoming.title]);
+  });
+
   it('3. the manager’s create control sits beside the first gallery’s title', () => {
     render(
       <EventsSections
         tenantName={TENANT}
         canManage
-        initial={{ mine: [], others: [card('b')] }}
+        initial={{ mine: [], upcoming: [card('b')], past: [] }}
         createControl={<a href="/eventos/novo" data-events-create aria-label="create" />}
       />,
     );
     const mine = gallery(sections.mine.title ?? '');
     expect(mine.querySelector('[data-events-create]')).not.toBeNull();
-    expect(gallery(sections.others.title ?? '').querySelector('[data-events-create]')).toBeNull();
+    expect(gallery(sections.upcoming.title ?? '').querySelector('[data-events-create]')).toBeNull();
   });
 
   it('4. an unreadable first load renders the error card, whose retry refreshes the galleries', async () => {
-    refresh.mockResolvedValue({ ok: true, sections: { mine: [], others: [card('b')] } });
+    refresh.mockResolvedValue({
+      ok: true,
+      sections: { mine: [], upcoming: [card('b')], past: [] },
+    });
     render(<EventsSections tenantName={TENANT} initial={null} />);
     expect(
       screen.getByText(String((catalog.errors as Record<string, string>).generic)),
@@ -182,7 +211,7 @@ describe('EventsSections', () => {
     fireEvent.click(
       screen.getByRole('button', { name: (catalog.errors as Record<string, string>).retry }),
     );
-    await waitFor(() => expect(gallery(sections.others.title ?? '')).toBeTruthy());
+    await waitFor(() => expect(gallery(sections.upcoming.title ?? '')).toBeTruthy());
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/eventos/b',
@@ -214,7 +243,7 @@ describe('EventsSections — the poster of the list card (NOVF-04, UI-D-693)', (
         tenantName={TENANT}
         initial={{
           mine: [],
-          others: [
+          upcoming: [
             card('both', {
               posterAssetId: POSTER,
               posterVariantWidths: [640],
@@ -222,6 +251,7 @@ describe('EventsSections — the poster of the list card (NOVF-04, UI-D-693)', (
               coverVariantWidths: [640],
             }),
           ],
+          past: [],
         }}
       />,
     );
@@ -239,7 +269,7 @@ describe('EventsSections — the poster of the list card (NOVF-04, UI-D-693)', (
         tenantName={TENANT}
         initial={{
           mine: [],
-          others: [
+          upcoming: [
             card('nulled', {
               posterAssetId: null,
               posterVariantWidths: [],
@@ -248,6 +278,7 @@ describe('EventsSections — the poster of the list card (NOVF-04, UI-D-693)', (
             }),
             card('older', { coverAssetId: COVER, coverVariantWidths: [640] }),
           ],
+          past: [],
         }}
       />,
     );
@@ -265,7 +296,8 @@ describe('EventsSections — the poster of the list card (NOVF-04, UI-D-693)', (
         tenantName={TENANT}
         initial={{
           mine: [],
-          others: [card('only', { posterAssetId: POSTER, posterVariantWidths: [640] })],
+          upcoming: [card('only', { posterAssetId: POSTER, posterVariantWidths: [640] })],
+          past: [],
         }}
       />,
     );
@@ -274,7 +306,12 @@ describe('EventsSections — the poster of the list card (NOVF-04, UI-D-693)', (
   });
 
   it('8. with neither image the card draws the brand gradient', () => {
-    render(<EventsSections tenantName={TENANT} initial={{ mine: [], others: [card('none')] }} />);
+    render(
+      <EventsSections
+        tenantName={TENANT}
+        initial={{ mine: [], upcoming: [card('none')], past: [] }}
+      />,
+    );
     expect(screen.getByTestId('event-cover-fallback')).toBeTruthy();
     expect(screen.queryByTestId('event-cover-media')).toBeNull();
   });
@@ -292,7 +329,7 @@ describe('EventsSections — the paid card (10.1-12, UI-D-744)', () => {
         tenantName={TENANT}
         initial={{
           mine: [],
-          others: [
+          upcoming: [
             card('paid', {
               tag: 'Pago',
               note: 'R$ 80,00 · Últimas 3 vagas',
@@ -300,10 +337,11 @@ describe('EventsSections — the paid card (10.1-12, UI-D-744)', () => {
             }),
             card('free'),
           ],
+          past: [],
         }}
       />,
     );
-    const items = within(gallery(sections.others.title ?? '')).getAllByRole('listitem');
+    const items = within(gallery(sections.upcoming.title ?? '')).getAllByRole('listitem');
     expect(items).toHaveLength(2);
     const [paid, free] = items as [HTMLElement, HTMLElement];
     expect(within(paid).getByTestId('event-poster-tag').textContent).toBe('Pago');
@@ -363,8 +401,10 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
     // and the read tips the count to 12 min; a slow runner did exactly that (CI, 2026-12-01). The clock stands still.
     vi.useFakeTimers();
     vi.setSystemTime(Date.parse(SEED));
-    render(<EventsSections tenantName={TENANT} initial={{ mine: [], others: [view()] }} />);
-    const [item] = within(gallery(sections.others.title ?? '')).getAllByRole('listitem');
+    render(
+      <EventsSections tenantName={TENANT} initial={{ mine: [], upcoming: [view()], past: [] }} />,
+    );
+    const [item] = within(gallery(sections.upcoming.title ?? '')).getAllByRole('listitem');
     const tag = within(item as HTMLElement).getByTestId('event-poster-tag');
     expect(tag.textContent).toBe('Em breve');
     expect(tag.querySelector('svg.lucide-clock')).not.toBeNull();
@@ -378,7 +418,9 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
   });
 
   it('the accessible name is static: the absolute opening date and time, no count unit', () => {
-    render(<EventsSections tenantName={TENANT} initial={{ mine: [], others: [view()] }} />);
+    render(
+      <EventsSections tenantName={TENANT} initial={{ mine: [], upcoming: [view()], past: [] }} />,
+    );
     const label = screen.getByRole('link').getAttribute('aria-label') ?? '';
     expect(label).toBe(view().ariaLabel);
     expect(label).toContain('10:00');
@@ -396,7 +438,8 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
         tenantName={TENANT}
         initial={{
           mine: [],
-          others: [view({ registrationOpensAt: '2026-10-05T10:47:00.000000Z' })],
+          upcoming: [view({ registrationOpensAt: '2026-10-05T10:47:00.000000Z' })],
+          past: [],
         }}
       />,
     );
@@ -417,7 +460,9 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
       nowMs: Date.parse(SEED),
       t: icu as unknown as Parameters<typeof eventCardView>[1]['t'],
     });
-    render(<EventsSections tenantName={TENANT} initial={{ mine: [], others: [older] }} />);
+    render(
+      <EventsSections tenantName={TENANT} initial={{ mine: [], upcoming: [older], past: [] }} />,
+    );
     expect(screen.queryByTestId('live-countdown-text')).toBeNull();
     expect(screen.getByTestId('event-poster-tag').querySelector('svg.lucide-clock')).toBeNull();
   });
@@ -428,17 +473,17 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
         tenantName={TENANT}
         initial={{
           mine: [],
-          others: [
+          upcoming: [
             card('paid', { tag: 'Pago', note: 'R$ 80,00 · Últimas 3 vagas' }),
             card('free', { note: 'Faltam 4 dias' }),
           ],
+          past: [],
         }}
       />,
     );
-    const [paid, free] = within(gallery(sections.others.title ?? '')).getAllByRole('listitem') as [
-      HTMLElement,
-      HTMLElement,
-    ];
+    const [paid, free] = within(gallery(sections.upcoming.title ?? '')).getAllByRole(
+      'listitem',
+    ) as [HTMLElement, HTMLElement];
     expect(
       within(paid).getByTestId('event-poster-tag').querySelector('svg.lucide-ticket'),
     ).not.toBeNull();
@@ -453,7 +498,7 @@ describe('EventsSections — the Em breve card (10.2-14, D-784, D-785)', () => {
     // The oracle is the poster rendered straight from the same props the page used before this plan.
     const free = card('free', { note: 'Faltam 4 dias' });
     const { container } = render(
-      <EventsSections tenantName={TENANT} initial={{ mine: [], others: [free] }} />,
+      <EventsSections tenantName={TENANT} initial={{ mine: [], upcoming: [free], past: [] }} />,
     );
     const html = within(container).getByTestId('event-poster').outerHTML;
     cleanup();
@@ -499,12 +544,13 @@ describe('EventsSections - the one shared refresh of the openings (10.2-14)', ()
         tenantName={TENANT}
         initial={{
           mine: [],
-          others: [
+          upcoming: [
             soonCard('a', '2026-10-05T10:00:00.000000Z'),
             soonCard('b', '2026-10-05T09:00:00.000000Z'),
             card('p', { tag: 'Pago', note: 'x' }),
             card('f'),
           ],
+          past: [],
         }}
       />,
     );
@@ -519,7 +565,11 @@ describe('EventsSections - the one shared refresh of the openings (10.2-14)', ()
     render(
       <EventsSections
         tenantName={TENANT}
-        initial={{ mine: [], others: [card('p', { tag: 'Pago', note: 'x' }), card('f')] }}
+        initial={{
+          mine: [],
+          upcoming: [card('p', { tag: 'Pago', note: 'x' }), card('f')],
+          past: [],
+        }}
       />,
     );
     expect(screen.queryByTestId('gallery-boundary-refresh')).toBeNull();
@@ -544,7 +594,8 @@ describe('EventsSections - the one shared refresh of the openings (10.2-14)', ()
               },
             }),
           ],
-          others: [],
+          upcoming: [],
+          past: [],
         }}
       />,
     );
