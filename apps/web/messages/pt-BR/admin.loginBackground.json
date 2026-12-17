@@ -6,6 +6,8 @@
       "options": {
         "label": "Tipo de fundo",
         "none": "Nenhum",
+        "photo": "Foto",
+        "video": "Vídeo",
         "youtube": "YouTube"
       },
       "preview": {
@@ -16,6 +18,18 @@
         "videoLabel": "Vídeo de fundo salvo"
       },
       "keep": "O fundo salvo continua na tela de login até você removê-lo.",
+      "photo": {
+        "caption": "Arraste a foto ou toque para escolher",
+        "hint": "JPG, PNG ou WebP de até 5 MB."
+      },
+      "video": {
+        "caption": "Arraste o vídeo ou toque para escolher",
+        "hint": "Vídeo curto em MP4 (H.264) de até 20 MB. Ele toca sem som e em repetição, não é convertido, e quem pede menos movimento no aparelho não o vê."
+      },
+      "upload": {
+        "progress": "Enviando… {percent}%",
+        "processing": "Processando…"
+      },
       "youtube": {
         "label": "Link do vídeo no YouTube",
         "placeholder": "https://youtu.be/…",
@@ -36,6 +50,17 @@
       },
       "errors": {
         "invalidYoutubeUrl": "Cole um link válido de um vídeo do YouTube.",
+        "type": {
+          "photo": "Envie uma imagem JPG, PNG ou WebP.",
+          "video": "Envie um vídeo em MP4."
+        },
+        "size": {
+          "photo": "A foto passa de 5 MB.",
+          "video": "O vídeo passa de 20 MB."
+        },
+        "transfer": "O envio falhou. Tente novamente.",
+        "formatMismatch": "O conteúdo do arquivo não é do formato informado. Envie outro arquivo.",
+        "objectMissing": "O arquivo não chegou. Envie novamente.",
         "generic": "Não foi possível salvar o fundo. Tente novamente.",
         "remove": "Não foi possível remover o fundo. Tente novamente."
       }

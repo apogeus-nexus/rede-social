@@ -82,6 +82,9 @@ export type LoginBackgroundYoutubeBody = z.infer<typeof loginBackgroundYoutubeBo
 // `login-background` bucket; `…/uploads/{uploadId}/complete` verifies the STORED object by the kind
 // in the id and records its public URL.
 
+/** The public bucket both kinds live in (the API signs into it, the browser resumes into it). */
+export const LOGIN_BACKGROUND_BUCKET = 'login-background';
+
 export const LOGIN_BACKGROUND_UPLOAD_KINDS = ['photo', 'video'] as const;
 export type LoginBackgroundUploadKind = (typeof LOGIN_BACKGROUND_UPLOAD_KINDS)[number];
 

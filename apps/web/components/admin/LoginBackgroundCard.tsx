@@ -1,23 +1,37 @@
 'use client';
 
-import type { LoginBackground } from '@rede-social/contracts/branding';
+import {
+  LOGIN_BACKGROUND_MAX_BYTES,
+  LOGIN_BACKGROUND_VIDEO_MIMES,
+  type LoginBackground,
+  type LoginBackgroundUploadKind,
+} from '@rede-social/contracts/branding';
 import {
   Button,
   Card,
   ConfirmDialog,
+  FileDropZone,
+  type FileDropZoneState,
   Input,
   SectionTitle,
   SegmentedControl,
   useToast,
 } from '@rede-social/ui';
+import { Film, ImageIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import type {
+  completeLoginBackgroundUploadAction,
   removeLoginBackgroundAction,
   saveLoginYoutubeAction,
+  startLoginBackgroundUploadAction,
 } from '@/app/(app)/configuracoes/marca/actions';
-import { youtubeBackgroundSrc } from '@/lib/login-background';
+import {
+  loginBackgroundUploadErrorKey,
+  runLoginBackgroundUpload,
+  youtubeBackgroundSrc,
+} from '@/lib/login-background';
 
 export interface LoginBackgroundCardProps {
   /** The tenant's saved background (the brand read), `null` when there is none. */
@@ -25,14 +39,18 @@ export interface LoginBackgroundCardProps {
   actions: {
     saveYoutube: typeof saveLoginYoutubeAction;
     remove: typeof removeLoginBackgroundAction;
+    startUpload: typeof startLoginBackgroundUploadAction;
+    completeUpload: typeof completeLoginBackgroundUploadAction;
   };
 }
 
-type Mode = 'none' | 'youtube';
+type Mode = 'none' | LoginBackground['type'];
 
 function modeOf(background: LoginBackground | null): Mode {
-  return background?.type === 'youtube' ? 'youtube' : 'none';
+  return background?.type ?? 'none';
 }
+
+const IDLE: { state: FileDropZoneState; progress: number } = { state: 'idle', progress: 0 };
 
 /** What is saved, as the login screen plays it: muted, looping, without controls. */
 function Preview({ background }: { background: LoginBackground }) {
@@ -72,8 +90,8 @@ function Preview({ background }: { background: LoginBackground }) {
 /**
  * The Marca screen's login background section (quick 261217-ody): a title, a short helper, the saved
  * value's preview, the type picker and the control of the picked type. Picking a type writes nothing;
- * only "Salvar link" and the confirmed "Remover fundo" do. The server actions arrive as props (the
- * `DisplayNameCard` pattern) and take no tenant id.
+ * only a picked file, "Salvar link" and the confirmed "Remover fundo" do. One upload at a time. The
+ * server actions arrive as props (the `DisplayNameCard` pattern) and take no tenant id.
  */
 export function LoginBackgroundCard({ initial, actions }: LoginBackgroundCardProps) {
   const t = useTranslations('admin.loginBackground');
@@ -85,12 +103,56 @@ export function LoginBackgroundCard({ initial, actions }: LoginBackgroundCardPro
   const [invalidLink, setInvalidLink] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [zone, setZone] = useState(IDLE);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const uploading = useRef(false);
+  const busy = pending || zone.state !== 'idle';
 
   const applied = (background: LoginBackground | null) => {
     setSaved(background);
     setMode(modeOf(background));
     router.refresh();
   };
+
+  const upload = async (kind: LoginBackgroundUploadKind, file: File) => {
+    if (uploading.current) return;
+    uploading.current = true;
+    setUploadError(null);
+    setZone({ state: 'progress', progress: 0 });
+    try {
+      const outcome = await runLoginBackgroundUpload({
+        kind,
+        file,
+        actions: { start: actions.startUpload, complete: actions.completeUpload },
+        onProgress: (progress) => setZone({ state: 'progress', progress }),
+        onProcessing: () => setZone({ state: 'processing', progress: 100 }),
+      });
+      if (outcome.ok) {
+        applied(outcome.background);
+        toast.show({ tone: 'success', message: t('toast.saved') });
+      } else {
+        setUploadError(t(loginBackgroundUploadErrorKey(outcome.code, kind)));
+      }
+    } catch {
+      setUploadError(t('errors.generic'));
+    } finally {
+      uploading.current = false;
+      setZone(IDLE);
+    }
+  };
+
+  const zoneProps = (kind: LoginBackgroundUploadKind) => ({
+    state: zone.state,
+    progress: zone.progress,
+    error: uploadError ?? undefined,
+    disabled: pending,
+    onFile: (file: File) => void upload(kind, file),
+    labels: {
+      caption: t(`${kind}.caption`),
+      progress: (percent: number) => t('upload.progress', { percent }),
+      processing: t('upload.processing'),
+    },
+  });
 
   const saveLink = () => {
     const url = link.trim();
@@ -145,15 +207,48 @@ export function LoginBackgroundCard({ initial, actions }: LoginBackgroundCardPro
         label={t('options.label')}
         options={[
           { value: 'none', label: t('options.none') },
+          { value: 'photo', label: t('options.photo') },
+          { value: 'video', label: t('options.video') },
           { value: 'youtube', label: t('options.youtube') },
         ]}
         value={mode}
-        onChange={(value) => setMode(value as Mode)}
-        disabled={pending}
+        onChange={(value) => {
+          setMode(value as Mode);
+          setUploadError(null);
+        }}
+        disabled={busy}
         wrap
       />
 
       {mode === 'none' && saved ? <p className="text-sm text-text-secondary">{t('keep')}</p> : null}
+
+      {mode === 'photo' ? (
+        <div className="flex flex-col gap-2">
+          {/* The card owns the verdict: another format or an over-cap photo is re-encoded, not refused. */}
+          <FileDropZone
+            id="login-background-photo"
+            {...zoneProps('photo')}
+            accept="image/*"
+            screen={false}
+            icon={ImageIcon}
+          />
+          <p className="text-xs text-text-tertiary">{t('photo.hint')}</p>
+        </div>
+      ) : null}
+
+      {mode === 'video' ? (
+        <div className="flex flex-col gap-2">
+          <FileDropZone
+            id="login-background-video"
+            {...zoneProps('video')}
+            accept={LOGIN_BACKGROUND_VIDEO_MIMES.join(',')}
+            maxBytes={LOGIN_BACKGROUND_MAX_BYTES.video}
+            onReject={(reason) => setUploadError(t(loginBackgroundUploadErrorKey(reason, 'video')))}
+            icon={Film}
+          />
+          <p className="text-xs text-text-tertiary">{t('video.hint')}</p>
+        </div>
+      ) : null}
 
       {mode === 'youtube' ? (
         <form
@@ -185,7 +280,7 @@ export function LoginBackgroundCard({ initial, actions }: LoginBackgroundCardPro
       ) : null}
 
       {saved ? (
-        <Button variant="secondary" disabled={pending} onClick={() => setConfirming(true)}>
+        <Button variant="secondary" disabled={busy} onClick={() => setConfirming(true)}>
           {t('remove.action')}
         </Button>
       ) : null}

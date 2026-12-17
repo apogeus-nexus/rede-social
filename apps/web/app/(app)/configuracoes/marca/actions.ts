@@ -12,6 +12,10 @@ import {
   brandingUploadSchema,
   contrastReportSchema,
   type LoginBackground,
+  type LoginBackgroundUploadKind,
+  loginBackgroundUploadBodySchema,
+  loginBackgroundUploadIdSchema,
+  loginBackgroundUploadSchema,
   loginBackgroundYoutubeBodySchema,
 } from '@rede-social/contracts/branding';
 import { revalidatePath } from 'next/cache';
@@ -445,6 +449,125 @@ export async function removeLoginBackgroundAction(): Promise<LoginBackgroundResu
     }
   } catch (error) {
     console.error('admin.branding.login_background_remove_failed', { error: String(error) });
+  }
+
+  if (refusal) leave(refusal);
+  return result;
+}
+
+export type StartLoginBackgroundUploadResult =
+  | {
+      ok: true;
+      upload: {
+        uploadId: string;
+        signedUrl: string;
+        token: string;
+        path: string;
+        maxBytes: number;
+      };
+    }
+  | { ok: false; code: 'type' | 'size' | 'generic' };
+
+export type CompleteLoginBackgroundUploadResult =
+  | { ok: true; background: LoginBackground | null }
+  | { ok: false; code: BrandingUploadIssue | 'generic' };
+
+/**
+ * `POST /v1/admin/branding/login-background/uploads` (quick 261217-ody): only `{ kind, mime, size }`
+ * cross here — never file bytes. The signed URL and token are answered to the caller's browser and
+ * never reach a log line.
+ */
+export async function startLoginBackgroundUploadAction(input: {
+  kind: LoginBackgroundUploadKind;
+  mime: string;
+  size: number;
+}): Promise<StartLoginBackgroundUploadResult> {
+  const body = loginBackgroundUploadBodySchema.safeParse(input);
+  if (!body.success) {
+    const paths = body.error.issues.map((issue) => issue.path.map(String).join('.'));
+    return { ok: false, code: paths.includes('size') ? 'size' : 'type' };
+  }
+
+  let refusal: string | null = null;
+  let result: StartLoginBackgroundUploadResult = { ok: false, code: 'generic' };
+  try {
+    const res = await apiFetch('/v1/admin/branding/login-background/uploads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body.data),
+    });
+    if (res.ok) {
+      const { uploadId, signedUrl, token, path, maxBytes } = loginBackgroundUploadSchema.parse(
+        await res.json(),
+      );
+      result = { ok: true, upload: { uploadId, signedUrl, token, path, maxBytes } };
+    } else {
+      const envelope = await readEnvelope(res);
+      const details = envelope?.details;
+      const issues = Array.isArray(details?.issues) ? (details.issues as { path?: string }[]) : [];
+      if (res.status === 413 || details?.size === 'too_large') {
+        result = { ok: false, code: 'size' };
+      } else if (res.status === 400 && issues.some((i) => String(i.path ?? '').includes('mime'))) {
+        result = { ok: false, code: 'type' };
+      } else {
+        refusal = refusalPath(res.status, envelope);
+        if (!refusal) {
+          console.error('admin.branding.login_background_upload_start_failed', {
+            status: res.status,
+            code: envelope?.code,
+          });
+        }
+      }
+    }
+  } catch (error) {
+    console.error('admin.branding.login_background_upload_start_failed', { error: String(error) });
+  }
+
+  if (refusal) leave(refusal);
+  return result;
+}
+
+/**
+ * `POST …/login-background/uploads/{uploadId}/complete` (no body): the API verifies the stored object
+ * and records it; a refused one is already removed and its `details.upload` is the code.
+ */
+export async function completeLoginBackgroundUploadAction(
+  uploadId: string,
+): Promise<CompleteLoginBackgroundUploadResult> {
+  const upload = loginBackgroundUploadIdSchema.safeParse(uploadId);
+  if (!upload.success) return { ok: false, code: 'generic' };
+
+  let refusal: string | null = null;
+  let result: CompleteLoginBackgroundUploadResult = { ok: false, code: 'generic' };
+  try {
+    const res = await apiFetch(
+      `/v1/admin/branding/login-background/uploads/${encodeURIComponent(upload.data)}/complete`,
+      { method: 'POST' },
+    );
+    if (res.ok) {
+      result = { ok: true, background: await parseBackground(res) };
+      revalidateShell();
+    } else {
+      const envelope = await readEnvelope(res);
+      const issue = envelope?.details?.upload;
+      if (
+        (res.status === 400 || res.status === 404) &&
+        typeof issue === 'string' &&
+        (BRANDING_UPLOAD_ISSUES as readonly string[]).includes(issue)
+      ) {
+        result = { ok: false, code: issue as BrandingUploadIssue };
+      } else {
+        refusal = refusalPath(res.status, envelope);
+        if (!refusal) {
+          console.error('admin.branding.login_background_complete_failed', {
+            status: res.status,
+            code: envelope?.code,
+          });
+        }
+      }
+    }
+  } catch (error) {
+    console.error('admin.branding.login_background_complete_failed', { error: String(error) });
   }
 
   if (refusal) leave(refusal);

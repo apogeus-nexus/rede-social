@@ -14,6 +14,7 @@ import {
   type UploadOutcome,
   uploadBytes,
   uploadChunked,
+  uploadResumable,
   uploadToSignedUrl,
 } from './upload';
 
@@ -67,6 +68,7 @@ describe('upload helper (02-14, D-27 — client-side UX gate only)', () => {
 /** A `tus.Upload` double: records the options it was constructed with and succeeds on `start()`. */
 const tusState = vi.hoisted(() => ({
   constructed: [] as { file: File; options: Record<string, unknown> }[],
+  lookups: 0,
 }));
 
 vi.mock('tus-js-client', () => ({
@@ -77,6 +79,7 @@ vi.mock('tus-js-client', () => ({
       tusState.constructed.push({ file: uploadFile, options });
     }
     findPreviousUploads() {
+      tusState.lookups += 1;
       return Promise.resolve([]);
     }
     resumeFromPreviousUpload() {}
@@ -183,6 +186,41 @@ describe('uploadBytes — the 6 MiB threshold router (MEDIA-01, RESEARCH Pitfall
     expect(options.uploadDataDuringCreation).toBe(true);
     expect(options.removeFingerprintOnSuccess).toBe(true);
     expect(progress).toEqual([50]);
+  });
+
+  it('uploadResumable with no settings: the media bucket, resumed from a stored upload', async () => {
+    tusState.lookups = 0;
+    await expect(
+      uploadResumable(started, sizedFile('big.mp4', 'video/mp4', 7 * 1024 * 1024), {
+        mime: 'video/mp4',
+      }),
+    ).resolves.toEqual({ ok: true });
+    const options = tusState.constructed[0]?.options as {
+      storeFingerprintForResuming: boolean;
+      metadata: Record<string, string>;
+    };
+    expect(options.metadata.bucketName).toBe('media');
+    expect(options.storeFingerprintForResuming).toBe(true);
+    expect(tusState.lookups).toBe(1);
+  });
+
+  it('uploadResumable with a bucket and resume off: no lookup and no stored fingerprint', async () => {
+    tusState.lookups = 0;
+    await expect(
+      uploadResumable(
+        started,
+        sizedFile('big.mp4', 'video/mp4', 7 * 1024 * 1024),
+        { mime: 'video/mp4' },
+        { bucket: 'login-background', resume: false },
+      ),
+    ).resolves.toEqual({ ok: true });
+    const options = tusState.constructed[0]?.options as {
+      storeFingerprintForResuming: boolean;
+      metadata: Record<string, string>;
+    };
+    expect(options.metadata.bucketName).toBe('login-background');
+    expect(options.storeFingerprintForResuming).toBe(false);
+    expect(tusState.lookups).toBe(0);
   });
 
   it('a provider that hands out no Storage target fails as a transfer, never as a crash', async () => {

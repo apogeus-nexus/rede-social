@@ -173,12 +173,18 @@ export type TransferOptions = {
  * `findPreviousUploads`/`resumeFromPreviousUpload` run before `start()`, so a backgrounded tab (the
  * normal case on a phone) resumes instead of restarting. `tus-js-client` is imported dynamically so
  * the branding path and every screen that never uploads keep it out of their bundle.
+ *
+ * `target.bucket` is the bucket the token was minted in (default `media`). `target.resume: false` is for
+ * a caller whose `start` mints a new object key every time: a stored upload of the same file points at
+ * the OLD key, so nothing is looked up and no fingerprint is stored.
  */
 export async function uploadResumable(
   started: Pick<StartedUpload, 'token' | 'path' | 'signedUrl'>,
   file: File,
   opts: TransferOptions,
+  target: { bucket?: string; resume?: boolean } = {},
 ): Promise<UploadOutcome> {
+  const { bucket = MEDIA_BUCKET, resume = true } = target;
   if (!started.token || !started.path) return { ok: false, reason: 'transfer' };
   let endpoint: string;
   try {
@@ -214,9 +220,10 @@ export async function uploadResumable(
       // interpolation below, never from smaller chunks.
       chunkSize: 6 * 1024 * 1024,
       uploadDataDuringCreation: true,
+      storeFingerprintForResuming: resume,
       removeFingerprintOnSuccess: true,
       metadata: {
-        bucketName: MEDIA_BUCKET,
+        bucketName: bucket,
         objectName: started.path as string,
         contentType: opts.mime,
         cacheControl: '3600',
@@ -242,6 +249,11 @@ export async function uploadResumable(
       return;
     }
     opts.signal?.addEventListener('abort', onAbort, { once: true });
+
+    if (!resume) {
+      upload.start();
+      return;
+    }
 
     upload
       .findPreviousUploads()

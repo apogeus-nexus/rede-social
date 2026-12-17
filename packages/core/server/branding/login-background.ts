@@ -1,4 +1,5 @@
 import {
+  LOGIN_BACKGROUND_BUCKET,
   LOGIN_BACKGROUND_UPLOAD_ID_RE,
   type LoginBackgroundUploadKind,
 } from '@rede-social/contracts';
@@ -11,7 +12,8 @@ import {
  * Layout: `<tenant_id>/login-background/<uuid>.<ext>`.
  */
 
-export const LOGIN_BACKGROUND_BUCKET = 'login-background';
+export { LOGIN_BACKGROUND_BUCKET };
+
 const PREFIX = '/login-background/';
 
 const EXTENSION_TO_MIME = {

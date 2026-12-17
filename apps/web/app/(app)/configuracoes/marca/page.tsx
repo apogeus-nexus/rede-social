@@ -13,6 +13,7 @@ import { toBrandingView } from '@/lib/branding-view';
 import { getHostTenant } from '@/lib/tenant-host';
 import {
   completeBrandingUploadAction,
+  completeLoginBackgroundUploadAction,
   getBrandingStatusAction,
   removeIconOverrideAction,
   removeLoginBackgroundAction,
@@ -20,6 +21,7 @@ import {
   saveDisplayNameAction,
   saveLoginYoutubeAction,
   startBrandingUploadAction,
+  startLoginBackgroundUploadAction,
 } from './actions';
 
 /**
@@ -138,7 +140,12 @@ export default async function AdminBrandPage() {
       </DarkLogoProvider>
       <LoginBackgroundCard
         initial={brand.tenant.branding.loginBackground ?? null}
-        actions={{ saveYoutube: saveLoginYoutubeAction, remove: removeLoginBackgroundAction }}
+        actions={{
+          saveYoutube: saveLoginYoutubeAction,
+          remove: removeLoginBackgroundAction,
+          startUpload: startLoginBackgroundUploadAction,
+          completeUpload: completeLoginBackgroundUploadAction,
+        }}
       />
     </div>
   );
