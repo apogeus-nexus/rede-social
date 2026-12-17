@@ -814,3 +814,71 @@ describe('StoriesStrip — the moderator row pages (10-12, UI-D-699)', () => {
     expect(within(row).getByText('label-1')).toBeInTheDocument();
   });
 });
+
+/**
+ * 12.11-02 (UI-D-981, AJU-04): below `md` a row may hide the names under its circles. They are
+ * hidden to the eye only (`max-md:sr-only`), never removed, and the loading bars that stand for
+ * them go too. Without the option the markup is the one the row always had.
+ */
+describe('StoriesStrip — the names hidden on the phone (12.11-02, UI-D-981)', () => {
+  const COLUMN = 'flex shrink-0 flex-col items-center gap-1.5';
+  const LABEL = 'max-w-16 truncate text-xs font-normal text-text-tertiary';
+  const NAME = 'Associação São José 👨‍👩‍👧 dos Moradores do Bairro Alto';
+  const retry = { label: 'retry-label', actionLabel: 'retry-action', onRetry: () => {} };
+  const labelOf = (text: string) => screen.getByText(text, { selector: 'span' });
+  const bars = () =>
+    screen.getAllByTestId('story-circle-skeleton').map((item) => item.lastElementChild);
+
+  it('H1. every circle keeps its whole name as text and hides it below md: the add circle and the retry circle too', () => {
+    strip({
+      circles: [OWN, { ...asset(1), label: NAME }, asset(2)],
+      retry,
+      hideLabelsOnPhone: true,
+    });
+    for (const text of ['own-label', NAME, 'label-2', 'retry-label']) {
+      const label = labelOf(text);
+      expect(label).toHaveClass('max-md:sr-only');
+      expect(label.textContent).toBe(text);
+      // The column contains the absolutely positioned hidden name, so it never widens the page.
+      expect(label.parentElement).toHaveClass('max-md:relative');
+    }
+  });
+
+  it('H2. the arrows row (Início) hides them the same way', () => {
+    strip({
+      circles: [asset(1)],
+      scrollLabels: { previous: 'p', next: 'n' },
+      hideLabelsOnPhone: true,
+    });
+    expect(labelOf('label-1')).toHaveClass('max-md:sr-only');
+  });
+
+  it('H3. the loading and the load-more label bars are hidden below md', () => {
+    strip({ loading: true, hideLabelsOnPhone: true });
+    expect(bars()).toHaveLength(3);
+    for (const bar of bars()) expect(bar).toHaveClass('max-md:hidden');
+    cleanup();
+
+    strip({ circles: [asset(1)], loadingMore: true, hideLabelsOnPhone: true });
+    expect(bars()).toHaveLength(3);
+    for (const bar of bars()) expect(bar).toHaveClass('max-md:hidden');
+  });
+
+  it('H4. without the option the column, the name and the bars carry the classes they had', () => {
+    const { container } = strip({ circles: [OWN, asset(1)], loadingMore: true, retry });
+    for (const text of ['own-label', 'label-1', 'retry-label']) {
+      expect(labelOf(text).getAttribute('class')).toBe(LABEL);
+      expect(labelOf(text).parentElement?.getAttribute('class')).toBe(COLUMN);
+    }
+    for (const bar of bars()) expect(bar?.className).not.toContain('max-md:');
+    expect(container.innerHTML).not.toContain('max-md:');
+  });
+
+  it('H5. a row of the add circle alone still hides its name, and a row with no circle draws no node', () => {
+    strip({ circles: [OWN], hideLabelsOnPhone: true });
+    expect(labelOf('own-label')).toHaveClass('max-md:sr-only');
+    expect(screen.getByRole('link', { name: 'own-action' })).toBeInTheDocument();
+    cleanup();
+    expect(strip({ circles: [], hideLabelsOnPhone: true }).container).toBeEmptyDOMElement();
+  });
+});

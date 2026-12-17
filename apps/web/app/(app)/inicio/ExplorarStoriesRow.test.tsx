@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadStoryAuthorsPageAction } from '@/app/(app)/stories/story-actions';
 import type { StoriesSurfaceProps } from '@/components/stories/StoriesSurface';
 import { type AuthorRowLabels, moderatorStoriesRow } from '@/lib/story-view';
+import { ExplorarSkeleton } from './ExplorarSkeleton';
 import { ExplorarStoriesRow } from './ExplorarStoriesRow';
 
 /**
@@ -180,5 +181,21 @@ describe('ExplorarStoriesRow — the moderator row pages 20 at a time (10-12, UI
     expect(surface.props?.onReachEnd).toBeUndefined();
     expect(surface.props?.retry).toBeUndefined();
     expect(surface.props?.loadingMore).toBeFalsy();
+  });
+});
+
+describe('the Explorar row hides its names on the phone (12.11-02, UI-D-981)', () => {
+  it('H1. the row asks the surface for hidden names', () => {
+    renderRow(null);
+    expect(surface.props?.hideLabelsOnPhone).toBe(true);
+  });
+
+  it('H2. the skeleton of the row hides its label bars below md', () => {
+    const { getAllByTestId } = render(<ExplorarSkeleton storiesRow />);
+    const items = getAllByTestId('story-circle-skeleton');
+    expect(items).toHaveLength(3);
+    for (const item of items) {
+      expect(item.lastElementChild?.getAttribute('class')).toContain('max-md:hidden');
+    }
   });
 });
