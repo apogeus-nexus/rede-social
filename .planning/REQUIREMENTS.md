@@ -741,8 +741,8 @@ Added by Phase 12.11 planning (2026-12-17). The screen items of the owner's chan
 - [x] **AJU-02**: on the web, Mensagens is a sidebar row with its counter and the header balloon is gone *(UI-D-977)*
 - [x] **AJU-03**: on the phone, a "Buscar na rede" bar takes the logo's place for whoever has search; others keep the logo *(UI-D-978..UI-D-980)*
 - [x] **AJU-04**: on the phone the Início and Explorar story rows show no names; on the web they do *(UI-D-981)*
-- [ ] **AJU-05**: Explorar is a page of its own at `/explorar`; `/inicio?aba=explorar` redirects; access, banner, story row and links move with it *(D-986; UI-D-982..UI-D-984)*
-- [ ] **AJU-06**: a menu item "Explorar" (default top on the phone, sidebar row on the web) that the admin can place or hide in Menu do app, without invalidating saved menus *(D-986; UI-D-985)*
+- [x] **AJU-05**: Explorar is a page of its own at `/explorar`; `/inicio?aba=explorar` redirects; access, banner, story row and links move with it *(D-986; UI-D-982..UI-D-984)*
+- [x] **AJU-06**: a menu item "Explorar" (default top on the phone, sidebar row on the web) that the admin can place or hide in Menu do app, without invalidating saved menus *(D-986; UI-D-985)*
 - [x] **AJU-07**: the Mensagens screens have no visible title or subtitle, keeping a screen-reader heading *(UI-D-986)*
 - [x] **AJU-08**: the staff see every support case with photo, name, number, subject, last message, status and date, under today's filters *(UI-D-987, UI-D-988)*
 - [x] **AJU-09**: a member sees only their own conversations with "Suporte" pinned first; no Equipe tab is shown *(UI-D-989, UI-D-990)*
@@ -1682,8 +1682,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AJU-02 | Phase 12.11 (plan 01) | Complete |
 | AJU-03 | Phase 12.11 (plan 02) | Complete |
 | AJU-04 | Phase 12.11 (plan 02) | Complete |
-| AJU-05 | Phase 12.11 (plan 03) | Pending |
-| AJU-06 | Phase 12.11 (plan 03) | Pending |
+| AJU-05 | Phase 12.11 (plan 03) | Complete |
+| AJU-06 | Phase 12.11 (plan 03) | Complete |
 | AJU-07 | Phase 12.11 (plan 01) | Complete |
 | AJU-08 | Phase 12.11 (plan 01) | Complete |
 | AJU-09 | Phase 12.11 (plan 01) | Complete |
