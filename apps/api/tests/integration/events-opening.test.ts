@@ -728,7 +728,8 @@ describe('10.2 the member read (D-780, D-788, D-789; OPEN-02, OPEN-05, OPEN-06)'
 
   /* ── Task 3: the key sets, the order, the matrix, the shape, the lanes and the removal ── */
 
-  /** The 10.1 key set of a FREE event's list item, written down from the shipped contract, NOT from the new code. */
+  /** The 10.1 key set of a FREE event's list item, written down from the shipped contract, NOT from the new code
+   * (plus `featured`, which Phase 12.11 adds to every event). */
   const FREE_ITEM_KEYS = [
     'address',
     'capacity',
@@ -737,6 +738,7 @@ describe('10.2 the member read (D-780, D-788, D-789; OPEN-02, OPEN-05, OPEN-06)'
     'coverAssetId',
     'coverVariantWidths',
     'endsAt',
+    'featured',
     'format',
     'id',
     'paid',
@@ -769,6 +771,7 @@ describe('10.2 the member read (D-780, D-788, D-789; OPEN-02, OPEN-05, OPEN-06)'
     'description',
     'end',
     'endsAt',
+    'featured',
     'format',
     'id',
     'meetingUrl',

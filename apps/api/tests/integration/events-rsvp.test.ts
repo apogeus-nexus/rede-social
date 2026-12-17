@@ -69,6 +69,7 @@ const DETAIL_KEYS = [
   'coverVariantWidths',
   'description',
   'endsAt',
+  'featured',
   'format',
   'id',
   'paid',
