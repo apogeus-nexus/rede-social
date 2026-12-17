@@ -476,6 +476,10 @@
         "capacityInvalid": "Informe um número de vagas de 1 a 100.000, ou deixe em branco.",
         "descriptionTooLong": "A descrição com as informações úteis passou de {max} caracteres. Encurte a descrição ou as listas."
       },
+      "featured": {
+        "label": "Destacar este evento",
+        "help": "Aparece no carrossel no topo de Eventos até o evento terminar."
+      },
       "steps": {
         "label": "Etapas do evento",
         "event": "Evento",

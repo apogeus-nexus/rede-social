@@ -189,6 +189,11 @@ export type EventFormInitial = {
    * host that predates it are all "no opening".
    */
   registrationOpens?: WallClock | null;
+  /**
+   * Phase 12.11 (AJU-10, D-987): the stored "Destacar este evento" mark. Absent is an API that predates it:
+   * the edit form then draws no switch and sends no key.
+   */
+  featured?: boolean;
 };
 
 export type EventFormProps = {
@@ -345,6 +350,11 @@ export function EventForm({
     initialExtras.certificate?.hours ? String(initialExtras.certificate.hours) : '',
   );
   const [schedule, setSchedule] = useState<ScheduleItem[]>(initialSchedule);
+  // Phase 12.11 (UI-D-998): off by default. `featuredStored` is what the server holds as far as this form
+  // knows (false for a new event, `undefined` for an API without the mark), so a create whose ticket write
+  // failed still sends the key when the admin turns the switch back off.
+  const [featured, setFeatured] = useState(start.featured ?? false);
+  const [featuredStored, setFeaturedStored] = useState(mode === 'edit' ? start.featured : false);
   const [category, setCategory] = useState(initialCategory);
   // The digits as typed; `capacityValue` turns them into what the API takes.
   const [capacityText, setCapacityText] = useState(initialCapacity);
@@ -563,6 +573,10 @@ export function EventForm({
     stored: openingStored,
     typed: openingTyped,
   });
+  // Phase 12.11 (D-987): the key travels ONLY when the switch differs from what is stored, so an untouched
+  // save never writes the mark and an API that predates it never receives it.
+  const featuredField =
+    featuredStored !== undefined && featured !== featuredStored ? { featured } : {};
   const payload = inPerson
     ? {
         title,
@@ -574,6 +588,7 @@ export function EventForm({
         ...scheduleField,
         ...ticketPriceField,
         ...openingField,
+        ...featuredField,
         format,
         venueName,
         address: effectiveAddress,
@@ -590,6 +605,7 @@ export function EventForm({
         ...scheduleField,
         ...ticketPriceField,
         ...openingField,
+        ...featuredField,
         format,
         meetingUrl,
         start: startAt,
@@ -615,6 +631,7 @@ export function EventForm({
       endAt,
       [ticketOn, ticketProductId, ticketLink, ticketPrice],
       openingTyped,
+      featured,
     ]) !==
     JSON.stringify([
       start.title,
@@ -641,6 +658,7 @@ export function EventForm({
         initialTicketPrice,
       ],
       openingPairOrEmpty(start.registrationOpens),
+      start.featured ?? false,
     ]);
 
   /** UI-D-212: every required field of the visible side is filled. */
@@ -938,6 +956,7 @@ export function EventForm({
         : await createEventAction(parsed.data);
       if (result.ok) {
         if (mode !== 'edit') createdId.current = result.eventId;
+        if ('featured' in featuredField) setFeaturedStored(featuredField.featured);
         // The event write carried the opening (or kept it): what the server holds now.
         if ('registrationOpens' in openingField) {
           setOpeningStored(storedOpeningPair(openingField.registrationOpens));
@@ -1716,6 +1735,21 @@ export function EventForm({
                 offWarning: !ticketOn && (openingStored !== null || !openingIsEmpty(openingTyped)),
               }}
             />
+          ) : null}
+
+          {/* ── (6d) "Destacar este evento" (Phase 12.11, UI-D-998): the certificate switch's row. ── */}
+          {featuredStored !== undefined ? (
+            <div data-event-featured className="flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-text">{t('form.featured.label')}</span>
+                <Switch
+                  checked={featured}
+                  onChange={setFeatured}
+                  label={t('form.featured.label')}
+                />
+              </div>
+              <p className="text-xs text-text-tertiary">{t('form.featured.help')}</p>
+            </div>
           ) : null}
 
           <Button

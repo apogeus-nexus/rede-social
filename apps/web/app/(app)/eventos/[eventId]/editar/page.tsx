@@ -84,6 +84,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ even
         ticketPriceCents: event.ticketPriceCents ?? null,
         // 10.2-12: an API that predates the opening (or a free event) sends none: "no opening".
         registrationOpens: event.registrationOpens ?? null,
+        // 12.11: passed only when the read carried it; without it the form draws no switch (D-987).
+        ...(event.featured === undefined ? {} : { featured: event.featured }),
       }}
       tenantName={bootstrap.tenant.displayName}
       zoneLabel={tenantZoneLabel(bootstrap.tenant.timezone)}

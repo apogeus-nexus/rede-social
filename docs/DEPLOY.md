@@ -7261,8 +7261,11 @@ command here prints a secret. This entry covers the screen adjustments: Explorar
 phone search bar, the Mensagens name, the event lists and posters, the profile menu, the insights page, and the likes and
 comments totals on the own profile.
 
-**There is no migration in this part.** The web deploys on push to `master`; the API and the worker deploy only after the
-`production` approval.
+**One expand-only migration, `20261217175920_events_featured`** (`events.featured`, boolean, not null, default false;
+the "Destacar este evento" switch of the event form). The approved deploy applies it before the new API reads the column:
+read the migrate job's log **for each tenant project** and confirm it was applied everywhere. No event is featured by the
+migration. The rest of this entry needs no migration. The web deploys on push to `master`; the API and the worker deploy
+only after the `production` approval.
 
 ### New web, old API (between the push and the approval)
 
@@ -7271,6 +7274,8 @@ comments totals on the own profile.
 | Own profile | Only the publications cell (a member also keeps the followers row). No likes and no comments cell, and never a 0 in their place. |
 | Top bar | The chat keeps the old balloon icon, under the name `Mensagens`. |
 | Explorar (`/explorar`), the search bar, the lists, the profile menu and `/perfil/insights` | Work. |
+| Event form, create | The switch `Destacar este evento` is drawn. Saving with it **on** is refused by the old strict API until the approval; with it off the event is saved as before. |
+| Event form, edit | No switch (the old API sends no `featured`). |
 
 With the old web and the new API nothing is visible: the two totals are sent to the author about themself only, and the
 previous web reads that answer with a strict schema (see the rollback below).
@@ -7293,7 +7298,8 @@ already live.
    `worker`.
 3. **Then the web:** Vercel, Instant Rollback to the previous production deployment.
 
-The web rollback also removes `/explorar` and `/perfil/insights`.
+The web rollback also removes `/explorar` and `/perfil/insights`. A rollback leaves `events.featured` in place: the
+previous API never names the column, so it is not dropped.
 
 ### Owner checks, none answered yet
 

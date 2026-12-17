@@ -2080,6 +2080,25 @@ describe('EventForm — the Ingresso section (Phase 10.1-11)', () => {
       expect(toast.show).toHaveBeenCalledWith({ tone: 'success', message: E.toasts.created });
     });
 
+    it('12.11: switching the featured mark off after the event was already created sends false on the retry', async () => {
+      saveTicket.mockResolvedValueOnce({ ok: false, issue: 'id_taken' });
+      renderCreateWith(TICKET);
+      fillOnline();
+      toggleOn();
+      fillPair();
+      const mark = screen.getByRole('switch', {
+        name: lookup('events', 'form.featured.label'),
+      });
+      fireEvent.click(mark);
+      await submitForm();
+      expect(create.mock.calls[0]?.[0]).toMatchObject({ featured: true });
+
+      fireEvent.click(mark);
+      type('event-gateway-id', 'PRD-99999');
+      await submitForm();
+      expect(update.mock.calls[0]?.[1]).toMatchObject({ featured: false });
+    });
+
     it('a pair the server already holds is not sent again on the retry', async () => {
       saveTicket.mockResolvedValueOnce({ ok: true, recurring: true });
       renderCreateWith(TICKET);
@@ -2674,5 +2693,93 @@ describe('EventForm — the registration opening (Phase 10.2-12)', () => {
         release({ ok: true, eventId: EVENT_ID });
       });
     });
+  });
+});
+
+describe('EventForm — "Destacar este evento" (Phase 12.11, AJU-10, UI-D-998)', () => {
+  const stored = {
+    title: 'Encontro anual',
+    description: '',
+    coverAssetId: null,
+    coverVariantWidths: [],
+    format: 'online' as const,
+    venueName: '',
+    address: '',
+    meetingUrl: 'https://meet.example.test/sala',
+    start: { date: '2026-10-12', time: '19:00' },
+    end: { date: '2026-10-12', time: '21:00' },
+  };
+
+  const renderStored = (extra: { featured?: boolean }) =>
+    render(
+      <EventForm
+        mode="edit"
+        eventId={EVENT_ID}
+        initial={{ ...stored, ...extra }}
+        tenantName="Rede Demo"
+        zoneLabel={ZONE}
+      />,
+    );
+
+  const mark = () => screen.getByRole('switch', { name: lookup('events', 'form.featured.label') });
+  const submitForm = async (mock: typeof create) => {
+    fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+    await waitFor(() => expect(mock).toHaveBeenCalledTimes(1));
+  };
+  const fillCreate = () => {
+    type('event-title', 'Encontro anual');
+    fireEvent.click(screen.getByRole('button', { name: /online/i }));
+    type('event-url', 'https://meet.example.test/sala');
+    type('event-start-date', '2026-10-12');
+    type('event-start-time', '19:00');
+  };
+
+  it('create: off by default with its helper line, in step 1; untouched, no key is sent', async () => {
+    renderCreate();
+    expect(mark().getAttribute('aria-checked')).toBe('false');
+    const row = document.querySelector('[data-event-featured]') as HTMLElement;
+    expect(row.textContent).toContain(lookup('events', 'form.featured.help'));
+    expect(row.closest('[data-event-step="1"]')).not.toBeNull();
+    fillCreate();
+    await submitForm(create);
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty('featured');
+  });
+
+  it('create: switched on, the save sends featured true', async () => {
+    renderCreate();
+    fillCreate();
+    fireEvent.click(mark());
+    await submitForm(create);
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ featured: true });
+  });
+
+  it('edit: shows the stored mark and, untouched, sends no `featured`', async () => {
+    renderStored({ featured: true });
+    expect(mark().getAttribute('aria-checked')).toBe('true');
+    await submitForm(update);
+    expect(update.mock.calls[0]?.[1]).not.toHaveProperty('featured');
+  });
+
+  it('edit: switched off, the save sends featured false', async () => {
+    renderStored({ featured: true });
+    fireEvent.click(mark());
+    await submitForm(update);
+    expect(update.mock.calls[0]?.[1]).toMatchObject({ featured: false });
+  });
+
+  it('edit: a read without `featured` draws no row and sends no key', async () => {
+    renderStored({});
+    expect(document.querySelector('[data-event-featured]')).toBeNull();
+    await submitForm(update);
+    expect(update.mock.calls[0]?.[1]).not.toHaveProperty('featured');
+  });
+
+  it('a failed save keeps the switch and shows the form alert', async () => {
+    update.mockResolvedValue({ ok: false, code: 'generic' });
+    renderStored({ featured: false });
+    fireEvent.click(mark());
+    await submitForm(update);
+    await waitFor(() => expect(alerts().length).toBeGreaterThan(0));
+    expect(mark().getAttribute('aria-checked')).toBe('true');
   });
 });
