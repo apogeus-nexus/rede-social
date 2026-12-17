@@ -2645,7 +2645,7 @@ Plans:
 ### Phase 12.11: Ajustes de tela (INSERTED)
 
 **Goal:** Os ajustes de tela do pedido "Mudanças no aplicativo white label" (15/12/2026) estão no app para todos os clientes: topo e menu, Explorar em página própria, Mensagens, Eventos e Perfil, como nos prints "Como deve ficar".
-**Requirements**: TBD (new AJU-*, created at planning; the items are A2, A3, A6 to A19 except A4 and A5, plus N8)
+**Requirements**: AJU-01, AJU-02, AJU-03, AJU-04, AJU-05, AJU-06, AJU-07, AJU-08, AJU-09, AJU-10, AJU-11, AJU-12, AJU-13, AJU-14, AJU-15, AJU-16, AJU-17, AJU-18 (the items are A2, A3, A6 to A19 except A4 and A5, plus N8)
 **Depends on:** Phase 12.10 (executed), Phase 06 (events), Phase 07 and 12.4 (chat and support cases), Phase 11 (direct messages), Phase 12.8 (header search)
 **Source:** `.planning/phases/12.11-ajustes-de-tela/12.11-PEDIDO.md` (the request's text; its prints are in `referencia/`, local only, never committed)
 **Timebox (owner, 2026-12-17):** 2 days of work (17 and 18/12), live on 21/12.
@@ -2661,11 +2661,45 @@ Plans:
 
 **Out of this phase:** A4 (already true), A1 (Ferramentas in the menu, ships with N5), A5 (feed filters, ships with the podcasts, N3), and the entries of areas that do not exist yet (Notas fiscais, Recompensas, Pedidos).
 
-**Plans:** 0 plans
+**Plans:** 8 plans
 
 Plans:
 
-- [ ] TBD (run /gsd-plan-phase 12.11 to break down)
+**Wave 1**
+
+- [ ] 12.11-01-PLAN.md — Mensagens: the paper plane, the sidebar row with its counter, screens without titles, the member's Suporte pinned first (AJU-01, 02, 07, 08, 09, 18)
+- [ ] 12.11-04-PLAN.md — Eventos: three exclusive lists and the information below the cover (AJU-12, 13, 18)
+
+**Wave 2** *(blocked on 12.11-01)*
+
+- [ ] 12.11-02-PLAN.md — Phone top bar: the "Buscar na rede" bar and story rows without names (AJU-03, 04, 18)
+
+**Wave 3** *(blocked on 12.11-02)*
+
+- [ ] 12.11-03-PLAN.md — Explorar as its own page and menu item, with the redirect from the old address (AJU-05, 06, 18)
+
+**Wave 4** *(blocked on 12.11-03)*
+
+- [ ] 12.11-05-PLAN.md — Perfil: the three-line menu, the insights page, no Eventos and Comunidades sections at the end (AJU-14, 15, 16, 18)
+
+**Wave 5** *(blocked on 12.11-05)*
+
+- [ ] 12.11-06-PLAN.md — Likes and comments received on the own profile, release notes and phase-wide gates (AJU-17, 18)
+
+**Wave 6** *(blocked on 12.11-04 and 12.11-06)*
+
+- [ ] 12.11-07-PLAN.md — Featured events: the flag, the only migration, and the "Destacar este evento" switch (AJU-10, 18)
+
+**Wave 7** *(blocked on 12.11-07)*
+
+- [ ] 12.11-08-PLAN.md — Featured events: the carousel on top of Eventos and the final gates (AJU-11, 18)
+
+**Cross-cutting constraints:**
+
+- No mockup approval gate and no sketch (D-984); the reference is ported onto our own components, never copied (D-985)
+- The web deploys on push while the migration and the API wait for the production approval: new response keys are optional and the new web works against the old API
+- Every database command carries `--local`; no install, no push, no deploy, no co-author trailer
+- Plans 07 and 08 come last on purpose: leaving them out strands no other slice
 
 ### Phase 13: App nativo iOS e Android por tenant (white-label)
 
@@ -2796,7 +2830,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.7. Fixar publicações no próprio perfil (INSERTED) | 9/9 | In Progress|  |
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
-| 12.11. Ajustes de tela (INSERTED) | 0/0 | Not started |  |
+| 12.11. Ajustes de tela (INSERTED) | 0/8 | Planned |  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---

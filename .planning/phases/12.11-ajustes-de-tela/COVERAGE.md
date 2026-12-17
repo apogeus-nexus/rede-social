@@ -1,0 +1,1 @@
+No external API integration: the phase only changes our own web screens, our own navigation kernel and two additive fields of our own API; the detector matched the words "API integration" that name our integration test suite.
