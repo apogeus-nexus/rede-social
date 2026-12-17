@@ -753,7 +753,7 @@ Added by Phase 12.11 planning (2026-12-17). The screen items of the owner's chan
 - [x] **AJU-14**: a three-line menu replaces the profile's edit and settings buttons, with grouped, gated rows and "Sair da conta" last *(UI-D-999..UI-D-1002)*
 - [x] **AJU-15**: insights live at `/perfil/insights`, opened by "Ver insights"; old panel links still work *(UI-D-1003)*
 - [x] **AJU-16**: the Eventos and Comunidades sections no longer end the profile *(UI-D-1004)*
-- [ ] **AJU-17**: the own profile shows likes and comments received beside the publications count *(UI-D-1005)*
+- [x] **AJU-17**: the own profile shows likes and comments received beside the publications count *(UI-D-1005)*
 - [ ] **AJU-18**: every entry and screen of this phase obeys today's module flags and permissions, and no tenant sees another tenant's data *(roadmap criterion 6)*
 
 ### Database per tenant
@@ -1694,7 +1694,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AJU-14 | Phase 12.11 (plan 05) | Complete |
 | AJU-15 | Phase 12.11 (plan 05) | Complete |
 | AJU-16 | Phase 12.11 (plan 05) | Complete |
-| AJU-17 | Phase 12.11 (plan 06) | Pending |
+| AJU-17 | Phase 12.11 (plan 06) | Complete |
 | AJU-18 | Phase 12.11 (plans 01, 02, 03, 04, 05, 06, 07, 08) | Pending |
 | DBT-01 | Phase 09.2 (plans 02, 14) | Complete |
 | DBT-02 | Phase 09.2 (plans 03, 14) | Complete |
