@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MotionGlobalConfig } from 'motion/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +9,10 @@ import { loadMessages } from '@/i18n/messages';
 import { profileMenuGroups } from '@/lib/profile-menu';
 
 /** 12.11-05 (AJU-14, UI-D-999, UI-D-1000): the button, the sheet and its rows. */
+
+// Closing the sheet cancels a running animation, which happy-dom reports as an unhandled
+// rejection: every test passes and the run still exits 1.
+MotionGlobalConfig.skipAnimations = true;
 
 vi.mock('next/link', async () => {
   const { createElement } = await import('react');
