@@ -121,10 +121,12 @@ describe('where it is drawn (UI-D-985, EDGE-AJU-06)', () => {
     const nav = withPhoneTabSlots(build(), PHONE_TAB_SLOTS);
     const layout = { bar: ['home', 'explore', 'profile'], top: ['feed'], hidden: ['store'] };
 
+    // `tools` is not named by this menu, so the phone keeps it at the end of the bar.
     expect(phoneChrome(nav.tabs, nav.topbar, layout).bar.map((item) => item.key)).toEqual([
       'home',
       'explore',
       'profile',
+      'tools',
     ]);
   });
 
@@ -134,5 +136,38 @@ describe('where it is drawn (UI-D-985, EDGE-AJU-06)', () => {
     const chrome = phoneChrome(nav.tabs, nav.topbar, layout);
 
     expect([...chrome.bar, ...chrome.top].map((item) => item.key)).not.toContain('explore');
+  });
+});
+
+describe('shellTabs: the Ferramentas tab', () => {
+  const COMMUNITIES: NavModule = {
+    key: 'communities',
+    nav: { label: 'Comunidades', icon: 'users', href: '/comunidades', order: 20 },
+  };
+  const tabKeys = (nav: ReturnType<typeof build>) => nav.tabs.map((tab) => tab.key);
+
+  it('sits right after Comunidades', () => {
+    const nav = build(undefined, [...ALL, COMMUNITIES]);
+
+    expect(tabKeys(nav)).toEqual(['home', 'communities', 'tools', 'profile']);
+    expect(nav.tabs.find((tab) => tab.key === 'tools')).toEqual({
+      key: 'tools',
+      href: '/ferramentas',
+      icon: 'wrench',
+      label: 'Ferramentas',
+    });
+  });
+
+  it('without a Comunidades tab it sits after Início', () => {
+    expect(tabKeys(build())).toEqual(['home', 'tools', 'profile']);
+  });
+
+  it.each([
+    ['a member', ['social.participate']],
+    ['a moderator', ['moderation.manage']],
+    ['neither social nor moderation', ['chat.support.reply']],
+    ['no permission at all', []],
+  ])('is there for %s', (_who, permissions) => {
+    expect(tabKeys(build(permissions))).toContain('tools');
   });
 });

@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   TrendingUp,
+  Wrench,
 } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import {
@@ -751,6 +752,9 @@ describe('iconFor (serialisable icon names → lucide components)', () => {
     // Phase 12.8 (UI-D-922): the feed's lupa slot has its own glyph, not the neutral fallback.
     expect(iconFor('search')).toBe(Search);
     expect(iconFor('search')).not.toBe(iconFor('unknown-name'));
+    // The host's Ferramentas tab: its own glyph, never the neutral fallback.
+    expect(iconFor('wrench')).toBe(Wrench);
+    expect(iconFor('wrench')).not.toBe(LayoutGrid);
     expect(iconFor('unknown-icon')).toBe(LayoutGrid);
     expect(iconFor('nope')).toBe(LayoutGrid);
     expect(() => iconFor('')).not.toThrow();

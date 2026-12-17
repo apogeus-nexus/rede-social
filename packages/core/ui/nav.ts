@@ -45,6 +45,7 @@ import {
   User,
   UserCircle,
   Users,
+  Wrench,
 } from 'lucide-react';
 
 /** The `bootstrap.counters` key a TopBar/rail slot reads for its count badge (D-40). */
@@ -653,6 +654,8 @@ const ICONS: Record<string, LucideIcon> = {
   // 2026-10-24: the store area's "Comprados" (its Produtos wears the shopping bag, its Gerenciar the
   // sliders).
   'package-check': PackageCheck,
+  // The host's Ferramentas tab.
+  wrench: Wrench,
 };
 
 export function iconFor(name: string): LucideIcon {

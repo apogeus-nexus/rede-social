@@ -1,0 +1,23 @@
+{
+  "tools": {
+    "nav": "Ferramentas",
+    "title": "Ferramentas",
+    "soon": "Em breve",
+    "body": "Aqui vai ficar a vitrine das ferramentas da sua comunidade, cada uma com preço e contato.",
+    "heading": "O que vai ter aqui",
+    "cards": {
+      "showcase": {
+        "title": "Vitrine",
+        "description": "As ferramentas da comunidade em um só lugar."
+      },
+      "price": {
+        "title": "Preço",
+        "description": "Quanto custa cada uma, à vista de todos."
+      },
+      "contact": {
+        "title": "Contato",
+        "description": "Um jeito direto de falar sobre a ferramenta que interessar."
+      }
+    }
+  }
+}

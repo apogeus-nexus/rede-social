@@ -38,27 +38,51 @@ function withExploreSlot(nav: ShellNav, entry: NavItem): ShellNav {
 }
 
 /**
+ * The nav with the Ferramentas tab (the tenant's tools, announced): after Comunidades, else after
+ * Início. It is the HOST's entry, not a module manifest's, so every tenant caller has it.
+ */
+function withToolsTab(nav: ShellNav, label: string): ShellNav {
+  const anchor = ['communities', 'home']
+    .map((key) => nav.tabs.findIndex((tab) => tab.key === key))
+    .find((index) => index >= 0);
+  return {
+    ...nav,
+    tabs: nav.tabs.toSpliced((anchor ?? -1) + 1, 0, {
+      key: 'tools',
+      href: '/ferramentas',
+      icon: 'wrench',
+      label,
+    }),
+  };
+}
+
+/**
  * The shell's tabs and slots for this caller (2026-10-28, shared by the tenant layout and Marca's
  * phone bar order, so both read the same bar). The manifest nav is role-blind (one Cursos entry for
  * everyone), so the host decides per request, as with dots and areas: a caller without
  * `courses.manage` (member, support_tenant) gets the Membros tab pointing at the member area; an
  * admin keeps Cursos -> the hub (also current while previewing the member area, 2026-10-22).
+ * Ferramentas is added for every tenant caller, before the Explorar gate (`withToolsTab`); the
+ * platform shell builds its own nav and never comes here.
  */
 export function shellTabs(
   bootstrap: Pick<Bootstrap, 'modules' | 'permissions'>,
   labels: { home: string; profile: string; memberNav: string },
   tRoot: Translator,
 ): ShellNav {
-  const nav = withTabOverrides(
-    buildNav(bootstrap.modules, {
-      home: labels.home,
-      profile: labels.profile,
-      module: moduleLabelResolver(tRoot),
-    }),
-    memberAreaTabOverrides({
-      canManage: bootstrap.permissions.includes(COURSE_PERMISSIONS.manage),
-      label: labels.memberNav,
-    }),
+  const nav = withToolsTab(
+    withTabOverrides(
+      buildNav(bootstrap.modules, {
+        home: labels.home,
+        profile: labels.profile,
+        module: moduleLabelResolver(tRoot),
+      }),
+      memberAreaTabOverrides({
+        canManage: bootstrap.permissions.includes(COURSE_PERMISSIONS.manage),
+        label: labels.memberNav,
+      }),
+    ),
+    tRoot('tools.nav'),
   );
   // Listed only for a viewer the page lets in (`showsInicioTabs`): the entry grants nothing.
   if (!showsInicioTabs(bootstrap.permissions, bootstrap.modules)) return nav;
