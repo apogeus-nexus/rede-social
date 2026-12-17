@@ -1446,7 +1446,7 @@ describe('BannerForm: the Prévia section (12.9-08 Task 1)', () => {
     const { join } = await import('node:path');
     const path = "'@/components/explorar-banner/ExplorarBannerCard'";
     const form = readFileSync(join(__dirname, 'BannerForm.tsx'), 'utf8');
-    const memberPage = readFileSync(join(__dirname, '..', '..', 'inicio', 'page.tsx'), 'utf8');
+    const memberPage = readFileSync(join(__dirname, '..', '..', 'explorar', 'page.tsx'), 'utf8');
     expect(form).toContain(`from ${path}`);
     expect(memberPage).toContain(`from ${path}`);
   });
