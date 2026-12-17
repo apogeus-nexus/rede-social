@@ -4,11 +4,11 @@ current_phase: "12.10"
 current_phase_name: Botão de redirecionamento em posts e stories
 current_plan: 13
 status: verifying
-stopped_at: Phase 12.11 context gathered
-last_updated: "2026-12-17T14:30:55.851Z"
+stopped_at: Phase 12.11 UI-SPEC approved
+last_updated: "2026-12-17T14:54:48.249Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 12.10 executed 13/13, reviewed and verified (human_needed)
-state_head: 383c062939e699cceac5af98736f2048677a5287
+state_head: 5c0fa7b3f63f792de09c006795a5b5d49d2703d4
 progress:
   total_phases: 42
   completed_phases: 0
@@ -1473,6 +1473,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T14:30:54.833Z
-Stopped at: Phase 12.11 context gathered
-Resume file: .planning/phases/12.11-ajustes-de-tela/12.11-CONTEXT.md
+Last session: 2026-12-17T14:54:47.124Z
+Stopped at: Phase 12.11 UI-SPEC approved
+Resume file: .planning/phases/12.11-ajustes-de-tela/12.11-UI-SPEC.md
