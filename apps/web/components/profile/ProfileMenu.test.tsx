@@ -18,6 +18,16 @@ vi.mock('next/link', async () => {
 });
 vi.mock('@/components/media/MediaImage', () => ({ MediaImage: () => null }));
 
+const mocks = vi.hoisted(() => ({
+  logout: vi.fn(async () => {}),
+  disablePush: vi.fn(async () => {}),
+}));
+vi.mock('@/app/(app)/actions', () => ({ logout: mocks.logout }));
+vi.mock('@/lib/push', () => ({
+  disablePush: mocks.disablePush,
+  pushRegistrationWithin: async () => null,
+}));
+
 const { ProfileMenu } = await import('./ProfileMenu');
 
 const messages = loadMessages(join(process.cwd(), 'messages', 'pt-BR'));
@@ -57,5 +67,67 @@ describe('ProfileMenu', () => {
     fireEvent.click(trigger());
     fireEvent.click(screen.getByRole('link', { name: /Ver insights/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('ProfileMenu: Sair da conta (AJU-18, UI-D-1002, T-12.11-13)', () => {
+  const logoutForm = () => document.querySelector<HTMLFormElement>('form[data-logout-form]');
+
+  async function askToLeave() {
+    renderMenu();
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('button', { name: 'Sair da conta' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull());
+    return screen.getByRole('dialog', { name: 'Sair da conta?' });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    mocks.logout.mockClear();
+    mocks.disablePush.mockClear();
+  });
+
+  it('closes the sheet and asks first, without submitting anything', async () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit');
+    const dialog = await askToLeave();
+    expect(dialog.textContent).toContain('Você vai precisar entrar de novo neste aparelho.');
+    expect(submit).not.toHaveBeenCalled();
+    expect(mocks.logout).not.toHaveBeenCalled();
+  });
+
+  it('keeps the logout form outside the sheet, so closing the sheet does not unmount it', () => {
+    renderMenu();
+    expect(logoutForm()).toBeTruthy();
+    fireEvent.click(trigger());
+    expect(screen.getByRole('dialog').contains(logoutForm())).toBe(false);
+  });
+
+  it('confirm calls requestSubmit on the logout form, which forgets this device first', async () => {
+    const original = HTMLFormElement.prototype.requestSubmit;
+    const submitted: HTMLFormElement[] = [];
+    vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (
+      this: HTMLFormElement,
+    ) {
+      submitted.push(this);
+      original.call(this);
+    });
+    const dialog = await askToLeave();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sair da conta' }));
+
+    expect(submitted[0]).toBe(logoutForm());
+    await waitFor(() => expect(mocks.logout).toHaveBeenCalledTimes(1));
+    expect(mocks.disablePush).toHaveBeenCalledTimes(1);
+    expect(mocks.disablePush.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.logout.mock.invocationCallOrder[0] as number,
+    );
+  });
+
+  it('cancel submits nothing', async () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit');
+    const dialog = await askToLeave();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(submit).not.toHaveBeenCalled();
+    expect(mocks.logout).not.toHaveBeenCalled();
   });
 });

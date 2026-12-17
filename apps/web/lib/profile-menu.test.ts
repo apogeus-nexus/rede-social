@@ -1,4 +1,7 @@
 import { join } from 'node:path';
+import { KERNEL_PERMISSIONS } from '@rede-social/contracts/moderation';
+import { CHAT_PERMISSIONS } from '@rede-social/module-chat/contracts';
+import { STORE_PERMISSIONS } from '@rede-social/module-store/contracts';
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { loadMessages } from '@/i18n/messages';
@@ -6,27 +9,136 @@ import { profileMenuGroups } from './profile-menu';
 
 /** 12.11-05 (AJU-14, UI-D-1001): the profile menu's groups and rows, per role and per module. */
 
-const keys = (role: string) =>
-  profileMenuGroups({ role, permissions: [], modules: [] }).map((group) => [
-    group.key,
-    group.rows.map((row) => row.key),
-  ]);
+const MODULES = ['notifications', 'store', 'events', 'communities', 'courses', 'chat', 'social'];
+
+const PERMISSIONS: Record<string, string[]> = {
+  member: ['chat.contact'],
+  admin_tenant: [
+    KERNEL_PERMISSIONS.membersManage,
+    KERNEL_PERMISSIONS.moderationManage,
+    STORE_PERMISSIONS.manage,
+    CHAT_PERMISSIONS.answer,
+  ],
+  support_tenant: [CHAT_PERMISSIONS.answer],
+};
+
+const menu = (
+  role: string,
+  { off = [], permissions }: { off?: string[]; permissions?: readonly string[] } = {},
+) =>
+  profileMenuGroups({
+    role,
+    permissions: permissions ?? PERMISSIONS[role] ?? [],
+    modules: MODULES.filter((key) => !off.includes(key)).map((key) => ({ key })),
+  });
+
+const shape = (groups: ReturnType<typeof profileMenuGroups>) =>
+  groups.map((group) => [group.key, group.rows.map((row) => row.key)]);
+
+/** Every row with every module on, in the UI-D-1001 order. */
+const FULL: Record<string, [string, string[]][]> = {
+  member: [
+    ['account', ['editProfile', 'insights', 'notifications']],
+    ['wallet', ['purchased']],
+    ['participation', ['events', 'communities', 'courses']],
+    ['app', ['settings', 'support']],
+  ],
+  admin_tenant: [
+    ['account', ['editProfile', 'insights', 'notifications']],
+    ['wallet', ['purchased']],
+    ['participation', ['events', 'communities', 'courses']],
+    ['management', ['members', 'moderation', 'store']],
+    ['app', ['settings', 'support']],
+  ],
+  support_tenant: [
+    ['account', ['editProfile', 'notifications']],
+    ['wallet', ['purchased']],
+    ['participation', ['events', 'communities', 'courses']],
+    ['app', ['settings', 'support']],
+  ],
+};
+
+/** The rows each optional module takes with it when it is off. */
+const BY_MODULE: Record<string, string[]> = {
+  notifications: ['account:notifications'],
+  store: ['wallet:purchased', 'management:store'],
+  events: ['participation:events'],
+  communities: ['participation:communities'],
+  courses: ['participation:courses'],
+};
+
+const without = (full: [string, string[]][], gone: string[]) =>
+  full
+    .map(([group, rows]): [string, string[]] => [
+      group,
+      rows.filter((row) => !gone.includes(`${group}:${row}`)),
+    ])
+    .filter(([, rows]) => rows.length > 0);
 
 describe('profileMenuGroups', () => {
-  it('a member and the administrator get Editar perfil, Ver insights and Configurações', () => {
-    for (const role of ['member', 'admin_tenant']) {
-      expect(keys(role)).toEqual([
-        ['account', ['editProfile', 'insights']],
+  describe.each(['member', 'admin_tenant', 'support_tenant'])('%s', (role) => {
+    it('gets exactly its rows, in order, with every module on', () => {
+      expect(shape(menu(role))).toEqual(FULL[role]);
+    });
+
+    it.each(Object.keys(BY_MODULE))('loses only the rows of %s when it is off', (key) => {
+      expect(shape(menu(role, { off: [key] }))).toEqual(
+        without(FULL[role] ?? [], BY_MODULE[key] ?? []),
+      );
+    });
+
+    it('with every optional module off and no permission draws no empty group', () => {
+      expect(shape(menu(role, { off: MODULES, permissions: [] }))).toEqual([
+        ['account', role === 'support_tenant' ? ['editProfile'] : ['editProfile', 'insights']],
         ['app', ['settings']],
       ]);
+    });
+  });
+
+  it('points every row at its screen', () => {
+    expect(
+      menu('admin_tenant').flatMap((group) => group.rows.map((row) => [row.key, row.href])),
+    ).toEqual([
+      ['editProfile', '/perfil/editar'],
+      ['insights', '/perfil/insights'],
+      ['notifications', '/notificacoes'],
+      ['purchased', '/loja/comprados'],
+      ['events', '/eventos/meus'],
+      ['communities', '/comunidades'],
+      ['courses', '/area-membros/progresso'],
+      ['members', '/configuracoes/membros'],
+      ['moderation', '/configuracoes/moderacao'],
+      ['store', '/loja/gerenciar'],
+      ['settings', '/configuracoes'],
+      ['support', '/suporte'],
+    ]);
+  });
+
+  it('draws Gestão for the administrator only, whatever another role holds', () => {
+    for (const role of ['member', 'support_tenant']) {
+      const groups = menu(role, { permissions: PERMISSIONS.admin_tenant });
+      expect(groups.map((group) => group.key)).not.toContain('management');
     }
   });
 
-  it('support has no insights row', () => {
-    expect(keys('support_tenant')).toEqual([
-      ['account', ['editProfile']],
-      ['app', ['settings']],
-    ]);
+  it('gives Membros to whoever holds only one of members or moderation', () => {
+    const management = (permission: string) =>
+      menu('admin_tenant', { permissions: [permission] })
+        .find((group) => group.key === 'management')
+        ?.rows.map((row) => row.key);
+    expect(management(KERNEL_PERMISSIONS.membersManage)).toEqual(['members']);
+    expect(management(KERNEL_PERMISSIONS.moderationManage)).toEqual(['members', 'moderation']);
+    expect(management(STORE_PERMISSIONS.manage)).toEqual(['store']);
+  });
+
+  it('hints Ajuda e suporte by the chat: talk to the team, or the tickets for who answers', () => {
+    const support = (role: string) =>
+      menu(role)
+        .flatMap((group) => group.rows)
+        .find((row) => row.key === 'support')?.hint;
+    expect(support('member')).toBe('rows.support.hint');
+    expect(support('admin_tenant')).toBe('rows.support.staffHint');
+    expect(support('support_tenant')).toBe('rows.support.staffHint');
   });
 
   it('every title, label and hint it names is in the catalog', () => {
@@ -36,7 +148,7 @@ describe('profileMenuGroups', () => {
       messages,
       namespace: 'profile.menu' as never,
     }) as unknown as { has: (key: string) => boolean };
-    const groups = profileMenuGroups({ role: 'member', permissions: [], modules: [] });
+    const groups = [...menu('admin_tenant'), ...menu('member')];
     const named = groups.flatMap((group) => [
       group.title,
       ...group.rows.flatMap((row) => [row.label, row.hint]),
