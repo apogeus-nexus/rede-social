@@ -477,3 +477,59 @@ describe('SocialProfileData - the locked cell (12.6, D-902)', () => {
     expect(screen.getByText('4')).toBeTruthy();
   });
 });
+
+describe('SocialProfileData - the own totals card (12.11, UI-D-1005)', () => {
+  const OWN = { mode: 'own' as const, retryHref: '/perfil', postsCount: true };
+  const cardRows = (container: HTMLElement) =>
+    Array.from(container.querySelector('[data-slot="profile-totals"]')?.children ?? []).map((row) =>
+      Array.from(row.children).map((cell) => cell.textContent),
+    );
+
+  it('M1: publications, likes and comments on the first row, the linked follow cells on the second', async () => {
+    getSocialProfile.mockResolvedValue(profile({ self: true }));
+    getAuthorCount.mockResolvedValue({ status: 'ok', count: 12, likes: 1, comments: 0 });
+    const { container } = await renderData(OWN);
+    expect(cardRows(container)).toEqual([
+      ['12Publicações', '1Curtida', '0Comentários'],
+      ['3Seguidores', '2Seguindo'],
+    ]);
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/perfil/seguidores',
+      '/perfil/seguindo',
+    ]);
+  });
+
+  it('M2: an answer without the totals draws publications and the follow row, no 0 invented', async () => {
+    getSocialProfile.mockResolvedValue(profile({ self: true }));
+    getAuthorCount.mockResolvedValue({ status: 'ok', count: 12 });
+    const { container } = await renderData(OWN);
+    expect(cardRows(container)).toEqual([['12Publicações'], ['3Seguidores', '2Seguindo']]);
+  });
+
+  it('M3: another person draws no likes and no comments cell, even if a count answer carried them', async () => {
+    getSocialProfile.mockResolvedValue(profile());
+    getAuthorCount.mockResolvedValue({ status: 'ok', count: 12, likes: 41, comments: 17 });
+    const { container } = await renderData({ postsCount: true });
+    expect(container.querySelector('[data-slot="profile-totals"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/Curtida|Comentário|41|17/);
+  });
+
+  it('M4 (loading): the own skeleton is the card shape, busy, with no action zone and no 0', () => {
+    const { container } = render(<SocialCountsSkeleton mode="own" postsCell />);
+    const card = container.firstElementChild as HTMLElement;
+    expect(card.getAttribute('aria-busy')).toBe('true');
+    expect(card.className).toContain('rounded-2xl');
+    expect(Array.from(card.children).map((row) => row.children.length)).toEqual([3, 2]);
+    expect(container.querySelector('[data-testid="social-zone-skeleton"]')).toBeNull();
+    expect(container.textContent).toBe('');
+  });
+
+  it('M5: the own block passes its mode to the Suspense fallback', () => {
+    const element = SocialProfileBlock({
+      ...BASE,
+      ...OWN,
+      permissions: ['social.participate'],
+    }) as ReactElement<{ fallback: ReactElement<{ mode?: string }> }>;
+    expect(element.props.fallback.props.mode).toBe('own');
+  });
+});

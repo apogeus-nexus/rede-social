@@ -349,13 +349,14 @@ describe('SocialCountsBlock - the posts cell (12.6, D-910)', () => {
   });
 
   it('K5 (EP-057): the follower and following cells are identical with and without a count', () => {
+    const followRow = (container: HTMLElement) =>
+      container.querySelector('[data-slot="profile-totals"]')?.lastElementChild?.innerHTML;
     const without = render(block({ mode: 'own' }));
-    const root1 = without.container.firstElementChild?.firstElementChild as HTMLElement;
-    const html1 = [root1.children[0]?.outerHTML, root1.children[1]?.outerHTML];
+    const html1 = followRow(without.container);
     cleanup();
     const withCount = render(block({ mode: 'own', postCount: 12 }));
-    const root2 = withCount.container.firstElementChild?.firstElementChild as HTMLElement;
-    expect([root2.children[1]?.outerHTML, root2.children[2]?.outerHTML]).toEqual(html1);
+    expect(html1).toBeTruthy();
+    expect(followRow(withCount.container)).toBe(html1);
     expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 });
@@ -436,5 +437,26 @@ describe('SocialCountsBlock - the locked cell and the refresh (12.6, D-902)', ()
       fireEvent.click(screen.getByRole('button', { name: 'Seguir Marcos' }));
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SocialCountsBlock - the own totals card (12.11, UI-D-1005)', () => {
+  const card = (container: HTMLElement) =>
+    container.querySelector('[data-slot="profile-totals"]') as HTMLElement | null;
+
+  it('T1: own mode draws likes and comments as plain cells, compact from 10 000', () => {
+    const { container } = render(
+      block({ mode: 'own', postCount: 1, likeCount: 12_345, commentCount: 9_999 }),
+    );
+    const totals = Array.from(card(container)?.firstElementChild?.children ?? []);
+    expect(totals.map((cell) => cell.tagName)).toEqual(['DIV', 'DIV', 'DIV']);
+    expect(totals[1]?.textContent).toMatch(/^12\s?milCurtidas$/);
+    expect(totals[2]?.textContent).toBe('9.999Comentários');
+  });
+
+  it('T2: member mode has no card and no likes or comments cell, whatever it is given', () => {
+    const { container } = render(block({ postCount: 1, likeCount: 41, commentCount: 17 }));
+    expect(card(container)).toBeNull();
+    expect(container.textContent).not.toMatch(/Curtida|Comentário|41|17/);
   });
 });
