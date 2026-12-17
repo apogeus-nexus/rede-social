@@ -61,6 +61,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 12.8: Busca de publicações pela lupa do header (INSERTED)** - A member taps a magnifier in the header beside the notification bell, opens a search page and gets the posts whose legend contains the term (accent- and case-insensitive), in the feed's own card and under the feed's own read rules; the legend is the only searchable text because a post has no title or subtitle
 - [ ] **Phase 12.9: Banner configurável no topo do Explorar (INSERTED)** - The tenant admin sets one banner (image, text, and a button with its own label and link, external or inside the app) that members see at the top of Explorar; off or empty, Explorar is unchanged
 - [ ] **Phase 12.10: Botão de redirecionamento em posts e stories (INSERTED)** - The tenant admin adds a redirect button to a post (own label and a destination, external https link or app page, like the Explorar banner of 12.9) and to a story (text and URL the admin chooses); members tap it and land on the destination; no button, nothing changes
+- [ ] **Phase 12.11: Ajustes de tela (INSERTED)** - The screen changes of the 2026-12-15 change request: top and menu, Explorar on its own page, Mensagens, Eventos and Perfil (timebox 2 days)
 - [ ] **Phase 13: App nativo iOS e Android por tenant (white-label)** - Post-MVP, additive: each tenant gets its own native iOS and Android app (stage 1: a native shell around the web's own screens), fixed to the tenant's host, with every feature of the web app (member area and tenant admin), native push and links that open the app; the web, the PWA and the API stay as they are for a browser
 
 **MVP scope** (user decision 2026-09-25): the MVP is the pilot going live, closed by the go-live gate (D-344, 2026-10-01: Phase 8 runs the full gate, and the MVP is declared closed at 08.1's exit gate). It covers Phases 1-8 and their decimal insertions (01.1, 05.1, 05.2, 05.3). The "Rede social" module (Phases 9-11) is V2 scope promoted into this milestone; it is post-MVP, runs after Phase 8, and no MVP phase may depend on it.
@@ -2641,6 +2642,31 @@ Plans:
 - D-983 and REDIR-38 (the sketch gate, WEB plan): this plan does not start until the owner's `approved: true` exists in `.planning/sketches/031-phase-12.10-designed-screens/README.md` (it does, recorded provisionally on 2026-12-10); every task carries that precondition, the executor never writes, creates or edits anything under `.planning/sketches/` and never edits the UI-SPEC
 - Spec-less probe: this plan adds no new probe item; the 76 applicable items are accounted for by plans 01 to 12 and the REDIR-28 items by plans 07 and 11
 
+### Phase 12.11: Ajustes de tela (INSERTED)
+
+**Goal:** Os ajustes de tela do pedido "Mudanças no aplicativo white label" (15/12/2026) estão no app para todos os clientes: topo e menu, Explorar em página própria, Mensagens, Eventos e Perfil, como nos prints "Como deve ficar".
+**Requirements**: TBD (new AJU-*, created at planning; the items are A2, A3, A6 to A19 except A4 and A5, plus N8)
+**Depends on:** Phase 12.10 (executed), Phase 06 (events), Phase 07 and 12.4 (chat and support cases), Phase 11 (direct messages), Phase 12.8 (header search)
+**Source:** `.planning/phases/12.11-ajustes-de-tela/12.11-PEDIDO.md` (the request's text; its prints are in `referencia/`, local only, never committed)
+**Timebox (owner, 2026-12-17):** 2 days of work (17 and 18/12), live on 21/12.
+**UI hint**: yes
+**Success Criteria** (what must be TRUE):
+
+  1. Top and menu (A2, A3, A17, A18): the messages icon is a paper plane that keeps the unread mark; on the web, Mensagens is in the sidebar with its counter and the top balloon is gone; on the phone the "Buscar na rede" bar takes the logo's place for whoever can search (the others keep the logo); on the phone the stories show no names, on the web they still do.
+  2. Explorar (A6) is a page of its own, no longer a tab of the feed.
+  3. Mensagens (A7 to A10, A19): the Suporte screen is named Mensagens and has no title or subtitle; the staff see every support case (photo, name, number, subject, last message, status, date) with today's filters (Em aberto, Resolvidos, Fechados, Responsável, Prioridade, Aguardando resposta); a member sees only their own conversations, Suporte always first. The Equipe tab arrives with the AI staff (N7) and is not shown before.
+  4. Eventos (A11 to A13): an automatic carousel of featured events on top (date, category, name, place, price, sign-up button, position mark, pause); three lists, Meus eventos, Próximos eventos and Eventos anteriores; category, name, place and price below the cover, the date or "Encerrado" over the image.
+  5. Perfil (A14 to A16, N8): a three-line menu replaces the edit and settings buttons (Minha conta, Carteira, Participação, Gestão for administrators only, Aplicativo, "Sair da conta" last); insights move to a page of their own opened by "Ver insights"; likes and comments received show beside the post count; the Eventos and Comunidades sections leave the end of the profile.
+  6. Every entry and screen still obeys the module flags and permissions it obeys today, and no tenant sees another tenant's data.
+
+**Out of this phase:** A4 (already true), A1 (Ferramentas in the menu, ships with N5), A5 (feed filters, ships with the podcasts, N3), and the entries of areas that do not exist yet (Notas fiscais, Recompensas, Pedidos).
+
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 12.11 to break down)
+
 ### Phase 13: App nativo iOS e Android por tenant (white-label)
 
 **Goal**: Each tenant gets its own native iOS and Android app (own store listing, name, icon and bundle id), built from one codebase and fixed to that tenant's host. Stage 1 (this phase) is a native shell that opens the tenant's existing web screens and adds the native layer around them. Members and the tenant's staff find in it every feature of the web app, against the same API, with native push. Stage 2 (screens rebuilt 100% natively) is a later phase.
@@ -2770,6 +2796,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.7. Fixar publicações no próprio perfil (INSERTED) | 9/9 | In Progress|  |
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
+| 12.11. Ajustes de tela (INSERTED) | 0/0 | Not started |  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---
