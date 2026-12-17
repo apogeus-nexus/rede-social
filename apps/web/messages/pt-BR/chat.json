@@ -8,10 +8,10 @@
     "navConversations": "Mensagens",
     "navConversationsBadge": "Mensagens, {count, plural, one {# conversa com mensagem nova} other {# conversas com mensagem nova}}",
     "conversations": {
-      "title": "Conversas",
+      "title": "Mensagens",
       "region": "Suas conversas",
       "support": {
-        "name": "Equipe {tenant}",
+        "name": "Suporte",
         "idle": "Fale com a equipe de {tenant}"
       },
       "prefix": {
@@ -56,7 +56,7 @@
       "notFound": {
         "title": "Conversa não encontrada",
         "body": "Este link não existe mais ou não é de {tenant}.",
-        "cta": "Voltar para Conversas"
+        "cta": "Voltar para Mensagens"
       },
       "menu": {
         "trigger": "Mais ações da mensagem",
@@ -66,7 +66,7 @@
       }
     },
     "member": {
-      "title": "Equipe {tenant}",
+      "title": "Suporte",
       "back": "Voltar",
       "empty": {
         "title": "Fale com a equipe de {tenant}",
@@ -107,7 +107,7 @@
       "sendNew": "Abrir chamado"
     },
     "inbox": {
-      "title": "Suporte",
+      "title": "Mensagens",
       "back": "Voltar",
       "empty": {
         "open": {

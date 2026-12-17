@@ -63,7 +63,8 @@ type HeaderLabels = DesktopHeaderProps['labels'];
 /**
  * The name of the page, from the nav alone: the area screen that IS this page ("Fotos", "Comprados"),
  * else the area ("Membros" on a lesson), else the current tab (the home tab under its desktop name),
- * else the current slot ("Notificações"), else Configurações on its pages. `null` anywhere else.
+ * else the current slot ("Notificações"), else Configurações on its pages. `null` anywhere else, and
+ * on a current slot's `untitledPaths` (12.11-01: the message screens draw no title).
  */
 function pageTitle(
   nav: ShellNav,
@@ -82,7 +83,7 @@ function pageTitle(
   if (tab) return tab.key === 'home' && labels.homeTab ? labels.homeTab : tab.label;
   const slotKey = activeTabKey(nav.topbar, pathname);
   const slot = nav.topbar.find((item) => item.key === slotKey);
-  if (slot) return slot.label;
+  if (slot) return slot.untitledPaths?.includes(pathname) ? null : slot.label;
   return isNavItemActive(pathname, settingsHref) ? labels.settings : null;
 }
 

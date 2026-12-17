@@ -1,14 +1,14 @@
 'use client';
 
-import { Button, EmptyState, PageHeader } from '@rede-social/ui';
+import { Button, EmptyState } from '@rede-social/ui';
 import { CircleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 
 /**
  * `/conversas` segment error boundary (UI-D-863, UC E1 error): an UNEXPECTED failure of the route (a failed read is
- * the list's own card, drawn by `ConversationsList`, and a refusal redirects) renders the header and the same card
- * the list uses, "Não foi possível carregar suas conversas." with "Tentar novamente", and NEVER the support row
+ * the list's own card, drawn by `ConversationsList`, and a refusal redirects) renders the screen-reader h1 (no
+ * visible title, 12.11-01) and the same card the list uses, "Não foi possível carregar suas conversas." with "Tentar novamente", and NEVER the support row
  * (a failed read draws none). Only the digest is logged, never a message or a name. Next 16.3's `retry` re-fetches
  * and re-renders the segment's children.
  */
@@ -27,13 +27,7 @@ export default function ConversationsError({
 
   return (
     <div data-conversations-page>
-      <PageHeader
-        title={t('conversations.title')}
-        backHref="/inicio"
-        backLabel={t('member.back')}
-        stickyTop="0px"
-        className="md:static md:px-0"
-      />
+      <h1 className="sr-only">{t('conversations.title')}</h1>
       <div className="mx-auto w-full max-w-[680px] px-4 pt-4">
         <EmptyState
           variant="card"

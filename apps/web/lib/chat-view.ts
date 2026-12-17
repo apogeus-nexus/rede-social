@@ -1154,7 +1154,7 @@ export interface SupportRowView {
   idle: boolean;
   /** The shipped dot semantics (D-237): the team wrote past the member's position in an open case. */
   unread: boolean;
-  /** "Equipe {tenant}. {preview}", with ", mensagem nova" when unread. */
+  /** "Suporte. {preview}", with ", mensagem nova" when unread (12.11-01, UI-D-989). */
   label: string;
 }
 

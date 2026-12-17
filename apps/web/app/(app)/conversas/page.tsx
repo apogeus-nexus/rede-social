@@ -1,6 +1,5 @@
 import { resolveBranding } from '@rede-social/contracts';
 import { CHAT_PERMISSIONS } from '@rede-social/module-chat/contracts';
-import { PageHeader } from '@rede-social/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { ApiClientError, bootstrapRedirectPath, requireBootstrap } from '@/lib/bootstrap';
@@ -9,9 +8,9 @@ import { type ConversationsPageView, conversationsPageView, tenantDayKeys } from
 import { ConversationsList } from './ConversationsList';
 
 /**
- * `/conversas` (CHAT-06, D-719, D-720, D-721, UI-D-862, UI-D-863) [designed]: where the top-bar chat bubble
- * lands a member who may write to other members. A full-screen route under the shipped `PageHeader` ("Conversas",
- * back to `/inicio`), then the list in its own 680px column.
+ * `/conversas` (CHAT-06, D-719, D-720, D-721, UI-D-862, UI-D-863) [designed]: where the Mensagens entry lands
+ * a member who may write to other members. The list in its own 680px column, with no visible title (12.11-01,
+ * UI-D-986): one screen-reader-only h1 "Mensagens", and the rows 8px under the top bar.
  *
  * **Who may open it is decided by PERMISSION, never by role** (T-11-35): a viewer without the composed
  * `chat.direct` (staff, a member while `social` is off, a tenant without the chat module) gets the not-found
@@ -59,14 +58,8 @@ export default async function ConversationsPage() {
   if (missing) notFound();
 
   return (
-    <div data-conversations-page>
-      <PageHeader
-        title={t('conversations.title')}
-        backHref="/inicio"
-        backLabel={t('member.back')}
-        stickyTop="0px"
-        className="md:static md:px-0"
-      />
+    <div data-conversations-page className="pt-2">
+      <h1 className="sr-only">{t('conversations.title')}</h1>
       <ConversationsList
         initial={initial}
         tenantId={tenant.id}

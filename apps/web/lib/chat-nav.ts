@@ -25,6 +25,9 @@ const MESSAGE_PATHS = [SUPPORT_HREF, CONVERSATIONS_HREF] as const;
  * manifest's, and the style of that badge (the shipped count `Badge`, `99+`) is the API's
  * `conversationsBadge: 'count'` for that viewer, never decided here. The input nav is not mutated and an empty
  * label is ignored, as `withTabOverrides` does for a tab.
+ *
+ * 12.11-01 (UI-D-986): the two list screens draw no title, so the desktop header draws none on exactly those two
+ * paths (`NavItem.untitledPaths`), for every viewer; threads and `/suporte/chamados` keep theirs.
  */
 export function withConversationsDestination(
   nav: ShellNav,
@@ -40,6 +43,7 @@ export function withConversationsDestination(
         ? {
             ...slot,
             matches: [...MESSAGE_PATHS],
+            untitledPaths: [...MESSAGE_PATHS],
             ...(direct ? { href: CONVERSATIONS_HREF, ...(label ? { label } : {}) } : {}),
           }
         : slot,

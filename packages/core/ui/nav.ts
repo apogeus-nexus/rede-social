@@ -88,6 +88,12 @@ export interface NavItem {
    */
   matches?: ReadonlyArray<string>;
   /**
+   * 12.11-01 (UI-D-986): pathnames, read EXACTLY, on which the desktop header draws no page title,
+   * for a destination whose screens carry none. Their sub-paths keep the title. Read on SLOTS only.
+   * Never from the bootstrap: the host sets it.
+   */
+  untitledPaths?: ReadonlyArray<string>;
+  /**
    * 2026-10-23: drawn in the desktop rail only; the phone's BottomNav leaves it out. `buildNav` sets
    * it on the kernel Perfil when the row is full (a tab that declares `yieldsTabTo` meets its
    * target): on a phone the TopBar's avatar (or the area menu's "Meu perfil") is already Perfil's

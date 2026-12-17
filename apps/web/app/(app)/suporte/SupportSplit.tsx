@@ -1,6 +1,6 @@
 'use client';
 
-import { cn, PageHeader } from '@rede-social/ui';
+import { cn } from '@rede-social/ui';
 import { useSelectedLayoutSegment } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -16,11 +16,14 @@ import type { ReactNode } from 'react';
  * `useSelectedLayoutSegment()` says whether a conversation is open (`null` on `/suporte`, the id on
  * `/suporte/{id}`). The layout is CSS-only, so the server render and hydration agree at every width:
  * - **below `lg`** (the phone and the `md` rail, where the column is too narrow for a 288px list):
- *   the list alone on `/suporte` under the `PageHeader` "Suporte" (back to the previous screen,
- *   `/inicio` when opened directly), the thread alone on `/suporte/{id}`;
+ *   the list alone on `/suporte`, the thread alone on `/suporte/{id}`;
  * - **from `lg`** (1024px, the full 680px column): one card at the shell's content height, a 288px
- *   list pane with its own header and its own `overflow-y-auto`, and the right pane `min-w-0` holding
- *   the thread or, on `/suporte`, the idle pane. Only the panes scroll.
+ *   list pane with its own `overflow-y-auto`, and the right pane `min-w-0` holding the thread or, on
+ *   `/suporte`, the idle pane. Only the panes scroll.
+ *
+ * **12.11-01 (UI-D-986): no visible title at any width** (neither the phone's header nor the desktop
+ * pane's). The list pane keeps one screen-reader-only h1 "Mensagens" and takes the freed height, its
+ * tabs 8px under the top bar.
  *
  * A resize keeps the URL: at 900px an open `/suporte/{id}` simply shows the thread alone, and back
  * returns to the list (UI E13/partial). No component gains chrome the phone lacks (UI-D-47).
@@ -39,18 +42,10 @@ export function SupportSplit({ list, children }: { list: ReactNode; children: Re
         data-support-list
         className={cn(
           open ? 'hidden lg:flex' : 'flex',
-          'min-w-0 flex-col lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-border',
+          'min-w-0 flex-col pt-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-border',
         )}
       >
-        <PageHeader
-          title={t('inbox.title')}
-          backHref="/inicio"
-          backLabel={t('inbox.back')}
-          className="md:static md:px-0 lg:hidden"
-        />
-        <div className="sticky top-0 z-10 hidden shrink-0 border-b border-border bg-card px-4 py-3 lg:block">
-          <h1 className="truncate text-base font-bold text-text">{t('inbox.title')}</h1>
-        </div>
+        <h1 className="sr-only">{t('inbox.title')}</h1>
         {list}
       </div>
       <div
