@@ -8,7 +8,7 @@ import {
   removeMembership,
   setMembershipStatus,
 } from './admin';
-import { hosts, SEED_PASSWORD, users } from './fixtures';
+import { expectTenantBrand, hosts, SEED_PASSWORD, users } from './fixtures';
 
 /**
  * AUTH-06 / D-09 on a phone viewport (`mobile-chromium`): blocking a membership cuts the member off on
@@ -82,7 +82,7 @@ test('AUTH-06/D-09 — blocked on the next request, session cleared, same screen
   // the tenant shows in the shell's home link (TopBar on the phone, rail on desktop), named by the
   // logo's alt (or by the name itself without a logo).
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início', { timeout: 20_000 });
-  await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+  await expectTenantBrand(page, 'Rede Demo');
 });
 
 test('orphan identity — offered to join on its tenant host (08.1 D-305), /sem-comunidade on a generic host', async ({

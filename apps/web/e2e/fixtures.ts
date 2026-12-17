@@ -190,6 +190,28 @@ export async function login(
   await expect(page).toHaveURL(new RegExp(`${expectedPath.replace(/\//g, '\\/')}$`));
 }
 
+/** Tailwind's `md`: below it the shell draws the phone chrome. */
+const DESKTOP_MIN_WIDTH = 768;
+
+/**
+ * The signed-in shell carries the tenant `name`.
+ *
+ * On desktop the rail's home link is visible and named by it. On a phone /inicio draws the search
+ * pill in the logo's place (12.11-02, UI-D-978), so no home link is visible there: the rail's home
+ * link (in the DOM, hidden below `md`) still carries the signed-in tenant's name, and the document
+ * title carries the host's, which the generic host leaves neutral.
+ */
+export async function expectTenantBrand(page: Page, name: string): Promise<void> {
+  if ((page.viewportSize()?.width ?? DESKTOP_MIN_WIDTH) >= DESKTOP_MIN_WIDTH) {
+    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(name);
+    return;
+  }
+  await expect(page.locator('aside [data-shell-brand]')).toHaveAttribute('aria-label', name);
+  if (new URL(page.url()).origin !== new URL(hosts.generic).origin) {
+    await expect(page).toHaveTitle(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+}
+
 /**
  * "Sair" lives on `/configuracoes` (D-42): opens the settings page on `origin`, clicks the main-column
  * button (the desktop rail carries a second "Sair", so the locator is scoped to `main`) and waits for

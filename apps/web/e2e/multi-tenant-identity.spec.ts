@@ -12,7 +12,7 @@ import {
   profileNameForEmailIn,
   setMemberDisplayName,
 } from './admin';
-import { hosts, isRemote, SEED_PASSWORD, withoutProfileNudge } from './fixtures';
+import { expectTenantBrand, hosts, isRemote, SEED_PASSWORD, withoutProfileNudge } from './fixtures';
 
 /**
  * 08.1 (V2-PLAT-07, D-305, D-306, D-311) on a phone viewport: one login, many communities. A person
@@ -119,7 +119,7 @@ test.describe('participar tracer', () => {
 
     await expect(page).toHaveURL(`${hosts.lab}/inicio`, { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início', { timeout: 20_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(LAB_NAME);
+    await expectTenantBrand(page, LAB_NAME);
 
     expect(await membershipForEmailIn(email, 'rede-lab')).toEqual({
       role: 'member',
@@ -137,7 +137,7 @@ test.describe('participar tracer', () => {
     await withoutProfileNudge(demo);
     await signIn(demo, hosts.demo, email);
     await expect(demo).toHaveURL(`${hosts.demo}/inicio`, { timeout: 30_000 });
-    await expect(demo.locator('[data-shell-brand]:visible')).toHaveAccessibleName(DEMO_NAME);
+    await expectTenantBrand(demo, DEMO_NAME);
 
     await context.close();
   });
@@ -173,7 +173,7 @@ test.describe('participar decline and refusals', () => {
     // …while the rede-demo session (a local sign-out, never global) still reaches Início.
     await page.goto(`${hosts.demo}/inicio`);
     await expect(page).toHaveURL(`${hosts.demo}/inicio`, { timeout: 30_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(DEMO_NAME);
+    await expectTenantBrand(page, DEMO_NAME);
 
     // Declining wrote nothing.
     expect(await membershipForEmailIn(email, 'rede-lab')).toBeNull();
@@ -247,7 +247,7 @@ test.describe('participar decline and refusals', () => {
     // …and the sign-out was local: rede-demo's session in the same browser still reaches Início.
     await page.goto(`${hosts.demo}/inicio`);
     await expect(page).toHaveURL(`${hosts.demo}/inicio`, { timeout: 30_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(DEMO_NAME);
+    await expectTenantBrand(page, DEMO_NAME);
     expect(await consentCountForEmailIn(email, 'rede-lab')).toBe(0);
 
     await context.close();
@@ -321,7 +321,7 @@ test.describe('já tem conta', () => {
     await confirmExisting(page, SEED_PASSWORD);
     await expect(page).toHaveURL(`${hosts.lab}/inicio`, { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início', { timeout: 20_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(LAB_NAME);
+    await expectTenantBrand(page, LAB_NAME);
 
     expect(await membershipForEmailIn(email, 'rede-lab')).toEqual({
       role: 'member',
@@ -412,7 +412,7 @@ test.describe('já tem conta', () => {
       await confirmExisting(page, SEED_PASSWORD);
 
       await expect(page).toHaveURL(`${hosts.demo}/inicio`, { timeout: 30_000 });
-      await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(DEMO_NAME);
+      await expectTenantBrand(page, DEMO_NAME);
       expect(await consentCountForEmailIn(email, 'rede-demo')).toBe(consentsBefore);
       expect(await liveMembershipCountForEmail(email)).toBe(1);
 
@@ -514,7 +514,7 @@ test.describe('Escolha a comunidade', () => {
     await page.getByRole('button', { name: LAB_NAME, exact: true }).click();
     await expect(page).toHaveURL(`${hosts.generic}/inicio`, { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início', { timeout: 20_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(LAB_NAME);
+    await expectTenantBrand(page, LAB_NAME);
 
     // The choice is the HttpOnly `tenant_slug` cookie, with the proxy's attributes.
     const choice = (await context.cookies(hosts.generic)).find((c) => c.name === 'tenant_slug');
@@ -529,7 +529,7 @@ test.describe('Escolha a comunidade', () => {
     await page.goto(`${hosts.generic}/escolher-comunidade`);
     await page.getByRole('button', { name: DEMO_NAME, exact: true }).click();
     await expect(page).toHaveURL(`${hosts.generic}/inicio`, { timeout: 30_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(DEMO_NAME);
+    await expectTenantBrand(page, DEMO_NAME);
     expect(
       (await context.cookies(hosts.generic)).find((c) => c.name === 'tenant_slug')?.value,
     ).toBe('rede-demo');
@@ -568,7 +568,7 @@ test.describe('Escolha a comunidade', () => {
 
     await signIn(page, hosts.generic, email);
     await expect(page).toHaveURL(`${hosts.generic}/inicio`, { timeout: 30_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(LAB_NAME);
+    await expectTenantBrand(page, LAB_NAME);
     expect(visited.some((url) => url.includes('/escolher-comunidade'))).toBe(false);
     // No choice was needed, so none was stored.
     expect(await choiceCookie(context)).toBeUndefined();
@@ -685,7 +685,7 @@ test.describe('Escolha a comunidade', () => {
     await confirmExisting(page, SEED_PASSWORD);
     // Two memberships now, but the stored choice decides: no picker, straight into rede-lab.
     await expect(page).toHaveURL(`${hosts.generic}/inicio`, { timeout: 30_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(LAB_NAME);
+    await expectTenantBrand(page, LAB_NAME);
     expect(await membershipForEmailIn(email, 'rede-lab')).toEqual({
       role: 'member',
       status: 'active',

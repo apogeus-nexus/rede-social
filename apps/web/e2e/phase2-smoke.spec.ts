@@ -639,9 +639,12 @@ test.describe('02-16 — Phase 2 smoke on a panel-provisioned throwaway tenant',
     await login(page, memberEmail, SEED_PASSWORD, origin);
 
     expect(await brandPrimary(page, '[data-brand-root]')).toBe(PRIMARY_2);
+    // On a phone's /inicio the search pill has the logo's place (12.11-02): read it on /busca.
+    if (mobile) await page.goto(`${origin}/busca`);
     await expect(
       page.locator(`[data-brand-root] img[alt="${displayName}"]:visible`).first(),
     ).toBeVisible();
+    if (mobile) await page.goto(`${origin}/inicio`);
 
     // Exactly one nav tree visible: BottomNav on iPhone 14 / Pixel 7, the rail on desktop (D-39).
     await expect(visibleNav(page)).toHaveCount(1);

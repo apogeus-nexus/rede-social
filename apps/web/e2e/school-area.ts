@@ -22,7 +22,7 @@ export function hasDesktopRail(page: Page): boolean {
   return (page.viewportSize()?.width ?? 0) >= 768;
 }
 
-/** The area label next to the tenant name in the phone's TopBar ("· Membros"). */
+/** The area label of the phone's TopBar ("Membros"; alone there since 12.11-02, with the search on). */
 export function schoolAreaLabel(page: Page): Locator {
   return page.locator('[data-shell-area="courses"]');
 }

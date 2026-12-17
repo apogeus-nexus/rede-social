@@ -302,7 +302,10 @@ test.describe('Phase 2 — served brand per host (phone + desktop)', () => {
         page.locator(mobile ? '[data-shell-nav="bottom"]' : '[data-shell-nav="rail"]'),
       ).toBeVisible();
       await expect.poll(() => activeNavColor(page)).toBe(hexToRgb(seed.primary));
+      // On a phone's /inicio the search pill has the logo's place (12.11-02): read it on /busca.
+      if (mobile) await page.goto(`${hosts[key]}/busca`);
       await expect(page.locator(`img[alt="${seed.name}"]:visible`).first()).toBeVisible();
+      if (mobile) await page.goto(`${hosts[key]}/inicio`);
       await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
         'content',
         seed.primary,

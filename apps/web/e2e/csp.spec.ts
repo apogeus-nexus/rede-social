@@ -11,6 +11,7 @@ import {
 } from './admin';
 import { collectCspViolations } from './csp-collector';
 import {
+  expectTenantBrand,
   hosts,
   login,
   SEED_PASSWORD,
@@ -114,7 +115,7 @@ test.describe('D-346 — enforced nonce CSP', () => {
     // Início has no visible welcome block (2026-10-01): its one h1 is the screen-reader "Início",
     // and the tenant shows in the shell's home link (the login/logout/session specs' check).
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+    await expectTenantBrand(page, 'Rede Demo');
 
     const post = await page.goto(`/post/${seededCommunityFeed.inCommunityPostId}`);
     await expectNoncedDocument(post);
@@ -179,7 +180,7 @@ test.describe('D-346 — enforced nonce CSP', () => {
     ) as { expires_at: number };
     expect(rotated.expires_at * 1000).toBeGreaterThan(Date.now());
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+    await expectTenantBrand(page, 'Rede Demo');
 
     expect(violations()).toEqual([]);
   });

@@ -12,8 +12,8 @@ const S = F.search;
  * 12.8-11 (SRCH-21, SRCH-23 to SRCH-28; D-936, D-939; UI-D-922, UI-D-925, UI-D-926): the lupa in the
  * top bar and the `/busca` page, driven for real on a phone viewport.
  *
- * `mobile-chromium` (an iPhone 14 preset, a coarse pointer) is the project that matters: the lupa is a
- * slot of the phone's top bar and the keyboard rules (Enter closes it) are a phone rule. A case that
+ * `mobile-chromium` (an iPhone 14 preset, a coarse pointer) is the project that matters: the lupa is
+ * the search pill of the phone's top bar (12.11-02) and the keyboard rules (Enter closes it) are a phone rule. A case that
  * only holds on the desktop chrome skips on the phone, and the other way round, each with its reason.
  *
  * It reads the SEEDED posts and writes nothing: no admin helper, no post creation, no reseed. Every
@@ -75,9 +75,12 @@ function resultCards(page: Page): Locator {
   return page.locator('[data-search-results]').getByRole('article');
 }
 
-/** The lupa of the phone's top bar: the registry slot of the feed module, named by the catalog. */
+/**
+ * The lupa of the phone's top bar: since 12.11-02 (UI-D-978) the search pill in the logo's place, a
+ * link named by the catalog.
+ */
 function lupa(page: Page): Locator {
-  return page.locator('header[data-shell-topbar] a[data-slot="feed"]');
+  return page.locator('header[data-shell-topbar] [data-shell-search]');
 }
 
 /** `/busca?q=` plus the term, the URL the page writes (the term is percent-encoded). */
@@ -85,11 +88,11 @@ function searchPath(term: string): string {
   return `/busca?q=${encodeURIComponent(term)}`;
 }
 
-/** The phone project: the lupa is a slot of the phone's top bar and Enter closing the keyboard is a phone rule. */
+/** The phone project: the pill is the phone's top bar and Enter closing the keyboard is a phone rule. */
 function onlyPhone(testInfo: TestInfo): void {
   test.skip(
     testInfo.project.name !== 'mobile-chromium',
-    'the lupa is a slot of the phone top bar; this case drives it with a touch viewport',
+    'the search pill is in the phone top bar; this case drives it with a touch viewport',
   );
 }
 
@@ -108,13 +111,16 @@ test.describe('12.8-11 — the lupa and the search page on a phone', () => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
 
     const bar = lupa(page);
-    await expect(bar).toHaveAccessibleName(F.nav);
+    await expect(bar).toHaveAccessibleName(F.searchBar.label);
     await untilHydrated(bar);
     await bar.click();
 
     // The page opens with the field focused and the hint as the only body text (UI-D-925, UI-D-926).
     await expect(page).toHaveURL(/\/busca$/);
-    await expect(lupa(page)).toHaveAttribute('aria-current', 'page');
+    // On the search page the home link is back in the pill's place, and no icon leads here (UI-D-978).
+    await expect(lupa(page)).toHaveCount(0);
+    await expect(page.locator('header[data-shell-topbar] [data-shell-brand]')).toBeVisible();
+    await expect(page.locator('header[data-shell-topbar] a[data-slot="feed"]')).toHaveCount(0);
     await expect(field(page)).toBeFocused();
     await untilHydrated(field(page));
     await expect(hint(page)).toBeVisible();
@@ -144,12 +150,16 @@ test.describe('12.8-11 — the lupa and the search page on a phone', () => {
   }, testInfo) => {
     onlyPhone(testInfo);
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
-    const keys = await page
-      .locator('header[data-shell-topbar] a[data-slot]')
-      .evaluateAll((links) => links.map((a) => a.getAttribute('data-slot')));
-    const at = keys.indexOf('feed');
-    expect(at).toBeGreaterThanOrEqual(0);
-    expect(keys[at + 1]).toBe('notifications');
+    await expect(lupa(page)).toBeVisible();
+    const icons = page.locator('header[data-shell-topbar] a[data-slot]');
+    const keys = await icons.evaluateAll((links) => links.map((a) => a.getAttribute('data-slot')));
+    // The lupa is the pill, never an icon beside it: the icons start at Notificações.
+    expect(keys).not.toContain('feed');
+    expect(keys[0]).toBe('notifications');
+    const pill = await lupa(page).boundingBox();
+    const first = await icons.first().boundingBox();
+    if (!pill || !first) throw new Error('the pill or the first icon has no box');
+    expect(pill.x + pill.width).toBeLessThanOrEqual(first.x + 0.5);
   });
 
   test('SRCH-24, UI-D-926 rule 2: a two-letter term leaves the URL at /busca and shows only the hint, no skeleton and no card', async ({

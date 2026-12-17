@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { closeAdmin, createMember, deleteUserByEmail, disallowEmail } from './admin';
-import { hosts, isRemote, login, SEED_PASSWORD, users } from './fixtures';
+import { expectTenantBrand, hosts, isRemote, login, SEED_PASSWORD, users } from './fixtures';
 import { withGateOn } from './payments';
 
 // baseURL = the rede-demo TENANT host (D-20). Runs on mobile-chromium (iPhone 14) by default.
@@ -33,7 +33,7 @@ test.describe('AUTH-02 — login on the tenant host', () => {
     // and the tenant shows in the shell's home link (TopBar on the phone, rail on desktop), named
     // by the logo's alt (or by the name itself without a logo).
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+    await expectTenantBrand(page, 'Rede Demo');
     // D-42: the signed-in identity lives on the profile page (the Perfil tab), not on the home.
     // The profile's name proves WHICH identity landed there (since 2026-11-17 the account e-mail is the
     // administrator's alone, so it is pinned ABSENT for a member and cannot return). The role pill this line used to look
@@ -99,6 +99,6 @@ test.describe('AUTH-02 — login on the tenant host', () => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.generic);
     // The membership's tenant brands the shell even on the neutral host.
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+    await expectTenantBrand(page, 'Rede Demo');
   });
 });

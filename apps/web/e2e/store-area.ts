@@ -35,7 +35,7 @@ export function storeMenuLabels({ manager = false }: { manager?: boolean } = {})
   return manager ? [...browse, AREA.screens.manage] : browse;
 }
 
-/** The area label next to the tenant's logo in the phone's TopBar ("· Loja"). */
+/** The area label of the phone's TopBar ("Loja"; alone there since 12.11-02, with the search on). */
 export function storeAreaLabel(page: Page): Locator {
   return page.locator('[data-shell-area="store"]');
 }

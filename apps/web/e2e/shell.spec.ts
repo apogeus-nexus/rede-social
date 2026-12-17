@@ -17,7 +17,7 @@ import notificationMessages from '../messages/pt-BR/notifications.json' with { t
 import reelsMessages from '../messages/pt-BR/reels.json' with { type: 'json' };
 import storeMessages from '../messages/pt-BR/store.json' with { type: 'json' };
 import { closeBrandingAdmin, setTenantPhoneMenu } from './branding-admin';
-import { hosts, isRemote, login, SEED_PASSWORD, users } from './fixtures';
+import { expectTenantBrand, hosts, isRemote, login, SEED_PASSWORD, users } from './fixtures';
 import { untilHydrated } from './hydration';
 import {
   closeSchoolMenu,
@@ -105,7 +105,7 @@ const bellSlot = (page: Page) =>
  * (TENANT-02 adjacency).
  *
  * **2026-10-22 (the courses area redesign):** the school is an AREA, as Eventos is. Each of its
- * screens is a page of its own, named "· Membros" beside the logo on the phone, where the TopBar's
+ * screens is a page of its own, named "Membros" alone on the phone's bar (12.11-02), where the TopBar's
  * right side becomes the area's menu, and listed under the tab on the desktop rail, whose current
  * row is the screen's own (the tab stays plain on a screen and is current on the shared detail
  * routes). 2026-10-23: one menu for every role, a manager's ending with "Gerenciar" (current on the
@@ -197,6 +197,18 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
     expect(await brandPrimary(page)).toBe(BRAND.demo.primary);
+    // 12.11-02 (UI-D-978): on the phone's /inicio the search pill stands in the logo's place. The
+    // tenant is read from the shell there, and the bar's logo on the search page, where it is back.
+    if (mobile) {
+      const shellBar = page.locator('header[data-shell-topbar]');
+      await expect(shellBar.locator('[data-shell-search]')).toHaveAccessibleName(
+        feedMessages.feed.searchBar.label,
+      );
+      await expect(shellBar.locator('[data-shell-brand]')).toHaveCount(0);
+      await expect(page.locator('img[alt="Rede Demo"]:visible')).toHaveCount(0);
+      await expectTenantBrand(page, BRAND.demo.name);
+      await page.goto(`${hosts.demo}/busca`);
+    }
     // The logo (as-is, D-26) renders in the visible chrome (TopBar on the phone, rail on desktop,
     // beside the brand's mark, shown once the collapsed rail opens) only: the home column has no
     // welcome block. The hidden tree's copy is not counted.
@@ -211,6 +223,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     const brandLink = page.locator(mobile ? 'header' : 'aside').locator('[data-shell-brand]');
     await expect(brandLink).toHaveAccessibleName(BRAND.demo.name);
     await expect(brandLink).not.toContainText(BRAND.demo.name);
+    if (mobile) await page.goto(`${hosts.demo}/inicio`);
 
     // Both trees are in the DOM; the breakpoint decides which one shows (D-39, no layout flash).
     await expect(page.locator('[data-shell-nav="bottom"]')).toHaveCount(1);
@@ -323,16 +336,16 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     ).toHaveCount(0);
   });
 
-  test("08.5-11 (UI-D-423, COURSE-16): on rede-demo the member's Membros tab goes to /area-membros and holds it and /cursos (2026-10-22: on the desktop rail the screen's own row is the current one), and the slots read Buscar (the lupa, 12.8-11), Notificações, Mensagens (2026-10-23: Reels is a tab again; the Loja is a bottom-bar tab on the phone since 2026-10-28)", async ({
+  test("08.5-11 (UI-D-423, COURSE-16): on rede-demo the member's Membros tab goes to /area-membros and holds it and /cursos (2026-10-22: on the desktop rail the screen's own row is the current one), and the phone bar reads the search pill (12.11-02), then Notificações, Mensagens (2026-10-23: Reels is a tab again; the Loja is a bottom-bar tab on the phone since 2026-10-28)", async ({
     page,
   }, testInfo) => {
     const mobile = testInfo.project.name === 'mobile-chromium';
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
 
-    // The slot row, in order: the TopBar's right group on the phone (feed 8, the lupa of 12.8-11;
-    // notifications 10, chat 20). 2026-10-23: Reels keeps its tab beside Cursos, so it is no longer a
+    // The slot row, in order: the TopBar's right group on the phone (notifications 10, chat 20; the
+    // feed's lupa, order 8, is the search pill beside it since 12.11-02, not an icon). 2026-10-23: Reels keeps its tab beside Cursos, so it is no longer a
     // slot; 2026-10-28: the Loja (store 5) is the BottomNav's last tab on the phone (`PHONE_TAB_SLOTS`,
-    // `withPhoneTabSlots`), so the default phone bar is THREE slots. On desktop (the grouped rail)
+    // `withPhoneTabSlots`), so the default phone bar is the pill and TWO slots. On desktop (the grouped rail)
     // Principal, the rail's navigation, ends with the Loja and then Mensagens (12.11-01, UI-D-977),
     // and the other two are the desktop header's shortcuts, the lupa immediately before Notificações
     // (12.8-11); the rail comes first in the DOM, so DOM order reads the Loja and Mensagens first.
@@ -342,18 +355,21 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
         ? 'header[data-shell-topbar] a[data-slot]'
         : '[data-shell-nav="rail"] a[data-slot="store"], [data-shell-nav="rail"] a[data-slot="chat"], [data-shell-shortcuts] a[data-slot]',
     );
+    if (mobile) {
+      await expect(
+        page.locator('header[data-shell-topbar] [data-shell-search]'),
+      ).toHaveAccessibleName(feedMessages.feed.searchBar.label);
+    }
     expect(
       await slotRow.evaluateAll((links) => links.map((a) => a.getAttribute('data-slot'))),
-    ).toEqual(
-      mobile ? ['feed', 'notifications', 'chat'] : ['store', 'chat', 'feed', 'notifications'],
-    );
+    ).toEqual(mobile ? ['notifications', 'chat'] : ['store', 'chat', 'feed', 'notifications']);
     // Named by the catalogs (a count suffix after a comma is the slot's state, not its name).
     const names = await slotRow.evaluateAll((links) =>
       links.map((a) => (a.getAttribute('aria-label') ?? '').split(',')[0]),
     );
     expect(names).toEqual(
       mobile
-        ? [LUPA, BELL, chatMessages.chat.nav]
+        ? [BELL, chatMessages.chat.nav]
         : [storeMessages.store.nav, chatMessages.chat.nav, LUPA, BELL],
     );
     if (!mobile) {
@@ -395,7 +411,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     // BottomNav not dark.
     if (mobile) {
       await expect(page.locator('header[data-shell-topbar]')).toBeVisible();
-      await expect(schoolAreaLabel(page)).toHaveText(`· ${MEMBER_AREA.label}`);
+      await expect(schoolAreaLabel(page)).toHaveText(MEMBER_AREA.label);
       await expect(page.locator('[data-shell-nav="bottom"]')).not.toHaveAttribute(
         'data-theme',
         'dark',
@@ -403,7 +419,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     }
   });
 
-  test('2026-10-22 (the courses area redesign): every member screen is a page of its own under the Membros tab, named "· Membros" on the phone, one row of its menu (the desktop rail\'s sub-list), with one h1', async ({
+  test('2026-10-22 (the courses area redesign): every member screen is a page of its own under the Membros tab, named "Membros" on the phone, one row of its menu (the desktop rail\'s sub-list), with one h1', async ({
     page,
   }, testInfo) => {
     const mobile = testInfo.project.name === 'mobile-chromium';
@@ -427,7 +443,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
           'aria-current',
           'page',
         );
-        await expect(schoolAreaLabel(page)).toHaveText(`· ${MEMBER_AREA.label}`);
+        await expect(schoolAreaLabel(page)).toHaveText(MEMBER_AREA.label);
         // Inside the area the TopBar's right side IS the area's menu: no slot row beside it.
         await expect(page.locator('header[data-shell-topbar] [data-shell-slots]')).toHaveCount(0);
       }
@@ -459,7 +475,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
           'aria-current',
           'page',
         );
-        await expect(schoolAreaLabel(page)).toHaveText(`· ${MEMBER_AREA.label}`);
+        await expect(schoolAreaLabel(page)).toHaveText(MEMBER_AREA.label);
       }
       expect(await schoolScreenLabels(page)).toEqual([...MEMBER_SCREENS, MANAGE]);
       expect(await currentSchoolScreen(page)).toBe(MANAGE);
@@ -474,7 +490,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
         'aria-current',
         'page',
       );
-      await expect(schoolAreaLabel(page)).toHaveText(`· ${MEMBER_AREA.label}`);
+      await expect(schoolAreaLabel(page)).toHaveText(MEMBER_AREA.label);
     }
     const rows = (await schoolScreenList(page)).getByRole('link');
     expect(await rows.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual([
@@ -489,7 +505,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     expect(await currentSchoolScreen(page)).toBe(MEMBER_AREA.screens.home);
   });
 
-  test('2026-10-22: the Eventos area is as it was beside the courses one: "· Eventos", its four screens and the list current on /eventos', async ({
+  test('2026-10-22: the Eventos area is as it was beside the courses one: "Eventos", its four screens and the list current on /eventos', async ({
     page,
   }, testInfo) => {
     const mobile = testInfo.project.name === 'mobile-chromium';
@@ -498,7 +514,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
 
     let list: Locator;
     if (mobile) {
-      await expect(page.locator('[data-shell-area="events"]')).toHaveText(`· ${EVENTS_AREA.label}`);
+      await expect(page.locator('[data-shell-area="events"]')).toHaveText(EVENTS_AREA.label);
       await page.getByRole('button', { name: EVENTS_AREA.menu, exact: true }).click();
       list = page.locator('[data-area-menu-screens]');
     } else {
@@ -522,7 +538,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     await expect(storeArea).toHaveCount(0);
   });
 
-  test('2026-10-24: the Loja is an area ("· Loja") for the member and the admin: the phone\'s TopBar names it and folds into its menu, whose shortcuts never repeat the Loja; the desktop rail lists its screens right under the Loja row; a product page marks no screen', async ({
+  test('2026-10-24: the Loja is an area ("Loja") for the member and the admin: the phone\'s TopBar names it and folds into its menu, whose shortcuts never repeat the Loja; the desktop rail lists its screens right under the Loja row; a product page marks no screen', async ({
     page,
   }, testInfo) => {
     const mobile = testInfo.project.name === 'mobile-chromium';
@@ -540,7 +556,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
 
       if (mobile) {
         const bar = page.locator('header[data-shell-topbar]');
-        await expect(storeAreaLabel(page)).toHaveText(`· ${STORE_AREA.label}`);
+        await expect(storeAreaLabel(page)).toHaveText(STORE_AREA.label);
         // The bar's right side IS the area's menu: no slot row and no slot beside it.
         await expect(bar.locator('[data-shell-slots]')).toHaveCount(0);
         await expect(bar.locator('a[data-slot]')).toHaveCount(0);
@@ -577,7 +593,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
       // needed): still the area, no screen current, and on the rail the Loja row is current again.
       await page.goto(`${hosts.demo}/loja/00000000-0000-4000-8000-000000000000`);
       await expect(page.getByTestId('store-not-found')).toBeVisible();
-      if (mobile) await expect(storeAreaLabel(page)).toHaveText(`· ${STORE_AREA.label}`);
+      if (mobile) await expect(storeAreaLabel(page)).toHaveText(STORE_AREA.label);
       else await expect(storeRow).toHaveAttribute('aria-current', 'page');
       expect(await currentStoreScreen(page)).toBeNull();
     }
@@ -656,7 +672,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     await expect(title).toHaveText(EVENTS_AREA.screens.photos);
   });
 
-  test("UI E01/overflow backstop (UI-D-423): at 320px the TopBar holds Buscar (the lupa, 12.8-11), Notificações, Mensagens and the avatar (2026-10-23: no Reels slot, the avatar is Perfil's door; 2026-10-28: the Loja is a bottom-bar tab) with gap-1, every slot and the home link at least 44px", async ({
+  test("UI E01/overflow backstop (UI-D-423): at 320px the TopBar holds the search pill (12.11-02), Notificações, Mensagens and the avatar (2026-10-23: no Reels slot, the avatar is Perfil's door; 2026-10-28: the Loja is a bottom-bar tab) with no gap, every slot and the pill at least 44px", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile-chromium', 'the 320px backstop is a phone check');
@@ -666,13 +682,13 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     const bar = page.locator('header[data-shell-topbar]');
     await expect(bar).toBeVisible();
     const group = bar.locator('[data-shell-slots]');
-    // Below 360px the right group's gap is gap-1 (4px); from 360px it is gap-3.
-    expect(await group.evaluate((el) => getComputedStyle(el).columnGap)).toBe('4px');
+    // Beside the search pill the right group's icons abut at every width (12.11-02, UI-D-979).
+    expect(await group.evaluate((el) => getComputedStyle(el).columnGap)).toBe('0px');
 
     const slots = group.locator('a[data-slot]');
     expect(
       await slots.evaluateAll((links) => links.map((a) => a.getAttribute('data-slot'))),
-    ).toEqual(['feed', 'notifications', 'chat']);
+    ).toEqual(['notifications', 'chat']);
     const boxes = await slots.evaluateAll((links) =>
       links.map((a) => {
         const r = a.getBoundingClientRect();
@@ -693,11 +709,11 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     const avatarBox = await avatar.boundingBox();
     if (!avatarBox) throw new Error('the avatar link has no box');
     expect(avatarBox.x + avatarBox.width).toBeLessThanOrEqual(320 + 0.5);
-    // The home link keeps its 44px floor and never runs under the first slot.
-    const home = await bar.locator('[data-shell-brand]').boundingBox();
-    if (!home) throw new Error('the home link has no box');
-    expect(home.width).toBeGreaterThanOrEqual(44);
-    expect(home.x + home.width).toBeLessThanOrEqual((boxes[0]?.left ?? 0) + 0.5);
+    // The pill keeps its 44px floor and never runs under the first slot.
+    const pill = await bar.locator('[data-shell-search]').boundingBox();
+    if (!pill) throw new Error('the search pill has no box');
+    expect(pill.width).toBeGreaterThanOrEqual(44);
+    expect(pill.x + pill.width).toBeLessThanOrEqual((boxes[0]?.left ?? 0) + 0.5);
     // The page itself never scrolls sideways at 320px.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       320,
@@ -709,10 +725,10 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     });
   });
 
-  test('UIC-28 (UI-D-923, 12.8-11): a "Menu do app" saved before the lupa (two top items, no lupa) draws FIVE slots, the lupa appended after them, every slot at least 44px and the home link at least 48px at 320, 360, 375, 390, 396 and 412px', async ({
+  test('UIC-28 (UI-D-923, 12.8-11): a "Menu do app" saved before the lupa (two top items, no lupa) draws the search pill (12.11-02) and FOUR slots, the lupa never an icon, every slot and the pill at least 44px at 320, 360, 375, 390, 396 and 412px', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile-chromium', 'the five-slot bar is a phone check');
+    test.skip(testInfo.project.name !== 'mobile-chromium', 'the full top bar is a phone check');
     test.skip(isRemote, 'local stack only (writes the demo tenant on the local database)');
 
     // The shape an older save leaves: two non-home, non-profile keys at the top, the rest of the
@@ -733,15 +749,15 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     try {
       await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
 
-      // The dense ladder (`px-2 min-[360px]:px-4`, `gap-0 min-[360px]:gap-1 min-[376px]:gap-2
-      // min-[396px]:gap-3`): the right group's gap at each width, from the rendered style.
+      // Beside the search pill the icons abut at every width (12.11-02, UI-D-979): the right
+      // group's gap, from the rendered style.
       const gapAt: Record<number, string> = {
         320: '0px',
-        360: '4px',
-        375: '4px',
-        390: '8px',
-        396: '12px',
-        412: '12px',
+        360: '0px',
+        375: '0px',
+        390: '0px',
+        396: '0px',
+        412: '0px',
       };
       for (const [width, gap] of Object.entries(gapAt)) {
         const viewport = Number(width);
@@ -752,12 +768,13 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
         await expect(bar).toBeVisible();
         const group = bar.locator('[data-shell-slots]');
         const slots = group.locator('a[data-slot]');
-        // Five slots: the two the menu names, the lupa appended after them, Notificações, Mensagens.
-        // If the bar does not follow the write (a cache holds the old brand), this is where it shows.
+        // Four slots: the two the menu names, then Notificações and Mensagens; the lupa the menu does
+        // not name is the pill. If the bar does not follow the write (a cache holds the old brand),
+        // this is where it shows.
         expect(
           await slots.evaluateAll((links) => links.map((a) => a.getAttribute('data-slot'))),
-          `the slots at ${viewport}px (a bar still of three slots means a cache holds the old brand)`,
-        ).toEqual([...legacy.top, 'feed', 'notifications', 'chat']);
+          `the slots at ${viewport}px (a bar still of two slots means a cache holds the old brand)`,
+        ).toEqual([...legacy.top, 'notifications', 'chat']);
         expect(
           await group.evaluate((el) => getComputedStyle(el).columnGap),
           `gap at ${viewport}px`,
@@ -778,10 +795,10 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
         const avatar = await bar.getByRole('link', { name: 'Meu perfil' }).boundingBox();
         if (!avatar) throw new Error('the avatar link has no box');
         expect(avatar.x + avatar.width).toBeLessThanOrEqual(viewport + 0.5);
-        const home = await bar.locator('[data-shell-brand]').boundingBox();
-        if (!home) throw new Error('the home link has no box');
-        expect(home.width, `the home link at ${viewport}px`).toBeGreaterThanOrEqual(48);
-        expect(home.x + home.width).toBeLessThanOrEqual((boxes[0]?.left ?? 0) + 0.5);
+        const pill = await bar.locator('[data-shell-search]').boundingBox();
+        if (!pill) throw new Error('the search pill has no box');
+        expect(pill.width, `the pill at ${viewport}px`).toBeGreaterThanOrEqual(44);
+        expect(pill.x + pill.width).toBeLessThanOrEqual((boxes[0]?.left ?? 0) + 0.5);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
           `the page never scrolls sideways at ${viewport}px`,

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { allowEmail, closeAdmin } from './admin';
-import { hosts, isRemote, SEED_PASSWORD, signOut, users } from './fixtures';
+import { expectTenantBrand, hosts, isRemote, SEED_PASSWORD, signOut, users } from './fixtures';
 import {
   clearMailbox,
   followMailLink,
@@ -162,7 +162,7 @@ test.describe('AUTH-01/AUTH-04 — sign-up on the tenant host', () => {
     // and the tenant shows in the shell's home link (TopBar on the phone, rail on desktop), named
     // by the logo's alt (or by the name itself without a logo).
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início', { timeout: 20_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+    await expectTenantBrand(page, 'Rede Demo');
     // D-42: the new member's own identity lives on the profile page, not on the home — and since
     // 03-05 that screen carries a display name and no role word at all (UI-D-01/D-45), so the name
     // the form supplied is the witness and the role pill is asserted absent.
@@ -200,7 +200,7 @@ test.describe('AUTH-01/AUTH-04 — sign-up on the tenant host', () => {
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL(/\/inicio$/, { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início', { timeout: 20_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+    await expectTenantBrand(page, 'Rede Demo');
   });
 
   test('3. D-301/D-302 duplicate: the "já tem conta" state for the host community, never naming the other tenant', async ({

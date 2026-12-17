@@ -223,7 +223,7 @@ test.describe('browse', () => {
     // 2026-10-24: inside the store the phone's TopBar names the area and its right side IS the
     // area's menu (no slot row); the member's menu is Produtos and Comprados, Produtos current here.
     if (isMobile(testInfo)) {
-      await expect(storeAreaLabel(page)).toHaveText(`· ${S.area.label}`);
+      await expect(storeAreaLabel(page)).toHaveText(S.area.label);
       await expect(page.locator('header[data-shell-topbar] [data-shell-slots]')).toHaveCount(0);
     }
     expect(await storeScreenLabels(page)).toEqual(storeMenuLabels());
@@ -287,7 +287,7 @@ test.describe('browse', () => {
       page.getByText(fill(S.screens.owned.subtitle, { tenant: 'Rede Demo' })),
     ).toBeVisible();
     expect(await currentStoreScreen(page)).toBe(S.area.screens.owned);
-    if (isMobile(testInfo)) await expect(storeAreaLabel(page)).toHaveText(`· ${S.area.label}`);
+    if (isMobile(testInfo)) await expect(storeAreaLabel(page)).toHaveText(S.area.label);
     const ownedName = `${names.owned}, ${formatBrl(4990)}, comprado`;
     await expect(grid.getByRole('link', { name: ownedName, exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: new RegExp(names.paid) })).toHaveCount(0);
@@ -2476,7 +2476,7 @@ test.describe('backstops', () => {
     await closeAdmin();
   });
 
-  test('E01 overflow: at 320px the tenant logo, the three slots and the avatar sit on one line without overlap (2026-10-23: no Reels slot)', async ({
+  test('E01 overflow: at 320px the search pill (12.11-02), the two slots and the avatar sit on one line without overlap (2026-10-23: no Reels slot), and on /busca the tenant logo stays inside its link', async ({
     page,
   }, testInfo) => {
     test.skip(!isMobile(testInfo), 'the 320px backstop is a phone check');
@@ -2485,30 +2485,22 @@ test.describe('backstops', () => {
     await page.goto(`${hosts.demo}/comunidades`);
 
     const bar = page.locator('[data-shell-topbar]');
-    const logo = bar.locator('[data-tenant-logo] img');
-    await expect(logo).toBeVisible();
-    // The seeded logo is a 240x64 wordmark: 150px wide at the bar's 40px height, wider than the
-    // UI-SPEC's 120px, so this case cannot pass on a narrow logo.
-    const natural = await logo.evaluate((node) => {
-      const image = node as HTMLImageElement;
-      return (image.naturalWidth / image.naturalHeight) * 40;
-    });
-    expect(natural).toBeGreaterThanOrEqual(120);
+    const search = bar.locator('[data-shell-search]');
+    await expect(search).toBeVisible();
 
-    // 08.5-11 (UI-D-423) had Reels lead the slot row while `courses` is on; since 2026-10-23 Reels
-    // keeps its tab and the full row sends Perfil to the rail instead, so the avatar (Perfil's door
-    // on the phone) follows Loja, Notificações and Suporte.
+    // 12.11-02 (UI-D-978): the pill has the logo's place. The Loja is a bottom-bar tab on the phone
+    // (2026-10-28) and the lupa is the pill, so the row is the pill, Notificações, Suporte and the
+    // avatar (Perfil's door on the phone).
     const slots = bar.locator('a[data-slot]');
-    await expect(slots).toHaveCount(3);
+    await expect(slots).toHaveCount(2);
     expect(
       await slots.evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
-    ).toEqual(['/loja', '/notificacoes', '/suporte']);
+    ).toEqual(['/notificacoes', '/suporte']);
     const avatar = bar.locator('a[href="/perfil"]');
-    const brand = await boxOf(bar.locator('[data-shell-brand]'));
-    const image = await boxOf(logo);
+    const pill = await boxOf(search);
     const row = [
-      brand,
-      ...(await Promise.all([0, 1, 2].map((index) => boxOf(slots.nth(index))))),
+      pill,
+      ...(await Promise.all([0, 1].map((index) => boxOf(slots.nth(index))))),
       await boxOf(avatar),
     ];
 
@@ -2518,12 +2510,32 @@ test.describe('backstops', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(320);
       const next = row[index + 1];
       if (next) expect(box.x + box.width).toBeLessThanOrEqual(next.x + 0.5);
-      expect(Math.abs(box.y + box.height / 2 - (brand.y + brand.height / 2))).toBeLessThan(2);
+      expect(Math.abs(box.y + box.height / 2 - (pill.y + pill.height / 2))).toBeLessThan(2);
     }
-    // The logo is drawn inside its link (never under the slots), and every slot keeps 44px.
+    // The pill and every slot keep 44px.
+    for (const index of [0, 1, 2]) expect(row[index]?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+
+    // The logo is back on the search page's bar, and the backstop it was here for still holds.
+    await page.goto(`${hosts.demo}/busca`);
+    const logo = bar.locator('[data-tenant-logo] img');
+    await expect(logo).toBeVisible();
+    // The seeded logo is a 240x64 wordmark: 150px wide at the bar's 40px height, wider than the
+    // UI-SPEC's 120px, so this case cannot pass on a narrow logo.
+    const natural = await logo.evaluate((node) => {
+      const image = node as HTMLImageElement;
+      return (image.naturalWidth / image.naturalHeight) * 40;
+    });
+    expect(natural).toBeGreaterThanOrEqual(120);
+    // The logo is drawn inside its link (never under the slots).
+    const brand = await boxOf(bar.locator('[data-shell-brand]'));
+    const image = await boxOf(logo);
+    const firstSlot = await boxOf(slots.nth(0));
     expect(image.x).toBeGreaterThanOrEqual(brand.x - 0.5);
     expect(image.x + image.width).toBeLessThanOrEqual(brand.x + brand.width + 0.5);
-    for (const index of [1, 2, 3]) expect(row[index]?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(brand.x + brand.width).toBeLessThanOrEqual(firstSlot.x + 0.5);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);

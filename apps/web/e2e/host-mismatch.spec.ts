@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { closeAdmin, consentCountForEmailIn, membershipForEmailIn } from './admin';
-import { hosts, isRemote, SEED_PASSWORD, users } from './fixtures';
+import { expectTenantBrand, hosts, isRemote, SEED_PASSWORD, users } from './fixtures';
 
 /**
  * TENANT-01 / D-23 on a phone viewport (`mobile-chromium`), as amended by 08.1 (D-305, D-316): the
@@ -111,7 +111,7 @@ test.describe('TENANT-01/D-23 — a session on another tenant’s host', () => {
     // and the MEMBERSHIP's tenant shows in the shell's home link (TopBar on the phone, rail on
     // desktop), named by the logo's alt (or by the name itself without a logo).
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início', { timeout: 20_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+    await expectTenantBrand(page, 'Rede Demo');
 
     await context.close();
   });
@@ -125,7 +125,7 @@ test.describe('TENANT-01/D-23 — a session on another tenant’s host', () => {
     await signIn(page, hosts.demo);
     await expect(page).toHaveURL(/\/inicio$/, { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início', { timeout: 20_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+    await expectTenantBrand(page, 'Rede Demo');
 
     await context.close();
   });

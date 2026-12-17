@@ -6,7 +6,7 @@ import {
   deleteUsersByEmailPrefix,
   membershipForEmailIn,
 } from './admin';
-import { hosts, isRemote, signOut, withoutProfileNudge } from './fixtures';
+import { expectTenantBrand, hosts, isRemote, signOut, withoutProfileNudge } from './fixtures';
 import {
   clearMailbox,
   expectNoRecoveryMail,
@@ -118,7 +118,7 @@ test.describe('AUTH-03 — recuperação de senha', () => {
     // and the tenant shows in the shell's home link (TopBar on the phone, rail on desktop), named
     // by the logo's alt (or by the name itself without a logo).
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início', { timeout: 20_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName('Rede Demo');
+    await expectTenantBrand(page, 'Rede Demo');
 
     // The new password is the one that works from now on.
     await signOut(page, hosts.demo);
@@ -247,7 +247,7 @@ test.describe('AUTH-03 — recuperação de senha', () => {
     await page.locator('#acceptTerms').check();
     await page.getByRole('button', { name: 'Participar', exact: true }).click();
     await expect(page).toHaveURL(`${hosts.lab}/inicio`, { timeout: 30_000 });
-    await expect(page.locator('[data-shell-brand]:visible')).toHaveAccessibleName(LAB_NAME);
+    await expectTenantBrand(page, LAB_NAME);
     expect(await membershipForEmailIn(email, 'rede-lab')).toEqual({
       role: 'member',
       status: 'active',
