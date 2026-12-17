@@ -7,7 +7,6 @@ import { ProfileCompletenessCard } from '@/components/profile/ProfileCompletenes
 import { ProfileGrid } from '@/components/profile/ProfileGridSection';
 import { ProfileHero } from '@/components/profile/ProfileHero';
 import { ProfileMenu } from '@/components/profile/ProfileMenu';
-import { ProfileRailSkeleton, ProfileSection } from '@/components/profile/ProfileSection';
 import { MyAnswersSection, MyAnswersSkeleton } from '@/components/profile-form/MyAnswersSection';
 import { NewQuestionsNotice } from '@/components/profile-form/NewQuestionsNotice';
 import { OwnPostsCount } from '@/components/social/OwnPostsCount';
@@ -16,30 +15,24 @@ import { adminIconFor } from '@/lib/admin-icon';
 import { readAdminIconChoice } from '@/lib/admin-icon-cookie';
 import { requireBootstrap } from '@/lib/bootstrap';
 import { instagramLinkView } from '@/lib/feed-view';
+import { isOwnerPanelQuery, OWNER_PANEL_PATH } from '@/lib/owner-panel';
 import { loadOwnProfile } from '@/lib/profile';
-import { preloadProfileSections } from '@/lib/profile-activity';
-import {
-  moduleFlags,
-  profileCompleteness,
-  readsCommunityAccess,
-} from '@/lib/profile-activity-view';
+import { profileCompleteness } from '@/lib/profile-activity-view';
 import { profileFormSurfaces } from '@/lib/profile-form/profile-surfaces';
 import { profileGridAsk } from '@/lib/profile-grid-view';
 import { splitProfileBio } from '@/lib/profile-instagram';
-import { profileMenuGroups } from '@/lib/profile-menu';
+import { hasInsights, profileMenuGroups } from '@/lib/profile-menu';
 import { getHostTenant } from '@/lib/tenant-host';
-import { ProfileCommunitiesRail } from './ProfileCommunitiesRail';
-import { ProfileEventsRail } from './ProfileEventsRail';
 
 /**
  * `/perfil` (PROF-01), the member's own profile. Since 2026-10-12 (the REINE prototype's profile
- * as a reference, not a copy) it is a hero, a warning and up to three sections:
- * - the hero (`ProfileHero`): the tenant's gradient band with the pencil ("Editar perfil") and the
- *   gear ("Configurações") in its corner, where the rows used to be, the photo over the band, then
- *   the name, the Instagram link, the e-mail (the administrator's alone since 2026-11-17) and the
- *   bio, centred on the band (2026-10-13). The
- *   "Membros" row is gone with them: a member no longer learns who is in the community (`/membros`
- *   is the staff's, `member-directory`);
+ * as a reference, not a copy) it is a hero, a warning and the person's own publications:
+ * - the hero (`ProfileHero`): the tenant's gradient band with ONE button in its corner, the three
+ *   lines of the profile menu (`ProfileMenu`, 12.11-05, AJU-14, UI-D-999; it replaced the pencil and
+ *   the gear), the photo over the band, then the name, the Instagram link, the e-mail (the
+ *   administrator's alone since 2026-11-17) and the bio, centred on the band (2026-10-13). The menu's
+ *   rows are computed here, on the server, from the role, permissions and modules
+ *   (`profileMenuGroups`);
  * - the follower and following counts (`SocialProfileBlock mode="own"`, 09-10, D-468), only for a viewer
  *   holding `social.participate`: the same cells as another member's profile, but here the follower
  *   cells are links to the PRIVATE lists `/perfil/seguidores` and `/perfil/seguindo`, which take no id.
@@ -55,23 +48,15 @@ import { ProfileEventsRail } from './ProfileEventsRail';
  * - "Complete seu perfil" (`ProfileCompletenessCard`): the warning, only while the photo, the bio or
  *   the Instagram is missing, from the profile the page already holds (it waits for nothing). It is
  *   all that is left of the "Atividades" dashboard, which the owner removed on 2026-10-13;
- * - "Sua atividade" (`MemberActivityReport`, 2026-10-13; 08.7-03 on real data): the
- *   rede-social-dashboard preview's member report, for the `member` role ONLY (the staff never see
- *   it), on the member's OWN numbers of the nightly snapshot (`GET /v1/dashboard/activity`), with
- *   "Em breve" where nothing is measured yet. It streams in its own `Suspense` (`ProfileActivity`,
- *   `ActivitySkeleton`) with its own preparing and error cards;
- * - the owner's panel (`OwnerPanelSection`, 2026-10-15): the rede-social-dashboard preview's "Dono
- *   do cliente" screen, for the `admin_tenant` role ONLY (members and support never see it), in the
- *   same place as "Sua atividade". Its six areas, lists and details navigate by the query on
- *   `/perfil` (`?area=membros`, `lib/owner-panel.ts`); the tenant's name, icon and host are real, the
- *   numbers are SAMPLE values, untagged, until the backend measures them (item 10);
- * - "Eventos" and "Comunidades": the member's galleries, with their "Ver todos".
- * Each section exists only with its module on, and costs no request without it.
+ * - "Minhas respostas" (12-14), the last block, for the member role with the module on.
+ *
+ * **What left the profile (12.11-05).** "Sua atividade" and the owner's panel moved unchanged to
+ * `/perfil/insights` (AJU-15), reached from the menu; an old `?area=` link is redirected there. The
+ * "Eventos" and "Comunidades" sections were removed with their reads (AJU-16, UI-D-1004).
  *
  * **Nothing here waits for the sections.** The page reads what the hero needs (the bootstrap, the
- * profile, the admin icon), starts every section read beside it (`preloadProfileSections`), and
- * streams each section in its own `Suspense`; the loaders never throw, so a failed read is that
- * section's error card and never `app/error.tsx`. ONE clock read serves every relative label.
+ * profile, the admin icon) and streams each section in its own `Suspense`; the loaders never throw,
+ * so a failed read is that section's error card and never `app/error.tsx`.
  *
  * 2026-10-09: the member's Instagram is stored inside the bio (`lib/profile-instagram.ts`), so the
  * page splits it: the hero shows the text as the bio and the handle as a link under the name, the
@@ -100,11 +85,20 @@ export default async function ProfilePage({
   const hostTenant = await getHostTenant();
   if (hostTenant.mode === 'platform') redirect('/inicio');
 
-  // The layout reads the same cached bootstrap; the sections' reads start before the profile's.
   const bootstrap = await requireBootstrap();
-  const flags = moduleFlags(bootstrap.modules);
   const role = bootstrap.membership.role;
-  preloadProfileSections(flags, role);
+  // 12.11-05 (UI-D-1003): the owner panel moved to `/perfil/insights`; a saved `/perfil?area=` link
+  // follows it, before any other read. The destination is fixed, only the query is carried
+  // (T-12.11-14).
+  const query = await searchParams;
+  if (isOwnerPanelQuery(query) && hasInsights(role)) {
+    const carried = new URLSearchParams(
+      Object.entries(query).flatMap(([key, value]) =>
+        [value ?? []].flat().map((entry): [string, string] => [key, entry]),
+      ),
+    );
+    redirect(`${OWNER_PANEL_PATH}?${carried}`);
+  }
   // D-900: decided before any render work. False means no group, no cell, no grid and no request.
   const askGrid = profileGridAsk({
     target: 'own',
@@ -154,8 +148,6 @@ export default async function ProfilePage({
     bioText: bio,
     instagram,
   });
-  const tz = bootstrap.tenant.timezone;
-  const nowMs = Date.now();
   // 12-14: the profile form's two surfaces, for the member role with the module on only.
   const formSurfaces = profileFormSurfaces(role, bootstrap.profileForm);
   const showCompleteness = completeness.done < completeness.total;
@@ -268,38 +260,6 @@ export default async function ProfilePage({
         <Suspense fallback={<MyAnswersSkeleton />}>
           <MyAnswersSection tenantName={bootstrap.tenant.displayName} />
         </Suspense>
-      ) : null}
-
-      {flags.events ? (
-        <ProfileSection
-          id="events"
-          title={t('sections.events')}
-          seeAll={{
-            href: '/eventos/meus',
-            label: t('sections.seeAllEvents'),
-            ariaLabel: t('sections.seeAllEventsLabel'),
-          }}
-        >
-          <Suspense fallback={<ProfileRailSkeleton kind="poster" />}>
-            <ProfileEventsRail tz={tz} nowMs={nowMs} />
-          </Suspense>
-        </ProfileSection>
-      ) : null}
-
-      {flags.communities ? (
-        <ProfileSection
-          id="communities"
-          title={t('sections.communities')}
-          seeAll={{
-            href: '/comunidades',
-            label: t('sections.seeAllCommunities'),
-            ariaLabel: t('sections.seeAllCommunitiesLabel'),
-          }}
-        >
-          <Suspense fallback={<ProfileRailSkeleton kind="tile" />}>
-            <ProfileCommunitiesRail readsAccess={readsCommunityAccess(flags, role)} />
-          </Suspense>
-        </ProfileSection>
       ) : null}
     </div>
   );

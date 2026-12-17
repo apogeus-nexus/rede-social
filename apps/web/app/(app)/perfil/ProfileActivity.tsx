@@ -7,14 +7,14 @@ import { getMemberActivity } from '@/lib/dashboard';
 import { freshnessText } from '@/lib/dashboard-view';
 
 /**
- * The body of `/perfil`'s "Sua atividade" (08.7-03, D-463, D-464, UI-D-468, UI-D-469, UI-D-479),
+ * The body of `/perfil/insights`'s "Sua atividade" (on `/perfil` until 12.11-05) (08.7-03, D-463, D-464, UI-D-468, UI-D-469, UI-D-479),
  * streamed in its own `Suspense` under the section's title and "Últimos 7 dias". It awaits the
  * member's OWN read (`getMemberActivity`, `GET /v1/dashboard/activity`, preloaded by the page) and
  * maps it:
  * - ready → the report on the member's numbers, its freshness line first, in the tenant's zone;
  * - preparing (no build has the member yet) → the preparing card, no action, never a sample;
  * - a failed read → this section's error card with an outline "Tentar novamente" to
- *   `/perfil#activity`, never `app/error.tsx` (the loader never throws);
+ *   `/perfil/insights#activity`, never `app/error.tsx` (the loader never throws);
  * - a session refusal → the bootstrap's navigation.
  */
 export async function ProfileActivity({ tz, nowMs }: { tz: string; nowMs: number }) {
@@ -31,7 +31,11 @@ export async function ProfileActivity({ tz, nowMs }: { tz: string; nowMs: number
         icon={CircleAlert}
         title={t('sectionErrors.title')}
         body={t('sectionErrors.activity')}
-        action={{ href: '/perfil#activity', label: t('sectionErrors.retry'), variant: 'outline' }}
+        action={{
+          href: '/perfil/insights#activity',
+          label: t('sectionErrors.retry'),
+          variant: 'outline',
+        }}
       />
     );
   }

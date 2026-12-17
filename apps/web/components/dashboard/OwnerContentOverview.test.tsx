@@ -111,7 +111,9 @@ describe('Visão geral on the API answer', () => {
     const { container } = overview(busy());
     for (const slug of ['publicacoes', 'interacoes']) {
       const link = container.querySelector(`a#numero-${slug}`);
-      expect(link?.getAttribute('href'), slug).toBe(`/perfil?area=conteudo&numero=${slug}`);
+      expect(link?.getAttribute('href'), slug).toBe(
+        `/perfil/insights?area=conteudo&numero=${slug}`,
+      );
       expect(link?.querySelector('[data-kpi-card]')).not.toBeNull();
     }
     expect(container.querySelector('a#numero-publicacoes')?.textContent).toContain('3');
@@ -178,12 +180,14 @@ describe('Visão geral on the API answer', () => {
     const attention = container.querySelector('#precisa-de-atencao');
     expect(attention?.textContent).toContain('3 comentários sem resposta');
     expect(attention?.querySelector('a')?.getAttribute('href')).toBe(
-      '/perfil?area=conteudo&responder=comentarios',
+      '/perfil/insights?area=conteudo&responder=comentarios',
     );
     const answer = [...container.querySelectorAll('a')].find(
       (a) => a.textContent === 'Responder comentários',
     );
-    expect(answer?.getAttribute('href')).toBe('/perfil?area=conteudo&responder=comentarios');
+    expect(answer?.getAttribute('href')).toBe(
+      '/perfil/insights?area=conteudo&responder=comentarios',
+    );
     for (const action of ['Agendar publicação', 'Criar série']) {
       const wrap = [...container.querySelectorAll('[data-disabled-action]')].find((el) =>
         el.textContent?.includes(action),
@@ -199,7 +203,7 @@ describe('Visão geral on the API answer', () => {
     const best = [...container.querySelectorAll('[id^="post-"] a')].map((a) =>
       a.getAttribute('href'),
     );
-    expect(best[0]).toBe(`/perfil?area=conteudo&post=${contentId(1)}`);
+    expect(best[0]).toBe(`/perfil/insights?area=conteudo&post=${contentId(1)}`);
     expect(best).toHaveLength(3);
   });
 
@@ -234,7 +238,7 @@ describe('Por tipo on the API answer (D-458, UI-D-473)', () => {
     expect(text?.textContent).toContain('% de comentários');
     expect(text?.textContent).toContain('67%');
     expect(container.querySelector('#tipo-video a')?.getAttribute('href')).toBe(
-      '/perfil?area=conteudo&vista=tipos&tipo=video',
+      '/perfil/insights?area=conteudo&vista=tipos&tipo=video',
     );
   });
 
@@ -289,7 +293,7 @@ describe('Por tipo on the API answer (D-458, UI-D-473)', () => {
 describe('a publication card (D-455, UI-D-473, UI-D-489 b)', () => {
   function card(item: Parameters<typeof contentPostRowView>[1], flags = ALL_ON, names = {}) {
     const row = contentPostRowView(t, item, {
-      href: '/perfil?area=conteudo&post=x',
+      href: '/perfil/insights?area=conteudo&post=x',
       flags,
       communities: names,
       timeZone: TZ,
@@ -303,7 +307,9 @@ describe('a publication card (D-455, UI-D-473, UI-D-489 b)', () => {
     expect(container.querySelector('[data-count="comments"]')?.textContent).toContain('3');
     expect(container.textContent).toContain('salvamentos em breve');
     expect(container.textContent).toContain('compartilhamentos em breve');
-    expect(container.querySelector('a')?.getAttribute('href')).toBe('/perfil?area=conteudo&post=x');
+    expect(container.querySelector('a')?.getAttribute('href')).toBe(
+      '/perfil/insights?area=conteudo&post=x',
+    );
   });
 
   it('a story card shows its comment count only: no saves, no thread line', () => {

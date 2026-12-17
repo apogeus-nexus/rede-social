@@ -46,7 +46,7 @@ type Lists = Parameters<typeof BandMembers>[0]['lists'];
 const TZ = 'America/Sao_Paulo';
 /** 2026-10-18 12:00 in São Paulo. */
 const NOW = Date.parse('2026-10-18T15:00:00Z');
-const AREA = '/perfil?area=membros';
+const AREA = '/perfil/insights?area=membros';
 const VIP = '11111111-1111-4111-8111-111111111111';
 const GERAL = '22222222-2222-4222-8222-222222222222';
 const EVENT = '33333333-3333-4333-8333-333333333333';

@@ -7,7 +7,7 @@ import {
 import type { getTranslations } from 'next-intl/server';
 
 /**
- * The pt-BR formats of the client owner's panel on `/perfil` (2026-10-15): every number, date and
+ * The pt-BR formats of the client owner's panel on `/perfil/insights` (2026-10-15): every number, date and
  * money value the panel shows goes through here, so the module's components stay free of words.
  */
 

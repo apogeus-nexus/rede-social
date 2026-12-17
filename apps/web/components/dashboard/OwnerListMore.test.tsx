@@ -58,7 +58,7 @@ function member(n: number): OwnerListRowView {
   return {
     type: 'member',
     id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
-    href: `/perfil?area=membros&faixa=em-risco&membro=m${n}`,
+    href: `/perfil/insights?area=membros&faixa=em-risco&membro=m${n}`,
     name: `Membro ${n}`,
     initials: `M${n}`,
     lines: [

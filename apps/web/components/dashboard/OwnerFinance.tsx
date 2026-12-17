@@ -39,7 +39,7 @@ const TABS = [
 export interface OwnerFinanceProps {
   /** The Financeiro view (syntactic, `parseOwnerFinanceView`). */
   finance: OwnerFinanceView;
-  /** The panel's module flags (`ownerPanelFlags`, read once on `/perfil`). */
+  /** The panel's module flags (`ownerPanelFlags`, read once on `/perfil/insights`). */
   flags: OwnerPanelFlags;
   /** `bootstrap.tenant.timezone`: the freshness line and the dates are the tenant's. */
   timeZone: string;

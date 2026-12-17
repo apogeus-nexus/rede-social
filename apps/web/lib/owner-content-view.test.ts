@@ -22,7 +22,7 @@ import {
 
 type Params = Parameters<typeof parseOwnerContentView>[0];
 
-const AREA = '/perfil?area=conteudo';
+const AREA = '/perfil/insights?area=conteudo';
 const POST = '0b6c4f1e-5d2a-4c3b-9a8e-1f2d3c4b5a69';
 const STORY = '7e1d2c3b-4a59-4687-8796-a5b4c3d2e1f0';
 const MEMBER = '3c2b1a09-8f7e-4d6c-9b5a-4a39281706f5';

@@ -1,7 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import dashboardMessages from '../messages/pt-BR/dashboard.json' with { type: 'json' };
-import eventsMessages from '../messages/pt-BR/events.json' with { type: 'json' };
 import profileMessages from '../messages/pt-BR/profile.json' with { type: 'json' };
 import {
   closeAdmin,
@@ -64,6 +63,16 @@ function hero(page: Page) {
   return page.locator('main [data-profile-hero]');
 }
 
+const MENU = profileMessages.profile.menu;
+
+/** 12.11-05 (AJU-14): the hero's one button; opens the profile's menu and returns its sheet. */
+async function openProfileMenu(page: Page) {
+  const button = hero(page).getByRole('button', { name: MENU.open });
+  await untilHydrated(button);
+  await button.click();
+  return page.getByRole('dialog', { name: MENU.title });
+}
+
 test.describe('PROF-01 — /perfil and /perfil/editar', () => {
   test.afterEach(async () => {
     await resetMemberProfile(users.demoMember, {
@@ -76,7 +85,7 @@ test.describe('PROF-01 — /perfil and /perfil/editar', () => {
     await closeAdmin();
   });
 
-  test('the profile screen shows the member, the two icons and no role badge (UI-D-01)', async ({
+  test('the profile screen shows the member, the menu button and no role badge (UI-D-01)', async ({
     page,
   }) => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
@@ -95,19 +104,12 @@ test.describe('PROF-01 — /perfil and /perfil/editar', () => {
     await expect(hero(page).locator('[role="img"][aria-label="Membro Rede Demo"]')).toBeVisible();
     await expect(hero(page).locator('img[src^="/v1/media/"]')).toHaveCount(0);
 
-    // 2026-10-12: "Editar perfil" and "Configurações" are the pencil and the gear on the band, named
-    // for screen readers, and nothing on the screen leads to the member directory any more.
+    // 12.11-05: the pencil and the gear on the band became ONE button, which opens the profile's
+    // menu; nothing on the screen leads to the member directory.
     const actions = hero(page).locator('[data-profile-action]');
-    const expected = [
-      ['Editar perfil', '/perfil/editar'],
-      ['Configurações', '/configuracoes'],
-    ] as const;
-    await expect(actions).toHaveCount(expected.length);
-    for (const [index, [name, href]] of expected.entries()) {
-      await expect(actions.nth(index)).toHaveAccessibleName(name);
-      await expect(actions.nth(index)).toHaveAttribute('href', href);
-      await expect(actions.nth(index)).toBeInViewport();
-    }
+    await expect(actions).toHaveCount(1);
+    await expect(actions).toHaveAccessibleName(MENU.open);
+    await expect(actions).toBeInViewport();
     await expect(page.locator('main a[href="/membros"]')).toHaveCount(0);
     await expect(
       page.locator('main').getByRole('link', { name: 'Membros', exact: true }),
@@ -117,12 +119,29 @@ test.describe('PROF-01 — /perfil and /perfil/editar', () => {
     // to `main` since 07-08: the shell's chat slot is labelled "Suporte" (the support conversation,
     // not a role), and it lives in the TopBar / rail, outside the profile.
     await expect(page.locator('main').getByText(/^(Administrador|Membro|Suporte)$/)).toHaveCount(0);
+
+    // The menu: the member's rows lead where they say, no "Gestão", and "Sair da conta" asks first.
+    const menu = await openProfileMenu(page);
+    for (const [row, href] of [
+      ['editProfile', '/perfil/editar'],
+      ['insights', '/perfil/insights'],
+      ['settings', '/configuracoes'],
+    ] as const) {
+      await expect(menu.locator(`[data-profile-menu-row="${row}"]`)).toHaveAttribute('href', href);
+    }
+    await expect(menu.locator('[data-profile-menu-group="management"]')).toHaveCount(0);
+    await menu.getByRole('button', { name: MENU.logout.action }).click();
+    const confirm = page.getByRole('dialog', { name: MENU.logout.title });
+    await expect(confirm).toContainText(MENU.logout.body);
+    await confirm.getByRole('button', { name: MENU.logout.cancel }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(profileName(page)).toHaveText(SEEDED.displayName);
   });
 
   test('the e-mail under the name is the administrator alone (2026-11-17)', async ({ page }) => {
     await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
     await page.goto('/perfil');
-    // The owner's panel on the same page may print other things: look inside the hero only.
+    // Other blocks of the page may print other things: look inside the hero only.
     await expect(hero(page).getByText(users.demoAdmin)).toHaveCount(1);
 
     // A fresh session as the seeded member: the same screen has no e-mail.
@@ -139,7 +158,7 @@ test.describe('PROF-01 — /perfil and /perfil/editar', () => {
 
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
     await page.goto('/perfil');
-    await page.locator('main').getByRole('link', { name: 'Editar perfil' }).click();
+    await (await openProfileMenu(page)).locator('[data-profile-menu-row="editProfile"]').click();
     await expect(page).toHaveURL(/\/perfil\/editar$/);
 
     const save = page.getByRole('button', { name: 'Salvar alterações' });
@@ -505,7 +524,6 @@ test.describe('Instagram — the @ under the name on the profile and on posts', 
 });
 
 const PROFILE = profileMessages.profile;
-const EVENTS = eventsMessages.events;
 
 /** The horizontal centre of an element's box, in page pixels. */
 async function centreX(locator: Locator): Promise<number> {
@@ -516,14 +534,14 @@ async function centreX(locator: Locator): Promise<number> {
 
 /**
  * 2026-10-12 / 13 — what follows the hero: the "Complete seu perfil" warning, only while the photo,
- * the bio or the Instagram is missing; for a MEMBER, "Sua atividade" (the rede-social-dashboard
- * preview's report; since 08.7-03 on the member's own numbers of the nightly snapshot, with "Em
- * breve" where nothing is measured yet); then
- * the "Eventos" and "Comunidades" galleries, each only with its module on. The first "Atividades"
- * dashboard (event numbers, chart, Loja) was removed at the owner's request on 2026-10-13, as was the
- * hero's left alignment: the photo and the identity are centred on the band.
+ * the bio or the Instagram is missing. Since 12.11-05 the MEMBER's "Sua atividade" (the
+ * rede-social-dashboard preview's report; since 08.7-03 on the member's own numbers of the nightly
+ * snapshot, with "Em breve" where nothing is measured yet) lives on `/perfil/insights`, and the
+ * "Eventos" and "Comunidades" galleries left the profile: their screens are rows of the menu. The
+ * first "Atividades" dashboard was removed at the owner's request on 2026-10-13, as was the hero's
+ * left alignment: the photo and the identity are centred on the band.
  */
-test.describe('Perfil — o aviso, Eventos e Comunidades (2026-10-12)', () => {
+test.describe('Perfil — o aviso e Insights (2026-10-12, 12.11-05)', () => {
   // 08.7-03 (D-463): "Sua atividade" reads the member's row of the daily snapshot; build both seed
   // tenants as the worker would, so the report renders instead of the preparing card.
   test.beforeAll(async () => {
@@ -562,25 +580,10 @@ test.describe('Perfil — o aviso, Eventos e Comunidades (2026-10-12)', () => {
     expect(Math.abs((await centreX(avatar)) - axis)).toBeLessThanOrEqual(2);
     expect(Math.abs((await centreX(profileName(page))) - axis)).toBeLessThanOrEqual(2);
 
-    // rede-demo has every module on: the member's report, then the two galleries, in this order.
-    const sections = main.locator('[data-profile-section]');
-    expect(
-      await sections.evaluateAll((els) => els.map((el) => el.getAttribute('data-profile-section'))),
-    ).toEqual(['activity', 'events', 'communities']);
-    for (const name of [
-      PROFILE.activity.title,
-      PROFILE.sections.events,
-      PROFILE.sections.communities,
-    ]) {
-      await expect(main.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+    // 12.11-05: the report and the two galleries are not on the profile any more.
+    for (const id of ['activity', 'events', 'communities']) {
+      await expect(main.locator(`[data-profile-section="${id}"]`)).toHaveCount(0);
     }
-    // The warning comes before the report.
-    const order = await main
-      .locator('[data-profile-completeness], [data-profile-section="activity"]')
-      .evaluateAll((els) =>
-        els.map((el) => (el.hasAttribute('data-profile-completeness') ? 'warning' : 'activity')),
-      );
-    expect(order).toEqual(['warning', 'activity']);
 
     // A bio and nothing else: one of the three, and the way to the form.
     const warning = main.locator('[data-profile-completeness]');
@@ -610,56 +613,30 @@ test.describe('Perfil — o aviso, Eventos e Comunidades (2026-10-12)', () => {
     await expect(warning).toHaveCount(0);
   });
 
-  test('the galleries: at most ten each, the right links, and "Ver todos" opens their screens', async ({
+  test('no galleries on the profile; the menu opens Eventos e ingressos, Comunidades and Insights', async ({
     page,
   }) => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
     await page.goto('/perfil');
     const main = page.locator('main');
+    await expect(profileName(page)).toHaveText(SEEDED.displayName);
+    await expect(main.getByTestId('event-poster')).toHaveCount(0);
+    await expect(main.getByTestId('community-card')).toHaveCount(0);
 
-    // Eventos: the member's gallery, or its empty card.
-    const events = main.locator('[data-profile-section="events"]');
-    const posters = events.getByTestId('event-poster');
-    const empty = events.getByText(EVENTS.sections.mine.emptyTitle);
-    await expect(posters.first().or(empty)).toBeVisible();
-    if ((await posters.count()) > 0) {
-      expect(await posters.count()).toBeLessThanOrEqual(10);
-      for (const href of await posters.evaluateAll((els) =>
-        els.map((el) => el.getAttribute('href') ?? ''),
-      )) {
-        expect(href).toMatch(/^\/eventos\/[^/]+$/);
-      }
-    } else {
-      await expect(events.getByRole('link', { name: EVENTS.reine.mine.explore })).toHaveAttribute(
-        'href',
-        '/eventos',
-      );
+    for (const [row, url] of [
+      ['events', /\/eventos\/meus$/],
+      ['communities', /\/comunidades$/],
+      ['insights', /\/perfil\/insights$/],
+    ] as const) {
+      await page.goto('/perfil');
+      const menu = await openProfileMenu(page);
+      await menu.locator(`[data-profile-menu-row="${row}"]`).click();
+      await expect(page).toHaveURL(url);
     }
-
-    // Comunidades: the seeded open comunidades, in the compact card, at most ten.
-    const communities = main.locator('[data-profile-section="communities"]');
-    const cards = communities.getByTestId('community-card');
-    await expect(cards.first()).toBeVisible();
-    expect(await cards.count()).toBeLessThanOrEqual(10);
-    for (const href of await cards.evaluateAll((els) =>
-      els.map((el) => el.getAttribute('href') ?? ''),
-    )) {
-      expect(href).toMatch(/^\/comunidades\/[^/]+$/);
-    }
-
-    // "Ver todos" and "Ver todas" open the two screens (each tapped once React owns the link: a
-    // tap right after a document load can land before hydration and be lost).
-    const seeAllEvents = events.getByRole('link', { name: PROFILE.sections.seeAllEventsLabel });
-    await untilHydrated(seeAllEvents);
-    await seeAllEvents.click();
-    await expect(page).toHaveURL(/\/eventos\/meus$/);
-    await page.goto('/perfil');
-    const seeAllCommunities = communities.getByRole('link', {
-      name: PROFILE.sections.seeAllCommunitiesLabel,
-    });
-    await untilHydrated(seeAllCommunities);
-    await seeAllCommunities.click();
-    await expect(page).toHaveURL(/\/comunidades$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: PROFILE.insights.title }),
+    ).toBeVisible();
+    await expect(page.locator('main [data-profile-section="activity"]')).toBeVisible();
   });
 
   test('08.7: "Sua atividade" on the member’s own numbers — five blocks, Em breve in its places, the freshness line first', async ({
@@ -667,7 +644,7 @@ test.describe('Perfil — o aviso, Eventos e Comunidades (2026-10-12)', () => {
   }) => {
     test.skip(isRemote, 'local stack only (the snapshot is built through the fixture connection)');
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
-    await page.goto('/perfil');
+    await page.goto('/perfil/insights');
 
     const report = page.locator('main [data-profile-section="activity"]');
     await expect(report).toContainText(PROFILE.activity.period);
@@ -712,29 +689,29 @@ test.describe('Perfil — o aviso, Eventos e Comunidades (2026-10-12)', () => {
 
   test('the staff never see "Sua atividade"', async ({ page }) => {
     await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
-    await page.goto('/perfil');
-    await expect(page.locator('main [data-profile-section="events"]')).toBeVisible();
+    await page.goto('/perfil/insights');
+    await expect(page.locator('main [data-profile-section="owner"]')).toBeVisible();
     await expect(page.locator('main [data-profile-section="activity"]')).toHaveCount(0);
     await expect(page.locator('main [data-member-activity]')).toHaveCount(0);
   });
 
-  test('a community without Comunidades: the report without its comunidades, and only the Eventos gallery', async ({
+  test('a community without Comunidades: the report without its comunidades, and no Comunidades row', async ({
     page,
   }) => {
     test.skip(isRemote, 'local stack only (the seeded rede-lab)');
     await login(page, users.labMember, SEED_PASSWORD, hosts.lab);
     // Absolute: a bare path would resolve against the config's base URL, rede-demo.
-    await page.goto(`${hosts.lab}/perfil`);
+    await page.goto(`${hosts.lab}/perfil/insights`);
     // The one-shot read below must not race the route's loading skeleton (a cold dev compile):
-    // wait for the last section to be on the page first (08.7-01 deferred item).
-    await expect(page.locator('main [data-profile-section="events"]')).toBeVisible();
-
-    const sections = page.locator('main [data-profile-section]');
-    expect(
-      await sections.evaluateAll((els) => els.map((el) => el.getAttribute('data-profile-section'))),
-    ).toEqual(['activity', 'events']);
+    // wait for the section to be on the page first (08.7-01 deferred item).
+    await expect(page.locator('main [data-profile-section="activity"]')).toBeVisible();
     await expect(page.locator('main [data-activity-block]')).toHaveCount(4);
     await expect(page.locator('main [data-activity-block="communities"]')).toHaveCount(0);
+
+    await page.goto(`${hosts.lab}/perfil`);
+    const menu = await openProfileMenu(page);
+    await expect(menu.locator('[data-profile-menu-row="events"]')).toBeVisible();
+    await expect(menu.locator('[data-profile-menu-row="communities"]')).toHaveCount(0);
   });
 });
 
@@ -751,16 +728,16 @@ const OWNER_TABS = [
   ['atendimento', OWNER.areas.support],
 ] as const;
 
-/** The owner's panel on `/perfil` (its section). */
+/** The owner's panel on `/perfil/insights` (its section). */
 function ownerPanel(page: Page) {
   return page.locator('main [data-profile-section="owner"]');
 }
 
 /**
  * 2026-10-15 — the owner's panel ("Visão do dono", the rede-social-dashboard preview's "Dono do
- * cliente" screen) on the ADMIN's `/perfil`, right under the warning and above the galleries, on its
+ * cliente" screen) on the ADMIN's `/perfil/insights` on its own page since 12.11-05, on its
  * sample numbers by the owner's decision (`docs/pendencias-backend.md` item 10). Its areas, lists and
- * details are query params on `/perfil`; a member never sees it, whatever the query says.
+ * details are query params on `/perfil/insights`; a member never sees it, whatever the query says.
  */
 test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
   // 08.7-01 (D-464): Visão geral reads rede-demo's daily snapshot; build it as the worker would, so
@@ -785,7 +762,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     test.skip(isRemote, 'local stack only (the snapshot is built through the fixture connection)');
     const facts = await dashboardSnapshotFacts('rede-demo');
     await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
-    await page.goto('/perfil');
+    await page.goto('/perfil/insights');
     const overview = ownerPanel(page).locator('[data-owner-area="visao-geral"]');
     await expect(overview.locator('[data-snapshot-freshness]')).toHaveText(
       REPORT.freshness.today.replace('{time}', facts.time),
@@ -804,17 +781,17 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     page,
   }) => {
     await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
-    await page.goto('/perfil');
+    await page.goto('/perfil/insights');
     const main = page.locator('main');
     const panel = ownerPanel(page);
     await expect(panel).toBeVisible();
 
-    // In the member report's place: before the galleries (rede-demo has every module on).
+    // The panel is the page's one section.
     expect(
       await main
         .locator('[data-profile-section]')
         .evaluateAll((els) => els.map((el) => el.getAttribute('data-profile-section'))),
-    ).toEqual(['owner', 'events', 'communities']);
+    ).toEqual(['owner']);
     await expect(main.locator('[data-profile-section="activity"]')).toHaveCount(0);
 
     // The header: the tenant's mark and name, "Visão do dono", the window and, only when the
@@ -828,11 +805,11 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
       await expect(panel.locator('[data-alerts-bell]')).toHaveCount(any ? 1 : 0);
     }
 
-    // Six tabs, Visão geral open, each a link on /perfil.
+    // Six tabs, Visão geral open, each a link on /perfil/insights.
     const tabs = panel.getByRole('navigation', { name: OWNER.areas.label }).getByRole('link');
     await expect(tabs).toHaveText(OWNER_TABS.map(([, label]) => label));
     for (const [index, [slug]] of OWNER_TABS.entries()) {
-      await expect(tabs.nth(index)).toHaveAttribute('href', `/perfil?area=${slug}`);
+      await expect(tabs.nth(index)).toHaveAttribute('href', `/perfil/insights?area=${slug}`);
     }
     await expect(tabs.first()).toHaveAttribute('aria-current', 'page');
 
@@ -867,7 +844,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
   }) => {
     await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
     for (const [slug] of OWNER_TABS) {
-      await page.goto(`/perfil?area=${slug}`);
+      await page.goto(`/perfil/insights?area=${slug}`);
       const panel = ownerPanel(page);
       await expect(panel.locator(`[data-owner-area="${slug}"]`)).toBeVisible();
       await expect(
@@ -880,14 +857,14 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
       await expect(panel.getByRole('navigation', { name: OWNER.areas.label })).toBeInViewport();
     }
 
-    // A tab is a plain link on /perfil: clicking Membros opens that area.
-    await page.goto('/perfil');
+    // A tab is a plain link on /perfil/insights: clicking Membros opens that area.
+    await page.goto('/perfil/insights');
     const tab = ownerPanel(page)
       .getByRole('navigation', { name: OWNER.areas.label })
       .getByRole('link', { name: OWNER.areas.members, exact: true });
     await untilHydrated(tab);
     await tab.click();
-    await expect(page).toHaveURL(/\/perfil\?area=membros$/);
+    await expect(page).toHaveURL(/\/perfil\/insights\?area=membros$/);
     await expect(ownerPanel(page).locator('[data-owner-area="membros"]')).toBeVisible();
 
     // The bell opens the snapshot's alerts under the header: the seeded thread waits (08.7-12,
@@ -910,13 +887,13 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     test.skip(isRemote, 'local stack only (the snapshot is built through the fixture connection)');
     const LAB_TABS = OWNER_TABS.slice(0, 4);
     await login(page, users.labAdmin, SEED_PASSWORD, hosts.lab);
-    await page.goto(`${hosts.lab}/perfil`);
+    await page.goto(`${hosts.lab}/perfil/insights`);
     const panel = ownerPanel(page);
     const tabs = panel.getByRole('navigation', { name: OWNER.areas.label }).getByRole('link');
     // rede-lab has feed and events on; store and chat off (D-460, UI-D-471).
     await expect(tabs).toHaveText(LAB_TABS.map(([, label]) => label));
     for (const [index, [slug]] of LAB_TABS.entries()) {
-      await expect(tabs.nth(index)).toHaveAttribute('href', `/perfil?area=${slug}`);
+      await expect(tabs.nth(index)).toHaveAttribute('href', `/perfil/insights?area=${slug}`);
     }
     // Four chips: two rows of two on the 6-track grid, no chip wider than its track.
     const boxes = await tabs.evaluateAll((els) =>
@@ -943,7 +920,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     ]);
 
     // A hidden area's URL lands on Visão geral, its chip active, with no notice.
-    await page.goto(`${hosts.lab}/perfil?area=financeiro&produto=x`);
+    await page.goto(`${hosts.lab}/perfil/insights?area=financeiro&produto=x`);
     await expect(ownerPanel(page).locator('[data-owner-area="visao-geral"]')).toBeVisible();
     await expect(ownerPanel(page).locator('[data-owner-area="financeiro"]')).toHaveCount(0);
     await expect(
@@ -963,7 +940,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
   }) => {
     test.skip(isRemote, 'local stack only (the snapshot is built through the fixture connection)');
     await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
-    await page.goto('/perfil?area=membros');
+    await page.goto('/perfil/insights?area=membros');
     const area = ownerPanel(page).locator('[data-owner-area="membros"]');
     await expect(area.locator('[data-snapshot-freshness]')).toBeVisible();
     await expect(area.locator('[data-owner-area-state]')).toHaveCount(0);
@@ -992,7 +969,9 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     const member = area.locator('details a[href*="&membro="]').first();
     await expect(member).toHaveCount(1);
     const href = (await member.getAttribute('href')) ?? '';
-    expect(href).toMatch(/^\/perfil\?area=membros(&[a-z]+=[\w-]+)*&membro=[0-9a-f-]{36}$/);
+    expect(href).toMatch(
+      /^\/perfil\/insights\?area=membros(&[a-z]+=[\w-]+)*&membro=[0-9a-f-]{36}$/,
+    );
     await page.goto(href);
     const detail = ownerPanel(page).locator('[data-owner-area="membros"]');
     await expect(detail.getByText(OWNER.memberDetail.last30.title, { exact: true })).toBeVisible();
@@ -1013,7 +992,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     test.skip(isRemote, 'local stack only (the snapshot is built through the fixture connection)');
     const CONTENT = OWNER.content;
     await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
-    await page.goto('/perfil?area=conteudo');
+    await page.goto('/perfil/insights?area=conteudo');
     const area = ownerPanel(page).locator('[data-owner-area="conteudo"]');
     await expect(area.locator('[data-snapshot-freshness]')).toBeVisible();
     await expect(area.locator('[data-owner-area-state]')).toHaveCount(0);
@@ -1026,14 +1005,16 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     await expect(area.locator('a[href*="numero=taxa"]')).toHaveCount(0);
 
     // Publicações: the seeded posts as cards, each with its member like count, opening its detail.
-    await page.goto('/perfil?area=conteudo&vista=publicacoes');
+    await page.goto('/perfil/insights?area=conteudo&vista=publicacoes');
     const card = area
       .locator('a[href*="&post="]')
       .filter({ has: page.locator('[data-count="likes"]') });
     await expect(card.first()).toBeVisible();
     await expect(card.first().locator('[data-count="likes"]')).toContainText(/\d/);
     const href = (await card.first().getAttribute('href')) ?? '';
-    expect(href).toMatch(/^\/perfil\?area=conteudo&vista=publicacoes&post=[0-9a-f-]{36}$/);
+    expect(href).toMatch(
+      /^\/perfil\/insights\?area=conteudo&vista=publicacoes&post=[0-9a-f-]{36}$/,
+    );
 
     // The detail: its likes open who liked; saves never open (D-455).
     await page.goto(href);
@@ -1045,7 +1026,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     await expect(area.locator('[data-owner-area-state]')).toHaveCount(0);
 
     // The comments waiting for the team: "Responder" opens the post page (D-461), when one waits.
-    await page.goto('/perfil?area=conteudo&responder=comentarios');
+    await page.goto('/perfil/insights?area=conteudo&responder=comentarios');
     await expect(area.getByText(CONTENT.replies.title, { exact: true })).toBeVisible();
     const replies = area.locator('a[data-reply]');
     if ((await replies.count()) > 0) {
@@ -1061,7 +1042,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     test.skip(soonest === null, 'rede-demo has no upcoming event in the seed');
     if (!soonest) return;
     await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
-    await page.goto('/perfil?area=eventos');
+    await page.goto('/perfil/insights?area=eventos');
     const area = ownerPanel(page).locator('[data-owner-area="eventos"]');
     await expect(area.locator('[data-snapshot-freshness]')).toBeVisible();
     await expect(area.locator('[data-owner-area-state]')).toHaveCount(0);
@@ -1105,7 +1086,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
       await buildDashboardSnapshot('rede-demo');
 
       await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
-      await page.goto('/perfil?area=financeiro');
+      await page.goto('/perfil/insights?area=financeiro');
       const area = ownerPanel(page).locator('[data-owner-area="financeiro"]');
       await expect(area.locator('[data-snapshot-freshness]')).toBeVisible();
       await expect(area.locator('[data-owner-area-state]')).toHaveCount(0);
@@ -1124,7 +1105,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
       ).toHaveText(REPORT.comingSoon.value);
 
       // The product's detail: "Ofertas" reads Em breve, its buyers open the store's screen (D-461).
-      await page.goto(`/perfil?area=financeiro&vista=produtos&produto=${productId}`);
+      await page.goto(`/perfil/insights?area=financeiro&vista=produtos&produto=${productId}`);
       const offers = area.locator('[data-coming-soon-block]', {
         hasText: OWNER.finance.offers.title,
       });
@@ -1151,7 +1132,7 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
       await buildDashboardSnapshot('rede-demo');
 
       await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
-      await page.goto('/perfil?area=atendimento');
+      await page.goto('/perfil/insights?area=atendimento');
       const area = ownerPanel(page).locator('[data-owner-area="atendimento"]');
       await expect(area.locator('[data-snapshot-freshness]')).toBeVisible();
       await expect(area.locator('[data-owner-area-state]')).toHaveCount(0);
@@ -1183,11 +1164,20 @@ test.describe('Perfil — o painel do dono para o admin (2026-10-15)', () => {
     }
   });
 
-  test('a member never sees the panel, whatever the query says', async ({ page }) => {
+  test('a member never sees the panel, whatever the query says, and an old link follows it', async ({
+    page,
+  }) => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
-    for (const path of ['/perfil', '/perfil?area=membros', '/perfil?area=financeiro']) {
+    for (const path of [
+      '/perfil/insights',
+      '/perfil/insights?area=membros',
+      '/perfil/insights?area=financeiro',
+      // 12.11-05 (UI-D-1003): the old address is redirected with its query.
+      '/perfil?area=membros',
+    ]) {
       await page.goto(path);
-      await expect(page.locator('main [data-profile-section="events"]')).toBeVisible();
+      await expect(page).toHaveURL(/\/perfil\/insights/);
+      await expect(page.locator('main [data-profile-section="activity"]')).toBeVisible();
       await expect(ownerPanel(page)).toHaveCount(0);
       await expect(page.locator('main [data-owner-area]')).toHaveCount(0);
     }

@@ -10,13 +10,13 @@ export interface OwnerPanelScrollProps {
 }
 
 /**
- * Where a step of the owner panel lands on `/perfil`. Every panel link is a full load of `/perfil`
+ * Where a step of the owner panel lands on `/perfil/insights`. Every panel link is a full load of `/perfil/insights`
  * with a query, and the shell's scroll root goes back to the top once it mounts (`ScrollRoot`, a
  * parent whose effect runs after this one), which would undo the browser's own jump to the URL's
  * anchor and show the profile's hero instead of the step just opened. So, one frame later (after
  * that reset), this scrolls to the anchor when it is inside the panel (`#faixas`, `#lista`, the card
  * a "Voltar" returns to), else to the panel itself when the page came from the panel (a tab, a
- * member opened), else nowhere: a plain `/perfil` keeps its top. Without JavaScript the browser's
+ * member opened), else nowhere: a plain `/perfil/insights` keeps its top. Without JavaScript the browser's
  * jump is never undone, so the anchors work as they are.
  */
 export function OwnerPanelScroll({ anchor, land }: OwnerPanelScrollProps) {

@@ -945,9 +945,11 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
       await page.keyboard.press('Escape');
       await expect(account).toHaveAttribute('aria-expanded', 'false');
     }
-    const settings = page.getByRole('link', { name: 'Configurações' }).first();
-    await untilHydrated(settings);
-    await settings.click();
+    // 12.11-05: the profile's way to Configurações is a row of its menu, on every width.
+    const menuButton = page.locator('main').getByRole('button', { name: 'Abrir menu do perfil' });
+    await untilHydrated(menuButton);
+    await menuButton.click();
+    await page.locator('[data-profile-menu-row="settings"]').click();
     await expect(page).toHaveURL(/\/configuracoes$/);
 
     // 2026-10-09: back returns to the screen the member came from (Perfil), not to Início. It is a

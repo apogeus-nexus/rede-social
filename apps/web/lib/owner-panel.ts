@@ -1,10 +1,10 @@
 /**
- * The client owner's panel ("Visão do dono", 2026-10-15) on `/perfil`: the rede-social-dashboard
+ * The client owner's panel ("Visão do dono", 2026-10-15) on `/perfil/insights`: the rede-social-dashboard
  * preview's level 4 ("Dono do cliente") brought into the app for the tenant admin
  * (`admin_tenant`) only. Since 08.7 every number is the tenant's own, read from its daily snapshot
  * through the API (D-459: no runtime web file renders a fixture value, `pnpm lint` enforces it).
  *
- * The panel navigates by the query on `/perfil` (plain links, so every step works without
+ * The panel navigates by the query on `/perfil/insights` (plain links, so every step works without
  * JavaScript): `?area=` picks one of the areas the tenant's modules show (08.7-12, D-460), and the
  * deeper params of each area (Membros,
  * Conteúdo, Financeiro) are read by `owner-band-scope.ts`, `owner-content-view.ts` and
@@ -30,7 +30,7 @@ export interface OwnerPanelTenant {
 }
 
 /** Where the panel lives: every link of it is this path plus a query (and an anchor). */
-export const OWNER_PANEL_PATH = '/perfil';
+export const OWNER_PANEL_PATH = '/perfil/insights';
 
 /** The id of the panel's wrapper: a step that names no anchor of its own lands on it. */
 export const OWNER_PANEL_ANCHOR = 'painel-do-dono';
@@ -42,7 +42,7 @@ export const OWNER_PANEL_ANCHOR = 'painel-do-dono';
 export const OWNER_ADMIN_HREF = '/configuracoes';
 
 /**
- * The panel's areas (quick 261012-o00), in tab order: each slug is a `?area=` value on `/perfil`.
+ * The panel's areas (quick 261012-o00), in tab order: each slug is a `?area=` value on `/perfil/insights`.
  */
 export const OWNER_AREAS = [
   'visao-geral',
@@ -104,7 +104,7 @@ export function parseOwnerArea(params: SearchParams, flags: OwnerPanelFlags): Ow
     : DEFAULT_OWNER_AREA;
 }
 
-/** The tab link of an area (Visão geral too; `/perfil` alone also renders it). */
+/** The tab link of an area (Visão geral too; `/perfil/insights` alone also renders it). */
 export function ownerAreaHref(area: OwnerArea): string {
   return `${OWNER_PANEL_PATH}?area=${area}`;
 }
@@ -134,7 +134,7 @@ export type OwnerPanelModule = (typeof OWNER_PANEL_MODULES)[number];
 export type OwnerPanelFlags = Readonly<Record<OwnerPanelModule, boolean>>;
 
 /**
- * The panel's module flags, computed ONCE on `/perfil` from `bootstrap.modules` (the tenant's
+ * The panel's module flags, computed ONCE on `/perfil/insights` from `bootstrap.modules` (the tenant's
  * enabled modules) and passed down through `OwnerPanelSection` and `TenantOwnerPanel` to the areas.
  * A key the bootstrap does not list is off; a module the panel does not read is ignored.
  */

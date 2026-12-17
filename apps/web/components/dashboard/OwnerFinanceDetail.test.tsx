@@ -92,7 +92,7 @@ const ALL_ON: OwnerPanelFlags = {
 
 const TZ = 'America/Sao_Paulo';
 const NOW = Date.parse('2026-10-18T15:00:00Z');
-const AREA = '/perfil?area=financeiro';
+const AREA = '/perfil/insights?area=financeiro';
 const OVERVIEW = financeTabView('overview');
 const POST_TITLES = new Map([[FINANCE_IDS.post, 'Live de outubro']]);
 

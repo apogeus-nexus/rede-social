@@ -1,4 +1,4 @@
-import { Card, Skeleton } from '@rede-social/ui';
+import { Card } from '@rede-social/ui';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -14,7 +14,7 @@ export interface ProfileSeeAll {
 
 export interface ProfileSectionProps {
   /**
-   * The section's fixed key (`activity`, `events`, `communities`): `data-profile-section` and the
+   * The section's fixed key (`activity`, `answers`): `data-profile-section` and the
    * title's id (`profile-{id}-title`). Fixed rather than `useId`, so the section stays a server
    * component and a spec can address it.
    */
@@ -32,7 +32,7 @@ export interface ProfileSectionProps {
 }
 
 /**
- * One section of `/perfil` under the hero (2026-10-12): the `/eventos` galleries' title (brand ink,
+ * One section of the profile screens (2026-10-12): the `/eventos` galleries' title (brand ink,
  * capitals, `data-brand-title` so the tenant's title font and colour reach it) with an optional
  * "Ver todos" link on the right, then its body. The title names the `<section>`. Props only, no
  * words of its own.
@@ -75,59 +75,6 @@ export function ProfileSection({
       </div>
       {children}
     </section>
-  );
-}
-
-/**
- * The sideways rail of a section, the `/eventos` galleries' row: a list (assistive tech announces
- * how many), 256px items, no scrollbar on the phone and a thin one on the desktop.
- */
-export function ProfileRail({ children }: { children: ReactNode }) {
-  return (
-    <ul className="flex gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 scrollbar-none md:scrollbar-thin">
-      {children}
-    </ul>
-  );
-}
-
-/** One 256px slot of a `ProfileRail` (an `EventPoster`, a community tile). */
-export function ProfileRailItem({ children }: { children: ReactNode }) {
-  return <li className="w-64 shrink-0">{children}</li>;
-}
-
-const RAIL_SKELETON = [0, 1, 2];
-
-/**
- * A rail while it streams, in the items' own geometry so nothing moves when they swap in: `poster`
- * is an `EventPoster` (4:5, 256×320), `tile` a community tile (16:9 cover over the counts row).
- * `h-auto` lifts the rect skeleton's default height, so the aspect ratio really sizes the box.
- */
-export function ProfileRailSkeleton({ kind }: { kind: 'poster' | 'tile' }) {
-  return (
-    <div
-      aria-busy
-      data-testid="profile-rail-skeleton"
-      data-kind={kind}
-      className="flex gap-3 overflow-hidden px-4 pb-2"
-    >
-      {RAIL_SKELETON.map((index) =>
-        kind === 'poster' ? (
-          <Skeleton
-            key={index}
-            variant="rect"
-            className="aspect-[4/5] h-auto w-64 shrink-0 rounded-xl"
-          />
-        ) : (
-          <Card key={index} className="w-64 shrink-0">
-            <Skeleton variant="rect" className="aspect-[16/9] h-auto w-full rounded-none" />
-            <div className="flex items-center gap-2 px-4 py-3">
-              <Skeleton variant="circle" className="h-[18px] w-[18px]" />
-              <Skeleton variant="text" width="35%" className="h-3" />
-            </div>
-          </Card>
-        ),
-      )}
-    </div>
   );
 }
 

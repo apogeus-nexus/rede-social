@@ -47,7 +47,6 @@ vi.mock('@/lib/tenant-host', () => ({
   getHostTenant: async () => ({ mode: 'tenant', host: 'comunidade.exemplo.com.br' }),
 }));
 vi.mock('@/lib/admin-icon-cookie', () => ({ readAdminIconChoice: async () => null }));
-vi.mock('@/lib/profile-activity', () => ({ preloadProfileSections: () => {} }));
 // 12.11-05: the menu is its own component and test; here only what the page hands it.
 vi.mock('@/components/profile/ProfileMenu', () => ({
   ProfileMenu: ({ groups }: { groups: { rows: { href: string }[] }[] }) => (
@@ -60,10 +59,6 @@ vi.mock('@/components/profile/ProfileMenu', () => ({
 vi.mock('@/components/profile/ProfileCompletenessCard', () => ({
   ProfileCompletenessCard: () => <i data-completeness-marker="" />,
 }));
-vi.mock('@/components/profile/ProfileSection', () => ({
-  ProfileSection: () => null,
-  ProfileRailSkeleton: () => null,
-}));
 vi.mock('@/components/profile-form/MyAnswersSection', () => ({
   MyAnswersSection: () => null,
   MyAnswersSkeleton: () => null,
@@ -75,8 +70,6 @@ vi.mock('@/components/social/SocialProfileBlock', () => ({
   ),
 }));
 vi.mock('@/components/media/MediaImage', () => ({ MediaImage: () => null }));
-vi.mock('./ProfileCommunitiesRail', () => ({ ProfileCommunitiesRail: () => null }));
-vi.mock('./ProfileEventsRail', () => ({ ProfileEventsRail: () => null }));
 vi.mock('next/navigation', () => ({
   redirect: (path: string) => {
     throw new Error(`REDIRECT ${path}`);
@@ -111,8 +104,8 @@ const bootstrapFor = (
   tenant: { displayName: 'Ana Mentoria', timezone: 'America/Sao_Paulo', branding: {} },
 });
 
-async function html(): Promise<string> {
-  const ui = await ProfilePage({ searchParams: Promise.resolve({}) });
+async function html(query: Record<string, string | string[]> = {}): Promise<string> {
+  const ui = await ProfilePage({ searchParams: Promise.resolve(query) });
   const stream = await renderToReadableStream(
     <NextIntlClientProvider locale="pt-BR" messages={messages}>
       {ui}
@@ -364,5 +357,34 @@ describe('/perfil: the publications grid (12.6)', () => {
     expect(out).not.toContain(GRID);
     expect(out).not.toContain('Não foi possível carregar as publicações.');
     expect(out).not.toContain('Algo deu errado');
+  });
+});
+
+/* ── 12.11-05 (AJU-15, UI-D-1003): the owner panel's old links ────────────────────────────────────── */
+
+describe('/perfil: a saved panel link follows the panel to /perfil/insights', () => {
+  it('/perfil?area=membros redirects to /perfil/insights?area=membros, before the profile is read', async () => {
+    mocks.requireBootstrap.mockResolvedValue(bootstrapFor('admin_tenant'));
+    await expect(html({ area: 'membros' })).rejects.toThrow(
+      /^REDIRECT \/perfil\/insights\?area=membros$/,
+    );
+    expect(mocks.loadOwnProfile).not.toHaveBeenCalled();
+  });
+
+  it('carries the whole query, repeated keys included, onto the fixed path', async () => {
+    mocks.requireBootstrap.mockResolvedValue(bootstrapFor('member'));
+    await expect(html({ area: 'conteudo', post: 'x y', quem: ['a', 'b'] })).rejects.toThrow(
+      'REDIRECT /perfil/insights?area=conteudo&post=x+y&quem=a&quem=b',
+    );
+  });
+
+  it('a role without insights stays on the profile', async () => {
+    mocks.requireBootstrap.mockResolvedValue(bootstrapFor('support_tenant'));
+    expect(await html({ area: 'membros' })).toContain('Ana Souza');
+  });
+
+  it('a query without area stays on the profile', async () => {
+    mocks.requireBootstrap.mockResolvedValue(bootstrapFor('admin_tenant'));
+    expect(await html({ post: 'x' })).toContain('Ana Souza');
   });
 });

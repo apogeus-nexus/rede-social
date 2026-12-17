@@ -133,9 +133,9 @@ describe('08.7-12 module-gated areas (D-460, UI-D-471, UI-D-473, UI-D-474)', () 
 
 describe('the panel’s links (2026-10-15: on /perfil, never the preview)', () => {
   it('links each area on /perfil', () => {
-    expect(OWNER_PANEL_PATH).toBe('/perfil');
-    expect(ownerAreaHref('membros')).toBe('/perfil?area=membros');
-    expect(ownerAreaHref('visao-geral')).toBe('/perfil?area=visao-geral');
+    expect(OWNER_PANEL_PATH).toBe('/perfil/insights');
+    expect(ownerAreaHref('membros')).toBe('/perfil/insights?area=membros');
+    expect(ownerAreaHref('visao-geral')).toBe('/perfil/insights?area=visao-geral');
     for (const area of OWNER_AREAS) expect(ownerAreaHref(area)).not.toContain('painel-preview');
   });
 

@@ -91,7 +91,7 @@ interface AreaProps {
   members: OwnerMembersView;
   content: OwnerContentView;
   finance: OwnerFinanceView;
-  /** The panel's module flags (08.7-05, D-460), read once on `/perfil`. */
+  /** The panel's module flags (08.7-05, D-460), read once on `/perfil/insights`. */
   flags: OwnerPanelFlags;
   /** `bootstrap.tenant.timezone` (08.7-01): snapshot days and build times are the tenant's. */
   timeZone: string;
@@ -127,10 +127,10 @@ const STREAMED: ReadonlySet<OwnerArea> = new Set<OwnerArea>([
 
 /**
  * The rede-social-dashboard preview's level 4, "Dono do cliente": the client's business in six areas
- * (quick 261012-o00), on `/perfil` for the tenant admin (2026-10-15). The header (the tenant's mark
+ * (quick 261012-o00), on `/perfil/insights` for the tenant admin (2026-10-15). The header (the tenant's mark
  * and name, "Visão do dono") keeps the period and the alerts bell in every area; under it a row of
  * tab links (plain `<a>`, so it works with no JavaScript) picks the area through `?area=` on
- * `/perfil`. A tab only changes the query of the same screen, so it replaces the history entry
+ * `/perfil/insights`. A tab only changes the query of the same screen, so it replaces the history entry
  * (`Chip`'s `replace`), as the app's other filters do. Each area is its own server component, laid
  * out on the member report's grid (`AREA_GRID`) with its cards and charts drawn by the same rules.
  * The Membros band lists name members to the client's own team (261012-pkd D-03); the bell and every

@@ -5,9 +5,9 @@ import { OWNER_AREAS } from '@/lib/owner-panel';
 import type { HostShell } from '@/lib/tenant-host';
 
 /**
- * The owner panel on `/perfil` (2026-10-15), rendered whole on the server as the page does, on the
+ * The owner panel on `/perfil/insights` (2026-10-15), rendered whole on the server as the page does, on the
  * REAL pt-BR catalog. Pins what the port promised: the header and tabs of the source screen, the
- * real tenant (name and host) in place of the preview's client, every link rebuilt for `/perfil`,
+ * real tenant (name and host) in place of the preview's client, every link rebuilt for `/perfil/insights`,
  * and no name of another client anywhere in the panel, on any screen a link reaches.
  */
 
@@ -455,7 +455,7 @@ async function html(element: ReactElement): Promise<string> {
   return out;
 }
 
-/** The panel at `url` (a `/perfil` link), as the page renders it for an admin. */
+/** The panel at `url` (a `/perfil/insights` link), as the page renders it for an admin. */
 function panelAt(
   url: string,
   host: HostShell = TENANT_HOST,
@@ -491,7 +491,7 @@ const CLIENT_NAMES = [/\bIgor\b/i, /drigoralves/i, /\bInstituto\b/i];
 
 describe('the owner panel on /perfil', () => {
   it('draws the header of the source screen with the real tenant', async () => {
-    const markup = await panelAt('/perfil');
+    const markup = await panelAt('/perfil/insights');
     const text = textOf(markup);
     expect(text).toContain('Rede Demo');
     expect(text).toContain('Visão do dono');
@@ -503,9 +503,9 @@ describe('the owner panel on /perfil', () => {
   });
 
   it('has the six areas as tabs that stay on /perfil', async () => {
-    const hrefs = hrefsOf(await panelAt('/perfil'));
-    for (const area of OWNER_AREAS) expect(hrefs).toContain(`/perfil?area=${area}`);
-    const text = textOf(await panelAt('/perfil'));
+    const hrefs = hrefsOf(await panelAt('/perfil/insights'));
+    for (const area of OWNER_AREAS) expect(hrefs).toContain(`/perfil/insights?area=${area}`);
+    const text = textOf(await panelAt('/perfil/insights'));
     for (const label of [
       'Visão geral',
       'Membros',
@@ -519,7 +519,7 @@ describe('the owner panel on /perfil', () => {
   });
 
   it('shows the six overview cards, the account with the tenant’s host and the admin card', async () => {
-    const markup = await panelAt('/perfil');
+    const markup = await panelAt('/perfil/insights');
     const text = textOf(markup);
     for (const label of [
       'Membros',
@@ -543,7 +543,7 @@ describe('the owner panel on /perfil', () => {
 
   it('08.7: the members card reads the snapshot, after the freshness line in the tenant’s time', async () => {
     overview.result = null;
-    const markup = await panelAt('/perfil');
+    const markup = await panelAt('/perfil/insights');
     const text = textOf(markup);
     // 1.234 against 1.200 thirty days before: the shipped chip (3%), no sample number.
     expect(text).toContain('1.234');
@@ -556,7 +556,7 @@ describe('the owner panel on /perfil', () => {
 
   it('08.7-12: every Visão geral card reads the answer, and the waiting card opens the support inbox (D-461)', async () => {
     overview.result = null;
-    const markup = await panelAt('/perfil');
+    const markup = await panelAt('/perfil/insights');
     const text = textOf(markup);
     // Engaged 13 of 20 (65%), 10 of 20 before: +15 p.p.
     expect(text).toContain('65%');
@@ -578,13 +578,13 @@ describe('the owner panel on /perfil', () => {
   it('08.7-12: rede-lab shows four chips on the 6-track row, no store or chat card and no bell', async () => {
     overview.result = overview.lab(Date.now());
     try {
-      const markup = await panelAt('/perfil', TENANT_HOST, LAB_FLAGS);
+      const markup = await panelAt('/perfil/insights', TENANT_HOST, LAB_FLAGS);
       const hrefs = hrefsOf(markup);
       for (const area of ['visao-geral', 'membros', 'conteudo', 'eventos']) {
-        expect(hrefs).toContain(`/perfil?area=${area}`);
+        expect(hrefs).toContain(`/perfil/insights?area=${area}`);
       }
-      expect(hrefs).not.toContain('/perfil?area=financeiro');
-      expect(hrefs).not.toContain('/perfil?area=atendimento');
+      expect(hrefs).not.toContain('/perfil/insights?area=financeiro');
+      expect(hrefs).not.toContain('/perfil/insights?area=atendimento');
       expect(markup).toMatch(/<ul class="[^"]*grid-cols-6/);
       expect((markup.match(/col-span-3/g) ?? []).length).toBeGreaterThanOrEqual(4);
       const text = textOf(markup);
@@ -601,12 +601,12 @@ describe('the owner panel on /perfil', () => {
     overview.result = overview.lab(Date.now());
     try {
       const markup = await panelAt(
-        '/perfil?area=financeiro&produto=x&vista=produtos',
+        '/perfil/insights?area=financeiro&produto=x&vista=produtos',
         TENANT_HOST,
         LAB_FLAGS,
       );
       expect(markup).toContain('data-owner-area="visao-geral"');
-      expect(markup).toMatch(/aria-current="page"[^>]*href="\/perfil\?area=visao-geral"/);
+      expect(markup).toMatch(/aria-current="page"[^>]*href="\/perfil\/insights\?area=visao-geral"/);
       expect(markup).not.toContain('data-owner-area="financeiro"');
     } finally {
       overview.result = null;
@@ -616,7 +616,7 @@ describe('the owner panel on /perfil', () => {
   it('08.7: before the first snapshot the area is the preparing card, with no freshness line and no number', async () => {
     overview.result = { status: 'ok', answer: { state: 'preparing' } };
     try {
-      const markup = await panelAt('/perfil');
+      const markup = await panelAt('/perfil/insights');
       const text = textOf(markup);
       expect(markup).toContain('data-owner-area-state="preparing"');
       expect(text).toContain('Seus números estão sendo preparados');
@@ -624,7 +624,7 @@ describe('the owner panel on /perfil', () => {
       expect(markup).not.toContain('data-kpi-card');
       // The header and the area row stay.
       expect(text).toContain('Visão do dono');
-      expect(hrefsOf(markup)).toContain('/perfil?area=membros');
+      expect(hrefsOf(markup)).toContain('/perfil/insights?area=membros');
     } finally {
       overview.result = null;
     }
@@ -633,12 +633,12 @@ describe('the owner panel on /perfil', () => {
   it('08.7: a failed read is the area’s error card with a retry on the same screen, never the app error page', async () => {
     overview.result = { status: 'error' };
     try {
-      const markup = await panelAt('/perfil');
+      const markup = await panelAt('/perfil/insights');
       const text = textOf(markup);
       expect(markup).toContain('data-owner-area-state="error"');
       expect(text).toContain('Algo deu errado');
       expect(text).toContain('Tentar novamente');
-      expect(hrefsOf(markup)).toContain('/perfil?area=visao-geral#painel-do-dono');
+      expect(hrefsOf(markup)).toContain('/perfil/insights?area=visao-geral#painel-do-dono');
       expect(markup).not.toContain('data-snapshot-freshness');
       expect(text).toContain('Visão do dono');
     } finally {
@@ -647,15 +647,19 @@ describe('the owner panel on /perfil', () => {
   });
 
   it('reads the host the page was served on, unverified, on a generic host', async () => {
-    const text = textOf(await panelAt('/perfil', { mode: 'generic', host: 'preview.vercel.app' }));
+    const text = textOf(
+      await panelAt('/perfil/insights', { mode: 'generic', host: 'preview.vercel.app' }),
+    );
     expect(text).toContain('Domínio: preview.vercel.app');
     expect(text).toContain('Domínio pendente');
   });
 
   it('switches areas through ?area= and falls back to Visão geral', async () => {
-    expect(await panelAt('/perfil?area=membros')).toContain('data-owner-area="membros"');
-    expect(await panelAt('/perfil?area=financeiro')).toContain('data-owner-area="financeiro"');
-    expect(await panelAt('/perfil?area=nada')).toContain('data-owner-area="visao-geral"');
+    expect(await panelAt('/perfil/insights?area=membros')).toContain('data-owner-area="membros"');
+    expect(await panelAt('/perfil/insights?area=financeiro')).toContain(
+      'data-owner-area="financeiro"',
+    );
+    expect(await panelAt('/perfil/insights?area=nada')).toContain('data-owner-area="visao-geral"');
   });
 
   it('links only to /perfil (Configurações, a post page, an attendee list or a product’s buyers) and names no other client, on every screen a link reaches', {
@@ -676,9 +680,9 @@ describe('the owner panel on /perfil', () => {
         .map(([key, value]) => (ids.has(key) ? `${key}=*` : `${key}=${value}`))
         .sort()
         .join('&');
-    const queue = ['/perfil'];
+    const queue = ['/perfil/insights'];
     const seen = new Set(queue);
-    const shapes = new Set([shapeOf('/perfil')]);
+    const shapes = new Set([shapeOf('/perfil/insights')]);
     const strays: string[] = [];
     const names: string[] = [];
     let postPages = 0;
@@ -708,7 +712,7 @@ describe('the owner panel on /perfil', () => {
           buyerPages += 1;
           continue;
         }
-        if (!/^\/perfil\?area=[a-z-]+(&[a-z]+=[\w-]+)*(#[\w-]+)?$/.test(href)) {
+        if (!/^\/perfil\/insights\?area=[a-z-]+(&[a-z]+=[\w-]+)*(#[\w-]+)?$/.test(href)) {
           strays.push(`${url} -> ${href}`);
           continue;
         }

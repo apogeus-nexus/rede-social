@@ -33,7 +33,7 @@ export interface OwnerPanelSectionProps {
 }
 
 /**
- * The client owner's panel on `/perfil` (2026-10-15), for the tenant admin only (the page decides):
+ * The client owner's panel on `/perfil/insights` (2026-10-15), for the tenant admin only (the page decides):
  * the section that holds it, right under "Complete seu perfil". It is the panel's `@container` (its
  * layout follows the section's width, not the window's), it mounts the panel's motion once
  * (`DashMotion`: the cards rise in, the numbers count, the charts sweep) and the landing on a step

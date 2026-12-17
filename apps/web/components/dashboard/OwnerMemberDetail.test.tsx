@@ -134,8 +134,10 @@ function renderDetail(detail: OwnerMemberDetailReady = DETAIL, flags: OwnerPanel
       timeZone={TZ}
       scopeKind="member"
       nextEvent={{ title: 'Encontro mensal', startsAt: '2026-10-24T22:00:00Z' }}
-      backHref="/perfil?area=membros&faixa=engajados#faixas"
-      listHref={(slug: string) => `/perfil?area=membros&membro=${MEMBER}&lista=${slug}#lista`}
+      backHref="/perfil/insights?area=membros&faixa=engajados#faixas"
+      listHref={(slug: string) =>
+        `/perfil/insights?area=membros&membro=${MEMBER}&lista=${slug}#lista`
+      }
     />,
   );
   return container;

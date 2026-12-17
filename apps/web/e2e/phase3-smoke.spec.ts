@@ -7,6 +7,7 @@ import {
   resetMemberProfile,
 } from './admin';
 import { hosts, isRemote, login, SEED_PASSWORD, users } from './fixtures';
+import { untilHydrated } from './hydration';
 import { pickPhoto } from './media-fixtures';
 import { ensureWorker } from './worker';
 
@@ -112,7 +113,11 @@ test.describe('03-08 — the Phase 3 goal walked on a phone', () => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
 
     await page.goto('/perfil');
-    await page.locator('main').getByRole('link', { name: 'Editar perfil' }).click();
+    // 12.11-05: "Editar perfil" is a row of the menu behind the hero's one button.
+    const menuButton = page.locator('main').getByRole('button', { name: 'Abrir menu do perfil' });
+    await untilHydrated(menuButton);
+    await menuButton.click();
+    await page.locator('[data-profile-menu-row="editProfile"]').click();
     await expect(page).toHaveURL(/\/perfil\/editar$/);
 
     // The phone case first: a real iPhone HEIC, handed to the browser re-encode (R-12). Chromium

@@ -58,6 +58,7 @@ const REQUIRED_KEYS = [
   '/(app)/explorar/page',
   '/(app)/configuracoes/page',
   '/(app)/perfil/page',
+  '/(app)/perfil/insights/page',
   // Phase 4: the feed's own routes. `/post/[postId]` is the FEED-07 share target and is therefore
   // effectively permanent; the composer and its edit twin read the session and the host per request.
   '/(app)/post/[postId]/page',

@@ -23,7 +23,7 @@ import {
 
 type Params = Parameters<typeof parseOwnerMembersView>[0];
 
-const AREA = '/perfil?area=membros';
+const AREA = '/perfil/insights?area=membros';
 const ON = { communities: true, events: true };
 const COMMUNITY = '7c1a6f0e-3a51-4d0b-9a77-1b2c3d4e5f60';
 const EVENT = '0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f';

@@ -98,7 +98,7 @@ describe('OwnerContentReplies on the API (D-461)', () => {
     const back = [...container.querySelectorAll('a')].find((a) =>
       a.textContent?.includes('Voltar'),
     );
-    expect(back?.getAttribute('href')).toBe('/perfil?area=conteudo#precisa-de-atencao');
+    expect(back?.getAttribute('href')).toBe('/perfil/insights?area=conteudo#precisa-de-atencao');
     expect(container.textContent).toContain('Comentários sem resposta');
     const seeAll = [...container.querySelectorAll('button')].find(
       (button) => button.textContent === 'Ver todos',

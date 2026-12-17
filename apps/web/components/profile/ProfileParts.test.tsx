@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * 2026-10-12 — the presentational parts of the new `/perfil`: `ProgressRing`, `ProfileSection`
- * (with its rail, skeleton and empty card) and `ProfileCompletenessCard`.
+ * (with its empty card) and `ProfileCompletenessCard`.
  *
  * Claims:
  *  1. the ring clamps its percent, offsets a 100-long arc by `100 - percent`, animates in CSS only
@@ -30,8 +30,7 @@ vi.mock('next/link', async () => {
 });
 
 const { clampPercent, ProgressRing } = await import('./ProgressRing');
-const { ProfileEmptyCard, ProfileRail, ProfileRailItem, ProfileRailSkeleton, ProfileSection } =
-  await import('./ProfileSection');
+const { ProfileEmptyCard, ProfileSection } = await import('./ProfileSection');
 const { ProfileCompletenessCard } = await import('./ProfileCompletenessCard');
 
 afterEach(cleanup);
@@ -108,7 +107,7 @@ describe('ProgressRing', () => {
   });
 });
 
-describe('ProfileSection, ProfileRail, ProfileEmptyCard', () => {
+describe('ProfileSection, ProfileEmptyCard', () => {
   it('4. the section is named by its title and carries the see-all link only when given', () => {
     const { rerender } = render(
       <ProfileSection
@@ -141,37 +140,6 @@ describe('ProfileSection, ProfileRail, ProfileEmptyCard', () => {
       </ProfileSection>,
     );
     expect(screen.queryAllByRole('link')).toHaveLength(0);
-  });
-
-  it('4b. the rail is a sideways list of 256px items; its skeleton keeps the items geometry', () => {
-    const { container } = render(
-      <ProfileRail>
-        <ProfileRailItem>a</ProfileRailItem>
-        <ProfileRailItem>b</ProfileRailItem>
-      </ProfileRail>,
-    );
-    const list = container.querySelector('ul');
-    expect(classesOf(list)).toEqual(
-      expect.arrayContaining(['flex', 'overflow-x-auto', 'scrollbar-none', 'md:scrollbar-thin']),
-    );
-    const items = Array.from(list?.children ?? []);
-    expect(items.map((item) => item.tagName)).toEqual(['LI', 'LI']);
-    for (const item of items) expect(classesOf(item)).toEqual(['w-64', 'shrink-0']);
-    cleanup();
-
-    render(<ProfileRailSkeleton kind="poster" />);
-    const posters = screen.getByTestId('profile-rail-skeleton');
-    expect(posters.getAttribute('aria-busy')).toBe('true');
-    expect(posters.children).toHaveLength(3);
-    for (const poster of Array.from(posters.children)) {
-      expect(classesOf(poster)).toEqual(expect.arrayContaining(['aspect-[4/5]', 'h-auto', 'w-64']));
-    }
-    cleanup();
-
-    render(<ProfileRailSkeleton kind="tile" />);
-    const tiles = screen.getByTestId('profile-rail-skeleton');
-    expect(tiles.getAttribute('data-kind')).toBe('tile');
-    expect(tiles.querySelectorAll('.aspect-\\[16\\/9\\]')).toHaveLength(3);
   });
 
   it('5. the empty card: the brand disc, two lines, and a filled or outline action', () => {

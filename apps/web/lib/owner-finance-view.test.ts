@@ -22,7 +22,7 @@ import {
 
 type Params = Parameters<typeof parseOwnerFinanceView>[0];
 
-const AREA = '/perfil?area=financeiro';
+const AREA = '/perfil/insights?area=financeiro';
 const PRODUCT = '7a0d2c4e-1b3f-4c5d-8e9f-0a1b2c3d4e5f';
 const MEMBER = '9b1e3d5f-2c4a-4b6d-9f0e-1a2b3c4d5e6f';
 

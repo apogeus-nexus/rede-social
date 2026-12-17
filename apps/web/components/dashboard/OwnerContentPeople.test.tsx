@@ -90,7 +90,7 @@ describe('OwnerContentPeople on the API (D-461, UI-D-477)', () => {
     const links = [...container.querySelectorAll('a[href*="&membro="]')];
     expect(links).toHaveLength(3);
     expect(links[0]?.getAttribute('href')).toBe(
-      `/perfil?area=conteudo&vista=publicacoes&post=${POST.id}&quem=curtidas&membro=${member(1).membershipId}`,
+      `/perfil/insights?area=conteudo&vista=publicacoes&post=${POST.id}&quem=curtidas&membro=${member(1).membershipId}`,
     );
     expect(links[0]?.id).toBe(`membro-${member(1).membershipId}`);
     expect(container.textContent).toContain('Curtiu hoje às 09:12');
@@ -186,7 +186,7 @@ describe('the interactions behind the number (PD-7, D-461)', () => {
     const links = [...container.querySelectorAll('a[href*="&membro="]')];
     expect(links).toHaveLength(3);
     expect(links[0]?.getAttribute('href')).toBe(
-      `/perfil?area=conteudo&numero=interacoes&membro=${member(1).membershipId}`,
+      `/perfil/insights?area=conteudo&numero=interacoes&membro=${member(1).membershipId}`,
     );
     expect(links[0]?.id).toBe(`membro-${member(1).membershipId}`);
     expect(links[1]?.id).toBe('');

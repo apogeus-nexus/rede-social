@@ -364,7 +364,7 @@ describe('Financeiro › Produtos on the API answer', () => {
     expect(textOf(vip)).toContain('Círculo Interno');
     expect(textOf(vip)).toContain('R$ 200,00');
     expect(vip?.querySelector('a')?.getAttribute('href')).toBe(
-      `/perfil?area=financeiro&vista=produtos&produto=${FINANCE_IDS.vip}`,
+      `/perfil/insights?area=financeiro&vista=produtos&produto=${FINANCE_IDS.vip}`,
     );
     const stalled = container.querySelector(`li#produto-${FINANCE_IDS.stalled}`);
     expect(textOf(stalled)).toContain('Parado');
