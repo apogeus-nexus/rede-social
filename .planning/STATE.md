@@ -33,7 +33,7 @@ Current Plan: 8
 Total Plans in Phase: 8
 Plan: 8 of 8
 Status: Executed 8/8, verification human_needed (12.11-UAT.md, 12 items pending)
-Last activity: 2026-12-17 - Completed quick task 261217-nsg: Ferramentas and Apps coming-soon pages (local, not pushed)
+Last activity: 2026-12-17 - Completed quick task 261217-ody: login screen background (local, not pushed; browser check pending)
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
@@ -1436,6 +1436,7 @@ None yet.
 | 65 | Fix the auth-config drift guard test (packages/core) to expect the resend.dev sender after the environment swap; first-deploy CI failure | 2026-12-15 | ea176fd3 | — | — |
 | 66 | Fix the 12.10-05 button budget case (feed-query-budget): count the fixtures on the page instead of a fixed ten, so a freshly seeded CI database passes; first-deploy CI failure | 2026-12-15 | 7e5268f2 | — | — |
 | 261217-nsg | Páginas "Ferramentas" e "Apps" como "Em breve" (só front, modelo do mock) | 2026-12-17 | 84faf0c9 | complete | [261217-nsg-paginas-ferramentas-e-apps-como-em-breve](./quick/261217-nsg-paginas-ferramentas-e-apps-como-em-breve/) |
+| 261217-ody | Fundo de foto ou vídeo (arquivo ou YouTube) na tela de login, escolhido pelo admin do tenant | 2026-12-17 | e77504b7 | Needs Review | [261217-ody-fundo-de-foto-ou-video-na-tela-de-login-](./quick/261217-ody-fundo-de-foto-ou-video-na-tela-de-login-/) |
 
 ### Roadmap Evolution
 
