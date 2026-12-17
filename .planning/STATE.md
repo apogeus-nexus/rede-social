@@ -4,7 +4,7 @@ current_phase: "12.11"
 current_phase_name: Ajustes de tela
 current_plan: 8
 status: verifying
-stopped_at: Phase 12.11 executed (8/8), UAT 12 items pending
+stopped_at: Phase 12.11 live in production, owner test pending
 last_updated: "2026-12-17T18:09:29.642Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 12.11 execution started
@@ -33,7 +33,7 @@ Current Plan: 8
 Total Plans in Phase: 8
 Plan: 8 of 8
 Status: Executed 8/8, verification human_needed (12.11-UAT.md, 12 items pending)
-Last activity: 2026-12-17 — Phase 12.11 executed and verified; local commits only, not closed, not pushed
+Last activity: 2026-12-17 — Phase 12.11 pushed and deployed to production (run 50137310893, 75cea0db); owner tests in production, not closed
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
