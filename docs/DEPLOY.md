@@ -7253,3 +7253,58 @@ browser matches Playwright.
 
 See the ledger `12.10-MANUAL-PROOFS.md` named at the top. A row becomes `passed` only with the evidence you paste and your
 own date.
+
+## Phase 12.11 release (screen adjustments)
+
+**Every step below is run by the developer, by hand.** No plan pushed or deployed anything of Phase 12.11, and no
+command here prints a secret. This entry covers the screen adjustments: Explorar on its own page, the top icons and the
+phone search bar, the Mensagens name, the event lists and posters, the profile menu, the insights page, and the likes and
+comments totals on the own profile.
+
+**There is no migration in this part.** The web deploys on push to `master`; the API and the worker deploy only after the
+`production` approval.
+
+### New web, old API (between the push and the approval)
+
+| Screen | What shows |
+|--------|------------|
+| Own profile | Only the publications cell (a member also keeps the followers row). No likes and no comments cell, and never a 0 in their place. |
+| Top bar | The chat keeps the old balloon icon, under the name `Mensagens`. |
+| Explorar (`/explorar`), the search bar, the lists, the profile menu and `/perfil/insights` | Work. |
+
+With the old web and the new API nothing is visible: the two totals are sent to the author about themself only, and the
+previous web reads that answer with a strict schema (see the rollback below).
+
+### Before the push: the PWA job
+
+This phase changes `apps/web/e2e/csp.spec.ts`. It runs in the CI job `e2e-pwa`, part of the `checks` the production
+deploy needs, and it is not run on the development machine. Either run `pnpm --filter @rede-social/web e2e:pwa` on a
+machine with the matching browser first, or accept that a red run holds the migrations, API and worker while the web is
+already live.
+
+### Rollback, in this order
+
+1. **Before the `production` approval** the old API is still serving, so a web-only rollback is safe: Vercel, Instant
+   Rollback to the previous production deployment.
+2. **After the approval, never roll the web back alone.** The previous web parses answers with strict schemas and would
+   reject the new keys the new API sends. Roll the API and the worker back to their previous revisions FIRST (the
+   commands of the "Phase 8 release" rollback):
+   `gcloud run services update-traffic api --to-revisions=<previous>=100 --region=southamerica-east1`, then the same for
+   `worker`.
+3. **Then the web:** Vercel, Instant Rollback to the previous production deployment.
+
+The web rollback also removes `/explorar` and `/perfil/insights`.
+
+### Owner checks, none answered yet
+
+- Push and notification titles still say `Equipe {tenant}`.
+- The platform preview was not redrawn.
+- "Explorar" starts in the top of the phone, not in the bottom bar (the default bar is full).
+- An event not marked as paid reads "Gratuito", including one charged outside the app.
+- Inside Eventos, Loja and Membros, a viewer with search sees only the area name, no logo.
+- "Encontrar pessoas" left Início and lives on Explorar.
+- The member's support row and thread are called "Suporte".
+- The featured carousel shows at most 5 events (it belongs to plans 12.11-07 and 08, if they ship).
+- "Gestão" shows only to the administrator.
+- At 360px, a member's own profile shows the totals card with both rows, nothing clipped.
+- The end-to-end specs changed by this phase were listed and typechecked, not run.
