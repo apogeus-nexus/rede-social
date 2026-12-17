@@ -1322,11 +1322,11 @@ export async function updateEvent(
            and e.deleted_at is null
            and (e.title, e.description, e.cover_asset_id, e.poster_asset_id,
                 e.category, e.capacity, e.schedule, e.format, e.venue_name, e.address,
-                e.starts_at, e.ends_at, e.ticket_price_cents, e.registration_opens_at, e.featured)
+                e.starts_at, e.ends_at, e.featured, e.ticket_price_cents, e.registration_opens_at)
                is distinct from
                (n.title, n.description, n.cover_asset_id, n.poster_asset_id,
                 n.category, n.capacity, n.schedule, n.format, n.venue_name, n.address,
-                n.starts_at, n.ends_at, n.ticket_price_cents, n.registration_opens_at, n.featured)
+                n.starts_at, n.ends_at, n.featured, n.ticket_price_cents, n.registration_opens_at)
         returning to_char(e.starts_at at time zone 'utc', ${ISO_MICROSECONDS}) as starts_at,
                   to_char(e.ends_at at time zone 'utc', ${ISO_MICROSECONDS}) as ends_at`);
 
