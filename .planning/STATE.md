@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.11"
 current_phase_name: Ajustes de tela
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 12.11-01-PLAN.md
-last_updated: "2026-12-17T17:00:23.059Z"
+stopped_at: Completed 12.11-04-PLAN.md
+last_updated: "2026-12-17T17:09:20.104Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 12.11 execution started
-state_head: 236312f03d1af927905622ea79bf118f14266c35
+state_head: 2bac70e470724eb0bfc1402c8e49a3ba3a41d3ee
 progress:
   total_phases: 42
   completed_phases: 0
   total_plans: 602
-  completed_plans: 567
+  completed_plans: 568
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.11 (Ajustes de tela) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 8
-Plan: 2 of 8
+Plan: 3 of 8
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 12.11 execution started
 
@@ -466,6 +466,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.10 P12 | 24 min | 3 tasks | 11 files |
 | Phase 12.10 P13 | 11 min | 3 tasks | 9 files |
 | Phase 12.11 P01 | 11min | 3 tasks | 36 files |
+| Phase 12.11 P04 | 8min | 3 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -1321,6 +1322,8 @@ Recent decisions affecting current work:
 - [Phase 12.10]: 12.10-12: the member word shows the frame card with the role sentence and no ring; page words and incomplete show card and ring only; the history marker separator is a hairline span — A member has no row to ring; a story has no page picker; Biome noJsxLiterals refuses a text separator
 - [Phase 12.11]: 12.11-01: the desktop rail list and the phone tab list are two constants (RAIL_MAIN_SLOTS, PHONE_TAB_SLOTS); chat is rail-only, so on the phone it stays a top bar slot
 - [Phase 12.11]: 12.11-01: a slot carries matches (current paths) and untitledPaths (no desktop header title) set by the host; isNavSlotCurrent is the one current-state rule
+- [Phase 12.11]: The poster cover has no veil: texts sit below it and the pill keeps its own ground
+- [Phase 12.11]: The start hour in the date pill is the catalog key card.time; the opening count descriptor always sends price null
 
 ### Pending Todos
 
@@ -1476,6 +1479,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T17:00:22.617Z
-Stopped at: Completed 12.11-01-PLAN.md
+Last session: 2026-12-17T17:09:19.699Z
+Stopped at: Completed 12.11-04-PLAN.md
 Resume file: None

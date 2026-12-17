@@ -2661,14 +2661,14 @@ Plans:
 
 **Out of this phase:** A4 (already true), A1 (Ferramentas in the menu, ships with N5), A5 (feed filters, ships with the podcasts, N3), and the entries of areas that do not exist yet (Notas fiscais, Recompensas, Pedidos).
 
-**Plans:** 1/8 plans executed
+**Plans:** 2/8 plans executed
 
 Plans:
 
 **Wave 1**
 
 - [x] 12.11-01-PLAN.md — Mensagens: the paper plane, the sidebar row with its counter, screens without titles, the member's Suporte pinned first (AJU-01, 02, 07, 08, 09, 18)
-- [ ] 12.11-04-PLAN.md — Eventos: three exclusive lists and the information below the cover (AJU-12, 13, 18)
+- [x] 12.11-04-PLAN.md — Eventos: three exclusive lists and the information below the cover (AJU-12, 13, 18)
 
 **Wave 2** *(blocked on 12.11-01)*
 
@@ -2830,7 +2830,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.7. Fixar publicações no próprio perfil (INSERTED) | 9/9 | In Progress|  |
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
-| 12.11. Ajustes de tela (INSERTED) | 1/8 | In Progress|  |
+| 12.11. Ajustes de tela (INSERTED) | 2/8 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---

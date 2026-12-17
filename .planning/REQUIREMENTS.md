@@ -748,8 +748,8 @@ Added by Phase 12.11 planning (2026-12-17). The screen items of the owner's chan
 - [x] **AJU-09**: a member sees only their own conversations with "Suporte" pinned first; no Equipe tab is shown *(UI-D-989, UI-D-990)*
 - [ ] **AJU-10**: an event manager can mark "Destacar este evento"; the mark is stored per tenant and only managers write it *(D-987; UI-D-998)*
 - [ ] **AJU-11**: Events opens with an automatic carousel of featured events with date, category, name, place, price, sign-up button, position mark and pause; with none featured there is no carousel *(D-987; UI-D-995..UI-D-997)*
-- [ ] **AJU-12**: Events shows three exclusive lists: Meus eventos, Próximos eventos, Eventos anteriores *(UI-D-990, UI-D-991)*
-- [ ] **AJU-13**: category, name, place and value sit below the cover; the date (with start hour) or state stays over the image *(UI-D-992..UI-D-994)*
+- [x] **AJU-12**: Events shows three exclusive lists: Meus eventos, Próximos eventos, Eventos anteriores *(UI-D-990, UI-D-991)*
+- [x] **AJU-13**: category, name, place and value sit below the cover; the date (with start hour) or state stays over the image *(UI-D-992..UI-D-994)*
 - [ ] **AJU-14**: a three-line menu replaces the profile's edit and settings buttons, with grouped, gated rows and "Sair da conta" last *(UI-D-999..UI-D-1002)*
 - [ ] **AJU-15**: insights live at `/perfil/insights`, opened by "Ver insights"; old panel links still work *(UI-D-1003)*
 - [ ] **AJU-16**: the Eventos and Comunidades sections no longer end the profile *(UI-D-1004)*
@@ -1689,8 +1689,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AJU-09 | Phase 12.11 (plan 01) | Complete |
 | AJU-10 | Phase 12.11 (plan 07) | Pending |
 | AJU-11 | Phase 12.11 (plan 08) | Pending |
-| AJU-12 | Phase 12.11 (plan 04) | Pending |
-| AJU-13 | Phase 12.11 (plan 04) | Pending |
+| AJU-12 | Phase 12.11 (plan 04) | Complete |
+| AJU-13 | Phase 12.11 (plan 04) | Complete |
 | AJU-14 | Phase 12.11 (plan 05) | Pending |
 | AJU-15 | Phase 12.11 (plan 05) | Pending |
 | AJU-16 | Phase 12.11 (plan 05) | Pending |
