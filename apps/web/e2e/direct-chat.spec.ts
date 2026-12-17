@@ -35,7 +35,7 @@ import { ensureWorker } from './worker';
  * Test 1 is the tracer: one conversation walked through two browser contexts on a tenant with `chat`, `social` and
  * `notifications` on. Member A opens B's profile, taps `Enviar mensagem`, sees the empty thread, sends the first
  * message (the address becomes the conversation's and no toast appears), B's top-bar badge shows the count, B opens
- * Conversas (the support row pinned first), opens the row, reads the message and replies, and A sees the reply live.
+ * Conversas (the "Suporte" row pinned first; 12.11 names the screen "Mensagens"), opens the row, reads the message and replies, and A sees the reply live.
  * The other tests pin the block through the screens, the closed strip, the states of Conversas and the refusals.
  *
  * **WRITTEN AND LISTED, NEVER RUN BY AN AGENT** (project rule, Igor's word, as `chat-cases.spec.ts` and
@@ -221,9 +221,7 @@ test.describe('conversa direta no navegador', () => {
       await chatSlot(bp).click();
       await expect(bp).toHaveURL(/\/conversas$/);
       await expect(listRows(bp).first()).toHaveAttribute('href', '/suporte');
-      await expect(listRows(bp).first()).toContainText(
-        tc('conversations.support.name', { tenant: tenant.displayName }),
-      );
+      await expect(listRows(bp).first()).toContainText(C.conversations.support.name);
       const row = listRows(bp).nth(1);
       await expect(row).toHaveAttribute('href', `/conversas/${conversationId}`);
       await expect(row).toContainText(ana.name);
@@ -493,7 +491,7 @@ test.describe('conversa direta no navegador', () => {
 
   // ── 7. social off ──────────────────────────────────────────────────────────────────────────────
 
-  test('7. with social off, Conversas is the standard not-found screen, the chat slot stays Suporte and the profile has no message link', async ({
+  test('7. with social off, Conversas is the standard not-found screen, the chat slot stays on /suporte and the profile has no message link', async ({
     page,
   }) => {
     const { ana, bia } = off;

@@ -93,8 +93,9 @@ const bellSlot = (page: Page) =>
  * **2026-10-23:** a full row no longer moves Reels to the TopBar: Reels KEEPS its tab and the kernel
  * Perfil turns rail-only. On rede-demo (school on) the phone's BottomNav reads Início · Comunidades
  * · Cursos (Membros for a member) · Reels · Eventos, with Perfil's door the TopBar avatar beside Loja,
- * Notificações and Suporte; the desktop rail reads the same tabs plus Perfil, and the desktop
- * shortcuts (the rail's bottom group, the desktop header's since 2026-10-26) have no Reels.
+ * Notificações and Mensagens; the desktop rail reads the same tabs plus Perfil (and, since 12.11,
+ * ends Loja, Mensagens), and the desktop shortcuts (the rail's bottom group, the desktop header's
+ * since 2026-10-26) have no Reels.
  * rede-lab (school off) is the D-401 control: Início · Reels · Eventos · Perfil on
  * both chromes, exactly as before the phase. The two seed
  * tenants therefore differ HERE as well — which makes this assertion a second witness for the
@@ -322,7 +323,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     ).toHaveCount(0);
   });
 
-  test("08.5-11 (UI-D-423, COURSE-16): on rede-demo the member's Membros tab goes to /area-membros and holds it and /cursos (2026-10-22: on the desktop rail the screen's own row is the current one), and the slots read Buscar (the lupa, 12.8-11), Notificações, Suporte (2026-10-23: Reels is a tab again; the Loja is a bottom-bar tab on the phone since 2026-10-28)", async ({
+  test("08.5-11 (UI-D-423, COURSE-16): on rede-demo the member's Membros tab goes to /area-membros and holds it and /cursos (2026-10-22: on the desktop rail the screen's own row is the current one), and the slots read Buscar (the lupa, 12.8-11), Notificações, Mensagens (2026-10-23: Reels is a tab again; the Loja is a bottom-bar tab on the phone since 2026-10-28)", async ({
     page,
   }, testInfo) => {
     const mobile = testInfo.project.name === 'mobile-chromium';
@@ -331,20 +332,20 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     // The slot row, in order: the TopBar's right group on the phone (feed 8, the lupa of 12.8-11;
     // notifications 10, chat 20). 2026-10-23: Reels keeps its tab beside Cursos, so it is no longer a
     // slot; 2026-10-28: the Loja (store 5) is the BottomNav's last tab on the phone (`PHONE_TAB_SLOTS`,
-    // `withPhoneTabSlots`), so the default phone bar is THREE slots. On desktop (the grouped rail) the
-    // Loja is the LAST row of Principal, the rail's navigation, and the other three are the desktop
-    // header's shortcuts, the lupa immediately before Notificações (12.8-11); the rail comes first in
-    // the DOM, so DOM order reads the Loja first.
-    // The rail's tab rows carry `data-slot` too, so on desktop only the store's row of the nav.
+    // `withPhoneTabSlots`), so the default phone bar is THREE slots. On desktop (the grouped rail)
+    // Principal, the rail's navigation, ends with the Loja and then Mensagens (12.11-01, UI-D-977),
+    // and the other two are the desktop header's shortcuts, the lupa immediately before Notificações
+    // (12.8-11); the rail comes first in the DOM, so DOM order reads the Loja and Mensagens first.
+    // The rail's tab rows carry `data-slot` too, so on desktop only those two rows of the nav.
     const slotRow = page.locator(
       mobile
         ? 'header[data-shell-topbar] a[data-slot]'
-        : '[data-shell-nav="rail"] a[data-slot="store"], [data-shell-shortcuts] a[data-slot]',
+        : '[data-shell-nav="rail"] a[data-slot="store"], [data-shell-nav="rail"] a[data-slot="chat"], [data-shell-shortcuts] a[data-slot]',
     );
     expect(
       await slotRow.evaluateAll((links) => links.map((a) => a.getAttribute('data-slot'))),
     ).toEqual(
-      mobile ? ['feed', 'notifications', 'chat'] : ['store', 'feed', 'notifications', 'chat'],
+      mobile ? ['feed', 'notifications', 'chat'] : ['store', 'chat', 'feed', 'notifications'],
     );
     // Named by the catalogs (a count suffix after a comma is the slot's state, not its name).
     const names = await slotRow.evaluateAll((links) =>
@@ -353,14 +354,15 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     expect(names).toEqual(
       mobile
         ? [LUPA, BELL, chatMessages.chat.nav]
-        : [storeMessages.store.nav, LUPA, BELL, chatMessages.chat.nav],
+        : [storeMessages.store.nav, chatMessages.chat.nav, LUPA, BELL],
     );
     if (!mobile) {
       await expect(page.locator('[data-shell-nav="rail"] a[data-slot]').last()).toHaveAttribute(
         'data-slot',
-        'store',
+        'chat',
       );
       await expect(page.locator('[data-shell-shortcuts] a[data-slot="store"]')).toHaveCount(0);
+      await expect(page.locator('[data-shell-shortcuts] a[data-slot="chat"]')).toHaveCount(0);
     }
 
     // The member's school tab (quick 261019-k7x) is Membros: it takes you to /area-membros and holds
@@ -558,13 +560,14 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
         await expect(page.locator(screensUnderRow)).toHaveCount(1);
         await expect(storeRow).not.toHaveAttribute('aria-current', 'page');
         // Nothing extra among the desktop header's shortcuts (2026-10-26, the rail's Atalhos
-        // before): the lupa (12.8-11), Notificações and Suporte, and no list of screens.
+        // before): the lupa (12.8-11) and Notificações (Mensagens is a rail row since 12.11), and no
+        // list of screens.
         const shortcuts = page.locator('header[data-shell-header] [data-shell-shortcuts]');
         expect(
           await shortcuts
             .locator('a')
             .evaluateAll((links) => links.map((a) => a.getAttribute('data-slot'))),
-        ).toEqual(['feed', 'notifications', 'chat']);
+        ).toEqual(['feed', 'notifications']);
         await expect(shortcuts.locator('[data-rail-area]')).toHaveCount(0);
       }
       expect(await storeScreenLabels(page)).toEqual(storeMenuLabels({ manager }));
@@ -613,13 +616,14 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     await expect(header).not.toHaveAttribute('data-scrolled');
 
     // The shortcuts the rail used to hold at its foot (12.8-11: the lupa now leads them, immediately
-    // before Notificações), then the account button; the rail keeps no shortcut and no account.
+    // before Notificações; Mensagens left them for the rail in 12.11), then the account button; the
+    // rail keeps no shortcut group and no account.
     const shortcuts = header.locator('[data-shell-shortcuts]');
     expect(
       await shortcuts
         .locator('a[data-slot]')
         .evaluateAll((links) => links.map((a) => a.getAttribute('data-slot'))),
-    ).toEqual(['feed', 'notifications', 'chat']);
+    ).toEqual(['feed', 'notifications']);
     await expect(
       page.locator('aside [data-shell-shortcuts], aside [data-shell-account]'),
     ).toHaveCount(0);
@@ -652,7 +656,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
     await expect(title).toHaveText(EVENTS_AREA.screens.photos);
   });
 
-  test("UI E01/overflow backstop (UI-D-423): at 320px the TopBar holds Buscar (the lupa, 12.8-11), Notificações, Suporte and the avatar (2026-10-23: no Reels slot, the avatar is Perfil's door; 2026-10-28: the Loja is a bottom-bar tab) with gap-1, every slot and the home link at least 44px", async ({
+  test("UI E01/overflow backstop (UI-D-423): at 320px the TopBar holds Buscar (the lupa, 12.8-11), Notificações, Mensagens and the avatar (2026-10-23: no Reels slot, the avatar is Perfil's door; 2026-10-28: the Loja is a bottom-bar tab) with gap-1, every slot and the home link at least 44px", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile-chromium', 'the 320px backstop is a phone check');
@@ -748,7 +752,7 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
         await expect(bar).toBeVisible();
         const group = bar.locator('[data-shell-slots]');
         const slots = group.locator('a[data-slot]');
-        // Five slots: the two the menu names, the lupa appended after them, Notificações, Suporte.
+        // Five slots: the two the menu names, the lupa appended after them, Notificações, Mensagens.
         // If the bar does not follow the write (a cache holds the old brand), this is where it shows.
         expect(
           await slots.evaluateAll((links) => links.map((a) => a.getAttribute('data-slot'))),

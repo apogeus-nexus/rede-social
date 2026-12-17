@@ -219,8 +219,8 @@ describe('GET /v1/me/bootstrap — enabled modules and permissions (D-17)', () =
         // verbatim. One href for everybody: the web picks the member's thread or the staff inbox.
         expect(m.nav).toEqual({
           placement: 'topbar',
-          label: 'Suporte',
-          icon: 'message-circle',
+          label: 'Mensagens',
+          icon: 'send',
           badge: 'unreadConversations',
           href: '/suporte',
           order: 20,

@@ -195,13 +195,19 @@ test.describe('browse', () => {
     page,
   }, testInfo) => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
-    // Outside the store nothing changed: the slot row reads Loja, Notificações, Suporte.
+    // Outside the store nothing changed: the slot row reads Loja, Notificações, Mensagens. Since
+    // 12.11-01 (UI-D-977) the desktop draws Mensagens as a rail row right after the Loja, and the
+    // rail comes first in the DOM.
     const order = await chrome(page).evaluateAll((links) =>
       links
         .map((link) => link.getAttribute('href'))
         .filter((href) => href === '/loja' || href === '/notificacoes' || href === '/suporte'),
     );
-    expect(order).toEqual(['/loja', '/notificacoes', '/suporte']);
+    expect(order).toEqual(
+      isMobile(testInfo)
+        ? ['/loja', '/notificacoes', '/suporte']
+        : ['/loja', '/suporte', '/notificacoes'],
+    );
 
     const slot = chrome(page).and(page.locator('a[href="/loja"]'));
     await expect(slot).toHaveAccessibleName(S.nav);
