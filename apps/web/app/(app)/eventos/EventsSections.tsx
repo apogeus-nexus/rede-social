@@ -6,6 +6,7 @@ import { CalendarDays, Plus, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useId, useState } from 'react';
 import { EventLiveNote } from '@/components/events/EventLiveNote';
+import { FeaturedCarousel } from '@/components/events/FeaturedCarousel';
 import { GalleryBoundaryRefresh } from '@/components/events/GalleryBoundaryRefresh';
 import { eventListPoster } from '@/lib/cover-fallback';
 import type { EventCardView, EventSectionsView } from '@/lib/events-view';
@@ -287,6 +288,8 @@ export function EventsSections({
     body = (
       <>
         {boundaryRefreshFor(sections)}
+        {/* What the organization marked comes first (12.11-08, UI-D-995); none draws nothing. */}
+        {sections.featured?.length ? <FeaturedCarousel slides={sections.featured} /> : null}
         <Gallery
           section="mine"
           title={t('sections.mine.title')}

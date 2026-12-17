@@ -4,11 +4,12 @@ import { MediaImage } from '@rede-social/core/ui';
 import type { ReactNode } from 'react';
 
 /**
- * The event cover (UI-D-201, UI-SPEC "To build"): ONE component, FOUR geometries, TWO branches.
+ * The event cover (UI-D-201, UI-SPEC "To build"): ONE component, FIVE geometries, TWO branches.
  *
  * - `poster`: the list card, `aspect-[4/5] rounded-xl` [proto];
  * - `hero`: the detail page's card, `aspect-[16/10]` [proto];
  * - `ticket`: the check-in boarding pass, `aspect-video` [proto];
+ * - `banner`: a slide of the featured carousel, `aspect-video rounded-xl`, no veil (12.11-08);
  * - `thumb`: the Início card's 64×80 thumbnail, `h-20 w-16 rounded-lg`, with no overlay and no veil.
  *
  * **Branches.** A cover asset renders `MediaImage` under the geometry's [proto] veil, which is what
@@ -24,7 +25,7 @@ import type { ReactNode } from 'react';
  * words (PWA-03). The gradient and its ink are inline styles because both are runtime tenant
  * variables with no Tailwind class.
  */
-export type EventCoverGeometry = 'poster' | 'hero' | 'ticket' | 'thumb';
+export type EventCoverGeometry = 'poster' | 'hero' | 'ticket' | 'thumb' | 'banner';
 
 export interface EventCoverProps {
   geometry: EventCoverGeometry;
@@ -56,6 +57,7 @@ const BOX = {
   hero: 'relative aspect-[16/10] w-full overflow-hidden',
   ticket: 'relative aspect-video w-full overflow-hidden',
   thumb: 'relative h-20 w-16 shrink-0 overflow-hidden rounded-lg',
+  banner: 'relative aspect-video w-full overflow-hidden rounded-xl',
 } as const;
 
 /**
@@ -67,6 +69,7 @@ const VEIL = {
   hero: 'absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent',
   ticket: 'absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent',
   thumb: null,
+  banner: null,
 } as const;
 
 /**
@@ -78,6 +81,8 @@ const SIZES = {
   hero: '(min-width: 680px) 680px, 100vw',
   ticket: '(min-width: 680px) 680px, 100vw',
   thumb: '64px',
+  // Three fifths of the column from `md`, the whole width on a phone (UI-D-996).
+  banner: '(min-width: 768px) 60vw, 100vw',
 } as const;
 
 export function EventCover({

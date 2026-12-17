@@ -25,6 +25,7 @@ export {
   type EventPhotoViewerProps,
 } from './EventPhotoViewer';
 export {
+  EventCoverMarks,
   EventPoster,
   type EventPosterBadge,
   type EventPosterBadgeKind,

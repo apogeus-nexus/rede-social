@@ -106,6 +106,24 @@ function card(id: string, overrides: Partial<EventCardView> = {}): EventCardView
 const gallery = (name: string) => screen.getByRole('region', { name });
 
 describe('EventsSections', () => {
+  it('12.11-08: the featured slides are drawn first; with none there is no carousel region', () => {
+    const lists = { mine: [], upcoming: [card('a')], past: [] };
+    const none = render(
+      <EventsSections tenantName={TENANT} initial={{ ...lists, featured: [] }} />,
+    );
+    expect(screen.queryByRole('region', { name: 'Eventos em destaque' })).toBeNull();
+    none.unmount();
+    render(
+      <EventsSections
+        tenantName={TENANT}
+        initial={{ ...lists, featured: [{ ...card('a'), cta: 'Ver evento' }] }}
+      />,
+    );
+    const carousel = screen.getByRole('region', { name: 'Eventos em destaque' });
+    expect(within(carousel).getByRole('link').getAttribute('href')).toBe('/eventos/a');
+    expect(screen.getAllByRole('region')[0]).toBe(carousel);
+  });
+
   it('1. each gallery is a region named by its title, one poster link per view, in order', () => {
     render(
       <EventsSections

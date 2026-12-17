@@ -23,6 +23,17 @@
         "past": "Passados"
       }
     },
+    "featured": {
+      "cta": "Garantir minha vaga",
+      "view": "Ver evento",
+      "regionLabel": "Eventos em destaque",
+      "roleDescription": "carrossel",
+      "slideRole": "destaque",
+      "slideLabel": "{index} de {total}",
+      "goTo": "Ir para o destaque {index} de {total}",
+      "pause": "Pausar destaques",
+      "resume": "Retomar destaques"
+    },
     "sections": {
       "mine": {
         "title": "Meus eventos",

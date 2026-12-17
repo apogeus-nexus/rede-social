@@ -94,6 +94,48 @@ const BADGE_REGISTERED =
 const BADGE_GROUND =
   'gap-1 bg-black/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white backdrop-blur-sm';
 
+/**
+ * What sits over a cover: the pill at the top left and, when there is one, the tag at the top right.
+ * Shared by the poster and by the featured carousel's banner (12.11-08).
+ */
+export function EventCoverMarks({
+  badge,
+  tag,
+  tagIcon = 'ticket',
+}: Pick<EventPosterProps, 'badge' | 'tag' | 'tagIcon'>) {
+  const TagIcon = tagIcon === 'clock' ? Clock : Ticket;
+  return (
+    <>
+      <span className="absolute top-3 left-3">
+        <span
+          data-testid="event-poster-pill"
+          data-kind={badge.kind}
+          className={cn(BADGE, badge.kind === 'registered' ? BADGE_REGISTERED : BADGE_GROUND)}
+        >
+          {badge.kind === 'cancelled' ? <CalendarX2 size={10} strokeWidth={3} aria-hidden /> : null}
+          {badge.kind === 'participated' ? <Check size={10} strokeWidth={3} aria-hidden /> : null}
+          {badge.time ? (
+            <span>
+              {badge.label} <span aria-hidden>·</span>{' '}
+              <span className="normal-case">{badge.time}</span>
+            </span>
+          ) : (
+            badge.label
+          )}
+        </span>
+      </span>
+      {tag ? (
+        <span className="absolute top-3 right-3">
+          <span data-testid="event-poster-tag" className={cn(BADGE, BADGE_GROUND)}>
+            <TagIcon size={10} strokeWidth={3} aria-hidden />
+            {tag}
+          </span>
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function EventPoster({
   href,
   ariaLabel,
@@ -113,7 +155,6 @@ export function EventPoster({
   tagIcon = 'ticket',
 }: EventPosterProps) {
   const PlaceIcon = placeKind === 'online' ? Video : MapPin;
-  const TagIcon = tagIcon === 'clock' ? Clock : Ticket;
 
   return (
     <a
@@ -130,34 +171,7 @@ export function EventPoster({
         grayscale={grayscale}
         eager={eager}
       >
-        <span className="absolute top-3 left-3">
-          <span
-            data-testid="event-poster-pill"
-            data-kind={badge.kind}
-            className={cn(BADGE, badge.kind === 'registered' ? BADGE_REGISTERED : BADGE_GROUND)}
-          >
-            {badge.kind === 'cancelled' ? (
-              <CalendarX2 size={10} strokeWidth={3} aria-hidden />
-            ) : null}
-            {badge.kind === 'participated' ? <Check size={10} strokeWidth={3} aria-hidden /> : null}
-            {badge.time ? (
-              <span>
-                {badge.label} <span aria-hidden>·</span>{' '}
-                <span className="normal-case">{badge.time}</span>
-              </span>
-            ) : (
-              badge.label
-            )}
-          </span>
-        </span>
-        {tag ? (
-          <span className="absolute top-3 right-3">
-            <span data-testid="event-poster-tag" className={cn(BADGE, BADGE_GROUND)}>
-              <TagIcon size={10} strokeWidth={3} aria-hidden />
-              {tag}
-            </span>
-          </span>
-        ) : null}
+        <EventCoverMarks badge={badge} tag={tag} tagIcon={tagIcon} />
       </EventCover>
       <div className="mt-2 flex min-w-0 flex-col gap-1">
         <p

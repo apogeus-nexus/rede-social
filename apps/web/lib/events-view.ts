@@ -753,7 +753,79 @@ export type EventSectionsView = {
   mine: EventCardView[];
   upcoming: EventCardView[];
   past: EventCardView[];
+  /** The carousel's slides (12.11-08). `eventSectionsView` always sends it; none draws no carousel. */
+  featured?: FeaturedSlideView[];
 };
+
+/** The carousel holds at most this many events (UI-D-995). */
+export const FEATURED_MAX = 5;
+
+/** One slide of the featured carousel (UI-D-996): the card's finished strings plus the call to action. */
+export type FeaturedSlideView = Pick<
+  EventCardView,
+  | 'id'
+  | 'href'
+  | 'title'
+  | 'category'
+  | 'place'
+  | 'badge'
+  | 'value'
+  | 'tag'
+  | 'coverAssetId'
+  | 'coverVariantWidths'
+  | 'coverAlt'
+  | 'ariaLabel'
+> & {
+  /** Only "Vagas esgotadas": a slide carries no countdown and no scarcity line. */
+  note?: string;
+  cta: string;
+};
+
+/**
+ * The featured events (12.11-08, AJU-11, UI-D-995) of the upcoming period AS THE SCREEN READS IT, before
+ * `splitEventSections`, so an event the viewer is registered for is featured too: marked `featured`, not
+ * cancelled, not ended at the request instant, in the API's order (by start), the first `FEATURED_MAX`.
+ * An answer without the key (older API) features nothing.
+ */
+export function featuredSlides(
+  upcoming: readonly EventSummary[],
+  ctx: { tz: string; nowMs: number; t: Translator },
+): FeaturedSlideView[] {
+  const { nowMs, t } = ctx;
+  return upcoming
+    .filter(
+      (event) =>
+        event.featured === true &&
+        event.status !== 'cancelled' &&
+        eventPhase(event.startsAt, event.endsAt, nowMs) !== 'P3',
+    )
+    .slice(0, FEATURED_MAX)
+    .map((event) => {
+      const card = eventCardView(event, ctx);
+      // Registration open: not started, not cancelled and, on a paid event, its opening not ahead.
+      const open =
+        !isViewerIn(event) &&
+        rsvpOpen(event, nowMs) &&
+        !(event.paid === true && openingIsFuture(event));
+      const full = spotsLeft(event) === 0;
+      return {
+        id: card.id,
+        href: card.href,
+        title: card.title,
+        category: card.category,
+        place: card.place,
+        badge: card.badge,
+        ...(card.value === undefined ? {} : { value: card.value }),
+        ...(card.tag === undefined ? {} : { tag: card.tag }),
+        ...(open && full ? { note: t('card.soldOut') } : {}),
+        cta: open && !full ? t('featured.cta') : t('featured.view'),
+        coverAssetId: card.coverAssetId,
+        coverVariantWidths: card.coverVariantWidths,
+        coverAlt: card.coverAlt,
+        ariaLabel: card.ariaLabel,
+      };
+    });
+}
 
 /** Both periods → the three galleries' cards (`splitEventSections`, then `eventCardView`). */
 export function eventSectionsView(
@@ -762,7 +834,12 @@ export function eventSectionsView(
 ): EventSectionsView {
   const { mine, upcoming, past } = splitEventSections(periods.upcoming, periods.past);
   const card = (event: EventSummary) => eventCardView(event, ctx);
-  return { mine: mine.map(card), upcoming: upcoming.map(card), past: past.map(card) };
+  return {
+    mine: mine.map(card),
+    upcoming: upcoming.map(card),
+    past: past.map(card),
+    featured: featuredSlides(periods.upcoming, ctx),
+  };
 }
 
 /**

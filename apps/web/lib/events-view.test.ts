@@ -29,6 +29,7 @@ import {
   eventTicketView,
   eventWhenLine,
   exampleTicketCode,
+  featuredSlides,
   formatEventDate,
   formatEventTime,
   mapsHref,
@@ -2328,5 +2329,72 @@ describe('12.11-04 eventCardView: the value line and the hour in the date pill (
       'cancelled',
     ]);
     for (const view of others) expect(view.badge).not.toHaveProperty('time');
+  });
+});
+
+describe('featuredSlides — the carousel of /eventos (12.11-08, UI-D-995, UI-D-996)', () => {
+  const nowMs = at('2026-10-01T12:00:00Z');
+  const ctx = { tz: SP, nowMs, t };
+  const marked = (id: string, overrides: Partial<EventSummary> = {}) =>
+    event({ id, featured: true, ...overrides });
+  const ids = (list: EventSummary[]) => featuredSlides(list, ctx).map((slide) => slide.id);
+
+  it('six featured events yield five slides in the order given (by start)', () => {
+    const six = [1, 2, 3, 4, 5, 6].map((n) => marked(`e${n}`));
+    expect(ids(six)).toEqual(['e1', 'e2', 'e3', 'e4', 'e5']);
+    expect(ids(six.slice(0, 5))).toHaveLength(5);
+    expect(ids(six.slice(0, 1))).toEqual(['e1']);
+  });
+
+  it('drops unmarked, cancelled and ended events; an answer without the key features none', () => {
+    const list = [
+      event({ id: 'no-key' }),
+      marked('off', { featured: false }),
+      marked('cancelled', { status: 'cancelled' }),
+      marked('ended', {
+        startsAt: '2026-09-30T10:00:00.000000Z',
+        endsAt: '2026-10-01T12:00:00.000000Z',
+      }),
+      marked('running', {
+        startsAt: '2026-10-01T10:00:00.000000Z',
+        endsAt: '2026-10-01T12:00:00.001000Z',
+      }),
+    ];
+    expect(ids(list)).toEqual(['running']);
+    expect(featuredSlides([], ctx)).toEqual([]);
+  });
+
+  it('the call to action invites only a viewer who is out, with registration open and spots', () => {
+    const [free, going, full, running, soon] = featuredSlides(
+      [
+        marked('free'),
+        marked('going', { viewerStatus: 'going' }),
+        marked('full', { capacity: 2, confirmedCount: 2 }),
+        marked('running', { startsAt: '2026-10-01T10:00:00.000000Z' }),
+        marked('soon', {
+          paid: true,
+          registrationOpensAt: '2026-10-05T12:00:00.000000Z',
+          serverNow: '2026-10-01T12:00:00.000000Z',
+        }),
+      ],
+      ctx,
+    );
+    expect(free).toMatchObject({ cta: 'Garantir minha vaga', value: 'Gratuito' });
+    expect(free?.note).toBeUndefined();
+    expect(going?.cta).toBe('Ver evento');
+    expect(going?.value).toBeUndefined();
+    expect(full).toMatchObject({ cta: 'Ver evento', note: 'Vagas esgotadas' });
+    expect(running?.cta).toBe('Ver evento');
+    expect(soon).toMatchObject({ cta: 'Ver evento', tag: 'Em breve', value: 'Pago' });
+    expect(soon?.note).toBeUndefined();
+  });
+
+  it('eventSectionsView features a registered event and keeps it in its list', () => {
+    const views = eventSectionsView(
+      { upcoming: [marked('mine', { viewerStatus: 'going' })], past: [] },
+      ctx,
+    );
+    expect(views.featured?.map((slide) => slide.id)).toEqual(['mine']);
+    expect(views.mine.map((card) => card.id)).toEqual(['mine']);
   });
 });
