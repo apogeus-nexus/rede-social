@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 89
+open_count: 91
 waived_count: 0
 fixed_count: 63
-total_count: 152
-last_updated: 2026-12-17T17:23:05.745Z
+total_count: 154
+last_updated: 2026-12-17T17:57:59.905Z
 ---
 
 # Broken Windows Ledger
@@ -167,6 +167,8 @@ last_updated: 2026-12-17T17:23:05.745Z
 | 150 | 12.11 | unrun-verify | apps/web/e2e/shell.spec.ts |  | 12.11-01: shell, store and direct-chat Playwright specs updated and listed, not run | open |  | 2026-12-17T17:00:11.931Z |  |
 | 151 | 12.11 | unmet-truth | apps/api/tests/integration/modules.test.ts |  | 12.11-01: modules integration tests 10 and 12 fail locally because the demo tenant admin is a platform admin in the local database | open |  | 2026-12-17T17:00:12.004Z |  |
 | 152 | 12.11 | unrun-verify | apps/web/e2e/shell.spec.ts |  | 12.11-02: end-to-end specs for the phone search pill typechecked and listed, not run (csp.spec.ts included) | open |  | 2026-12-17T17:23:05.745Z |  |
+| 153 | 12.11 | unrun-verify | apps/web/e2e/profile-grid.spec.ts |  | 12.11-06: profile grid spec updated for the totals card, typechecked and listed, not run | open |  | 2026-12-17T17:57:59.829Z |  |
+| 154 | 12.11 | unmet-truth | apps/api/tests/integration/feed-query-budget.test.ts |  | 12.11-06: events and stories query budget cases fail locally, the seeded rows have aged out | open |  | 2026-12-17T17:57:59.905Z |  |
 
 ````json
 [
@@ -1992,6 +1994,30 @@ last_updated: 2026-12-17T17:23:05.745Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-17T17:23:05.745Z",
+    "resolved_at": null
+  },
+  {
+    "id": 153,
+    "kind": "unrun-verify",
+    "phase": "12.11",
+    "file": "apps/web/e2e/profile-grid.spec.ts",
+    "line": null,
+    "description": "12.11-06: profile grid spec updated for the totals card, typechecked and listed, not run",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T17:57:59.829Z",
+    "resolved_at": null
+  },
+  {
+    "id": 154,
+    "kind": "unmet-truth",
+    "phase": "12.11",
+    "file": "apps/api/tests/integration/feed-query-budget.test.ts",
+    "line": null,
+    "description": "12.11-06: events and stories query budget cases fail locally, the seeded rows have aged out",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T17:57:59.905Z",
     "resolved_at": null
   }
 ]
