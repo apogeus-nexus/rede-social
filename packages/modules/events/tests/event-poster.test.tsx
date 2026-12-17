@@ -287,3 +287,21 @@ describe('EventCover', () => {
     expect(screen.getByTestId('event-cover-fallback')).toHaveAttribute('data-geometry', 'thumb');
   });
 });
+
+describe('EventCover banner (12.11-08, UI-D-996)', () => {
+  it('is a 16/9 rounded box with no veil over the photograph', () => {
+    render(
+      <EventCover
+        geometry="banner"
+        coverAssetId={ASSET}
+        coverVariantWidths={[640, 1080]}
+        coverAlt="cover-alt"
+      />,
+    );
+    const box = screen.getByTestId('event-cover-image');
+    expect(box).toHaveAttribute('data-geometry', 'banner');
+    expect(box.className).toContain('aspect-video');
+    expect(box.className).toContain('rounded-xl');
+    expect(box.querySelector('[class*="bg-gradient"]')).toBeNull();
+  });
+});

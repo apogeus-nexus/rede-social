@@ -129,7 +129,7 @@ describe('FeaturedCarousel: movement, stop rules and ARIA (UI-D-997)', () => {
       [() => fireEvent.touchStart(region()), () => fireEvent.touchEnd(region())],
       [() => fireEvent.focus(link), () => fireEvent.blur(link)],
     ] as const;
-    link.matches = () => true;
+    link.matches = (() => true) as unknown as typeof link.matches;
     for (const [enter, leave] of stops) {
       const before = current();
       enter();
@@ -144,7 +144,7 @@ describe('FeaturedCarousel: movement, stop rules and ARIA (UI-D-997)', () => {
   it('a focus that came from a tap or a click does not stop it', () => {
     render(<FeaturedCarousel slides={three} />);
     const pause = button('Pausar destaques');
-    pause.matches = () => false;
+    pause.matches = (() => false) as unknown as typeof pause.matches;
     fireEvent.focus(pause);
     wait(5000);
     expect(current()).toBe(2);
