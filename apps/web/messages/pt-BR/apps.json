@@ -1,0 +1,32 @@
+{
+  "apps": {
+    "nav": "Apps",
+    "title": "Apps",
+    "soon": "Em breve",
+    "body": "Um botão que abre os atalhos para cada área, em um só lugar. Esta página ainda está sendo montada.",
+    "heading": "O que vai ter aqui",
+    "note": "O que você já usa continua no menu, como sempre.",
+    "cards": {
+      "events": {
+        "title": "Eventos",
+        "description": "A agenda da comunidade."
+      },
+      "store": {
+        "title": "Loja",
+        "description": "Os produtos da comunidade."
+      },
+      "discover": {
+        "title": "Descobrir",
+        "description": "Pessoas e publicações para conhecer."
+      },
+      "courses": {
+        "title": "Cursos",
+        "description": "Aulas e trilhas para aprender."
+      },
+      "challenges": {
+        "title": "Desafios",
+        "description": "Desafios para participar junto."
+      }
+    }
+  }
+}

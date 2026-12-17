@@ -62,15 +62,15 @@ function withToolsTab(nav: ShellNav, label: string): ShellNav {
  * everyone), so the host decides per request, as with dots and areas: a caller without
  * `courses.manage` (member, support_tenant) gets the Membros tab pointing at the member area; an
  * admin keeps Cursos -> the hub (also current while previewing the member area, 2026-10-22).
- * Ferramentas is added for every tenant caller, before the Explorar gate (`withToolsTab`); the
- * platform shell builds its own nav and never comes here.
+ * Ferramentas (`withToolsTab`) and the apps square (`ShellNav.hub`) are added for every tenant
+ * caller, before the Explorar gate; the platform shell builds its own nav and never comes here.
  */
 export function shellTabs(
   bootstrap: Pick<Bootstrap, 'modules' | 'permissions'>,
   labels: { home: string; profile: string; memberNav: string },
   tRoot: Translator,
 ): ShellNav {
-  const nav = withToolsTab(
+  const tabbed = withToolsTab(
     withTabOverrides(
       buildNav(bootstrap.modules, {
         home: labels.home,
@@ -84,6 +84,11 @@ export function shellTabs(
     ),
     tRoot('tools.nav'),
   );
+  // The phone's apps square: the host's too, so it is on both return paths below.
+  const nav: ShellNav = {
+    ...tabbed,
+    hub: { key: 'apps', href: '/apps', icon: 'layout-grid', label: tRoot('apps.nav') },
+  };
   // Listed only for a viewer the page lets in (`showsInicioTabs`): the entry grants nothing.
   if (!showsInicioTabs(bootstrap.permissions, bootstrap.modules)) return nav;
   return withExploreSlot(nav, {

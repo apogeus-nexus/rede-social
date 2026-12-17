@@ -205,6 +205,7 @@ export function AppShell({
         tabs={nav.tabs}
         slots={nav.topbar}
         layout={nav.phoneLayout}
+        hub={nav.hub}
         label={labels.mainNav}
       />
     </div>

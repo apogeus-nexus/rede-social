@@ -171,3 +171,23 @@ describe('shellTabs: the Ferramentas tab', () => {
     expect(tabKeys(build(permissions))).toContain('tools');
   });
 });
+
+describe('shellTabs: the apps square (ShellNav.hub)', () => {
+  it.each([
+    ['a member', ['social.participate']],
+    ['a moderator', ['moderation.manage']],
+    ['neither social nor moderation', ['chat.support.reply']],
+    ['no permission at all', []],
+  ])('is set for %s, apart from the tabs and the slots', (_who, permissions) => {
+    const nav = build(permissions);
+
+    expect(nav.hub).toEqual({ key: 'apps', href: '/apps', icon: 'layout-grid', label: 'Apps' });
+    expect([...nav.tabs, ...nav.topbar].map((item) => item.key)).not.toContain('apps');
+  });
+
+  it("survives the layout's chain of nav helpers", () => {
+    const nav = withPhoneTabSlots(withRailMainSlots(build(), RAIL_MAIN_SLOTS), PHONE_TAB_SLOTS);
+
+    expect(nav.hub?.href).toBe('/apps');
+  });
+});

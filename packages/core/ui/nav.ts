@@ -179,6 +179,12 @@ export interface ShellNav {
    * applies it per request with `withPhoneLayout`; `phoneChrome` decides the placement.
    */
   phoneLayout?: PhoneLayout;
+  /**
+   * The apps square beside the phone's BottomNav: one link apart from the row, to the page that
+   * gathers the other destinations. It is never a tab or a slot, so the desktop, `phoneChrome` and
+   * "Menu do app" do not see it. The host sets it; absent, no square.
+   */
+  hub?: NavItem;
 }
 
 /**

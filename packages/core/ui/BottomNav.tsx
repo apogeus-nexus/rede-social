@@ -3,11 +3,12 @@
 import { Badge, cn, useKeyboardInset } from '@rede-social/ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import {
   activeTabChrome,
   activeTabKey,
   iconFor,
+  isNavItemActive,
   type NavItem,
   type PhoneLayout,
   phoneChrome,
@@ -31,6 +32,11 @@ export interface BottomNavProps {
   slots?: ReadonlyArray<NavItem>;
   /** 2026-11-05: the administrator's arrangement of the phone (`ShellNav.phoneLayout`, `phoneChrome`). */
   layout?: PhoneLayout;
+  /**
+   * The apps square (`ShellNav.hub`). Given, the row draws as its own pill and the square floats at
+   * its right, apart from it; while the bar is folded the square is gone.
+   */
+  hub?: NavItem;
 }
 
 /** The prototype's easing (noz-app curve). */
@@ -90,8 +96,14 @@ const COLLAPSED_SHADOW = '0 1px 1px rgba(15, 23, 42, 0.16), 0 8px 24px rgba(15, 
  *
  * Re-tap (2026-10-06, Instagram's gesture): tapping the tab whose page is already open (Início on
  * the feed) takes the page back to the top instead of navigating (`reselectTab`).
+ *
+ * Apps square (`hub`): one filled link beside the pill, current on its own page and sub-paths. The
+ * glass moves from the `<nav>` to the row's own wrapper (`data-shell-row`), so the two read as two
+ * pieces; folded, the square goes away and the `<nav>` is the one pill again. The wrapper stays in
+ * the tree while folded (`display: contents`), so the tab links are never remounted. Being inside
+ * the `<nav>`, the square follows every rule that hides or darkens the bar.
  */
-export function BottomNav({ tabs: row, label, slots, layout }: BottomNavProps) {
+export function BottomNav({ tabs: row, label, slots, layout, hub }: BottomNavProps) {
   // 2026-10-23: a `railOnly` tab (the kernel Perfil when the row is full) is the rail's alone; the
   // TopBar's avatar is its door on a phone. Nothing below ever sees it. 2026-10-28: a `phoneTab`
   // slot (the Loja) closes the row, after the module tabs. 2026-11-05: the administrator may choose
@@ -155,6 +167,8 @@ export function BottomNav({ tabs: row, label, slots, layout }: BottomNavProps) {
   const collapse = media ? undefined : activeTab?.collapse;
   const collapsed = shrunk && collapse !== undefined;
   const small = shrunk && !collapsed;
+  // Two pieces (the row's pill and the apps square) only while the bar is whole.
+  const split = hub !== undefined && !collapsed;
   const CollapsedIcon = activeTab ? iconFor(activeTab.icon) : null;
 
   // The folded button leaves once the bar opens: the focus it held goes to the current tab.
@@ -171,6 +185,52 @@ export function BottomNav({ tabs: row, label, slots, layout }: BottomNavProps) {
     scrollAppToTop(scrollerRef.current);
   };
 
+  const rowLinks = tabs.map((tab) => {
+    const Icon = iconFor(tab.icon);
+    const isActive = tab.key === active;
+    const describedBy = tab.dot ? `${dotId}-${tab.key}` : undefined;
+    return (
+      <Link
+        key={tab.key}
+        href={tab.href}
+        aria-label={tab.label}
+        aria-describedby={describedBy}
+        aria-current={isActive ? 'page' : undefined}
+        onClick={(event) => reselectTab(event, pathname, tab.href, scrollerRef.current)}
+        inert={collapsed}
+        className="grid min-w-0 grid-cols-1 place-items-center overflow-hidden py-1.5 focus-visible:outline-none motion-reduce:transition-none!"
+        style={{
+          flex: collapsed ? '0 0 0px' : '1 1 0%',
+          padding: collapsed ? 0 : undefined,
+          opacity: collapsed ? 0 : 1,
+          transition: `flex 0.24s ${EASE}, padding 0.24s ${EASE}, opacity 0.18s ${EASE}`,
+        }}
+      >
+        <span
+          className={cn(
+            // `max-w-full` over the link's `grid-cols-1` (a column that may shrink below the
+            // chip): seven tabs beside the apps square leave each ~32px at 320px (~39px at
+            // 375px), and the chip narrows with it.
+            'relative grid h-11 w-[50px] max-w-full place-items-center rounded-full transition-colors',
+            isActive ? 'bg-[var(--theme-chip)] text-brand' : 'text-text-tertiary',
+          )}
+        >
+          <Icon aria-hidden size={23} strokeWidth={isActive ? 2.3 : 1.7} fill="none" />
+          {tab.dot ? (
+            <span aria-hidden className="absolute top-0.5 right-1.5">
+              <Badge count={1} variant="dot" />
+            </span>
+          ) : null}
+        </span>
+        {tab.dot ? (
+          <span id={describedBy} className="sr-only">
+            {tab.dot.description}
+          </span>
+        ) : null}
+      </Link>
+    );
+  });
+
   return (
     <nav
       ref={navRef}
@@ -179,7 +239,10 @@ export function BottomNav({ tabs: row, label, slots, layout }: BottomNavProps) {
       data-theme={media ? 'dark' : undefined}
       data-keyboard-open={keyboardOpen || undefined}
       data-collapsed={collapsed || undefined}
-      className="glass-bar fixed left-3.5 z-50 flex items-center rounded-full px-1.5 py-1 motion-reduce:transition-none! md:hidden"
+      className={cn(
+        'fixed left-3.5 z-50 flex items-center motion-reduce:transition-none! md:hidden',
+        split ? 'gap-1.5' : 'glass-bar rounded-full px-1.5 py-1',
+      )}
       style={{
         right: 'auto',
         width: collapsed ? COLLAPSED_WIDTH : 'calc(100% - 28px)',
@@ -190,50 +253,23 @@ export function BottomNav({ tabs: row, label, slots, layout }: BottomNavProps) {
         transition: `width 0.26s ${EASE}, transform 0.3s ${EASE}, opacity 0.3s ${EASE}`,
       }}
     >
-      {tabs.map((tab) => {
-        const Icon = iconFor(tab.icon);
-        const isActive = tab.key === active;
-        const describedBy = tab.dot ? `${dotId}-${tab.key}` : undefined;
-        return (
-          <Link
-            key={tab.key}
-            href={tab.href}
-            aria-label={tab.label}
-            aria-describedby={describedBy}
-            aria-current={isActive ? 'page' : undefined}
-            onClick={(event) => reselectTab(event, pathname, tab.href, scrollerRef.current)}
-            inert={collapsed}
-            className="grid min-w-0 grid-cols-1 place-items-center overflow-hidden py-1.5 focus-visible:outline-none motion-reduce:transition-none!"
-            style={{
-              flex: collapsed ? '0 0 0px' : '1 1 0%',
-              padding: collapsed ? 0 : undefined,
-              opacity: collapsed ? 0 : 1,
-              transition: `flex 0.24s ${EASE}, padding 0.24s ${EASE}, opacity 0.18s ${EASE}`,
-            }}
+      {hub ? (
+        <>
+          <div
+            data-shell-row
+            className={
+              split
+                ? 'glass-bar flex min-w-0 flex-1 items-center rounded-full px-1 py-1'
+                : 'contents'
+            }
           >
-            <span
-              className={cn(
-                // `max-w-full` over the link's `grid-cols-1` (a column that may shrink below the
-                // chip): six tabs at 320px leave each ~46px, and the chip narrows with it.
-                'relative grid h-11 w-[50px] max-w-full place-items-center rounded-full transition-colors',
-                isActive ? 'bg-[var(--theme-chip)] text-brand' : 'text-text-tertiary',
-              )}
-            >
-              <Icon aria-hidden size={23} strokeWidth={isActive ? 2.3 : 1.7} fill="none" />
-              {tab.dot ? (
-                <span aria-hidden className="absolute top-0.5 right-1.5">
-                  <Badge count={1} variant="dot" />
-                </span>
-              ) : null}
-            </span>
-            {tab.dot ? (
-              <span id={describedBy} className="sr-only">
-                {tab.dot.description}
-              </span>
-            ) : null}
-          </Link>
-        );
-      })}
+            {rowLinks}
+          </div>
+          {split ? <HubButton hub={hub} pathname={pathname} scrollerRef={scrollerRef} /> : null}
+        </>
+      ) : (
+        rowLinks
+      )}
 
       {collapsed && collapse && CollapsedIcon ? (
         <button
@@ -247,5 +283,34 @@ export function BottomNav({ tabs: row, label, slots, layout }: BottomNavProps) {
         </button>
       ) : null}
     </nav>
+  );
+}
+
+/**
+ * The apps square beside the row (`BottomNavProps.hub`): the filled-button ink, with the folded
+ * button's lift. 48px under 360px wide, else 56px, so seven tabs still fit at 320px.
+ */
+function HubButton({
+  hub,
+  pathname,
+  scrollerRef,
+}: {
+  hub: NavItem;
+  pathname: string;
+  scrollerRef: RefObject<HTMLElement | null>;
+}) {
+  const Icon = iconFor(hub.icon);
+  return (
+    <Link
+      href={hub.href}
+      aria-label={hub.label}
+      aria-current={isNavItemActive(pathname, hub.href) ? 'page' : undefined}
+      onClick={(event) => reselectTab(event, pathname, hub.href, scrollerRef.current)}
+      data-shell-hub
+      className="grid h-12 w-12 shrink-0 place-items-center rounded-[1.15rem] bg-button bg-(image:--button-image) text-on-button transition-colors hover:bg-button-hover hover:bg-(image:--button-image-hover) focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 active:opacity-80 min-[360px]:h-14 min-[360px]:w-14"
+      style={{ boxShadow: COLLAPSED_SHADOW }}
+    >
+      <Icon aria-hidden size={24} strokeWidth={2} fill="currentColor" />
+    </Link>
   );
 }

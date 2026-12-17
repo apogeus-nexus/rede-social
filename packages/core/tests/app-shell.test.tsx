@@ -813,6 +813,17 @@ describe('media chrome (UI-D-81, REELS-02)', () => {
  * back returns to the screen the member came from. Here the URL moves as Next moves it, and the
  * mocked `usePathname` follows.
  */
+describe('the apps square (ShellNav.hub)', () => {
+  it('is drawn in the phone BottomNav, never in the rail or the TopBar', () => {
+    const hub = { key: 'apps', href: '/apps', icon: 'layout-grid', label: 'Apps' };
+    const { container } = render(shell({ nav: { ...buildNav([], labels), hub } }));
+    const bottom = container.querySelector('[data-shell-nav="bottom"]') as HTMLElement;
+
+    expect(within(bottom).getByRole('link', { name: 'Apps' })).toHaveAttribute('href', '/apps');
+    expect(container.querySelectorAll('a[href="/apps"]')).toHaveLength(1);
+  });
+});
+
 describe('back stack (2026-10-09: "voltar" returns to the previous screen)', () => {
   beforeEach(() => {
     resetBackStack();
