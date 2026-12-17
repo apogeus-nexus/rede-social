@@ -131,6 +131,8 @@ type EventRow = {
   viewer_checked_in_at: string | null;
   confirmed_count: number;
   present_count: number;
+  /** Phase 12.11 (D-987). Optional in the TYPE only, like the keys above. */
+  featured?: boolean;
 };
 
 /** The detail read adds what only the detail page prints. */
@@ -216,6 +218,7 @@ const eventColumns = sql`
            case when pa.id is null then null else e.poster_asset_id end as poster_asset_id,
            pa.variant_widths as poster_variant_widths,
            e.ticket_price_cents,
+           e.featured,
            e.status,
            to_char(e.starts_at at time zone 'utc', ${ISO_MICROSECONDS}) as starts_at,
            to_char(e.ends_at at time zone 'utc', ${ISO_MICROSECONDS}) as ends_at,
@@ -277,6 +280,8 @@ const toEvent = (row: EventRow): EventSummary => ({
     row.ticket_price_cents === null || row.ticket_price_cents === undefined
       ? null
       : Number(row.ticket_price_cents),
+  // Phase 12.11 (D-987): present only when the row carries it (a hand-built row may not).
+  ...(row.featured === undefined ? {} : { featured: row.featured === true }),
   startsAt: row.starts_at,
   endsAt: row.ends_at,
   status: row.status,
@@ -557,7 +562,8 @@ export async function createEvent(ctx: RequestContext, input: EventInput): Promi
       const inserted = await tx.execute<{ id: string }>(sql`
         insert into events (tenant_id, created_by_user_id, title, description, cover_asset_id,
                             poster_asset_id, category, capacity, schedule, format, venue_name,
-                            address, starts_at, ends_at, ticket_price_cents, registration_opens_at)
+                            address, starts_at, ends_at, ticket_price_cents, registration_opens_at,
+                            featured)
         select ${ctx.tenantId}::uuid,
                ${ctx.userId}::uuid,
                ${input.title},
@@ -573,7 +579,8 @@ export async function createEvent(ctx: RequestContext, input: EventInput): Promi
                (${input.start.date}::text || ' ' || ${input.start.time}::text)::timestamp at time zone t.timezone,
                (${input.end.date}::text || ' ' || ${input.end.time}::text)::timestamp at time zone t.timezone,
                ${ticketPriceCents}::int,
-               (${opensDate}::text || ' ' || ${opensTime}::text)::timestamp at time zone t.timezone
+               (${opensDate}::text || ' ' || ${opensTime}::text)::timestamp at time zone t.timezone,
+               ${input.featured ?? false}::boolean
           from tenants t
          where t.id = ${ctx.tenantId}::uuid
         returning id`);
@@ -973,6 +980,7 @@ type EventEditRow = {
   opens_time?: string | null;
   registration_opens_at?: string | null;
   server_now?: string | null;
+  featured: boolean;
 };
 
 /**
@@ -1005,6 +1013,7 @@ export async function getEventForEdit(ctx: RequestContext, eventId: string): Pro
              e.category,
              e.capacity,
              e.ticket_price_cents,
+             e.featured,
              e.schedule,
              e.format,
              e.venue_name,
@@ -1051,6 +1060,7 @@ export async function getEventForEdit(ctx: RequestContext, eventId: string): Pro
     category: row.category,
     capacity: row.capacity === null ? null : Number(row.capacity),
     ticketPriceCents: row.ticket_price_cents === null ? null : Number(row.ticket_price_cents),
+    featured: row.featured === true,
     format: row.format,
     venueName: row.venue_name,
     address: row.address,
@@ -1141,6 +1151,7 @@ type LockedEventRow = {
   registration_opens_at: string | null;
   starts_at: string;
   ends_at: string;
+  featured: boolean;
 };
 
 /**
@@ -1211,6 +1222,7 @@ export async function updateEvent(
         select cover_asset_id,
                poster_asset_id,
                ticket_price_cents,
+               featured,
                to_char(registration_opens_at at time zone 'utc', ${ISO_MICROSECONDS}) as registration_opens_at,
                to_char(starts_at at time zone 'utc', ${ISO_MICROSECONDS}) as starts_at,
                to_char(ends_at at time zone 'utc', ${ISO_MICROSECONDS}) as ends_at
@@ -1263,6 +1275,10 @@ export async function updateEvent(
             ? sql`null::timestamptz`
             : sql`(${input.registrationOpens.date}::text || ' ' || ${input.registrationOpens.time}::text)::timestamp at time zone t.timezone`;
 
+      // Phase 12.11 (D-987): the same rule as the price. An OMITTED `featured` keeps the stored mark; only an
+      // explicit boolean writes it. It moves no instant, so it never re-arms a reminder.
+      const featured = input.featured ?? before.featured;
+
       const updated = await tx.execute<{ starts_at: string; ends_at: string }>(sql`
         with next as (
           select ${input.title}::text as title,
@@ -1278,7 +1294,8 @@ export async function updateEvent(
                  (${input.start.date}::text || ' ' || ${input.start.time}::text)::timestamp at time zone t.timezone as starts_at,
                  (${input.end.date}::text || ' ' || ${input.end.time}::text)::timestamp at time zone t.timezone as ends_at,
                  ${ticketPriceCents}::int as ticket_price_cents,
-                 ${opening} as registration_opens_at
+                 ${opening} as registration_opens_at,
+                 ${featured}::boolean as featured
             from tenants t
            where t.id = ${ctx.tenantId}::uuid
         )
@@ -1297,6 +1314,7 @@ export async function updateEvent(
                ends_at = n.ends_at,
                ticket_price_cents = n.ticket_price_cents,
                registration_opens_at = n.registration_opens_at,
+               featured = n.featured,
                updated_at = now()
           from next n
          where e.tenant_id = ${ctx.tenantId}::uuid
@@ -1304,11 +1322,11 @@ export async function updateEvent(
            and e.deleted_at is null
            and (e.title, e.description, e.cover_asset_id, e.poster_asset_id,
                 e.category, e.capacity, e.schedule, e.format, e.venue_name, e.address,
-                e.starts_at, e.ends_at, e.ticket_price_cents, e.registration_opens_at)
+                e.starts_at, e.ends_at, e.ticket_price_cents, e.registration_opens_at, e.featured)
                is distinct from
                (n.title, n.description, n.cover_asset_id, n.poster_asset_id,
                 n.category, n.capacity, n.schedule, n.format, n.venue_name, n.address,
-                n.starts_at, n.ends_at, n.ticket_price_cents, n.registration_opens_at)
+                n.starts_at, n.ends_at, n.ticket_price_cents, n.registration_opens_at, n.featured)
         returning to_char(e.starts_at at time zone 'utc', ${ISO_MICROSECONDS}) as starts_at,
                   to_char(e.ends_at at time zone 'utc', ${ISO_MICROSECONDS}) as ends_at`);
 

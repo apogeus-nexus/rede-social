@@ -2,6 +2,7 @@ import { tenantIsolationPolicy } from '@rede-social/core/db/rls';
 import { mediaAssets, tenants, users } from '@rede-social/core/db/schema';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -128,6 +129,12 @@ export const events = pgTable(
       .$type<Array<{ day: number; time: string; title: string }>>()
       .notNull()
       .default([]),
+    /**
+     * Phase 12.11 (AJU-10, D-987): the manager marked "Destacar este evento". Two states only and no order
+     * field. Only a manager's explicit choice turns it on (never a default, a backfill or an automatic pick);
+     * how many featured events a surface shows is that surface's read-time rule.
+     */
+    featured: boolean().notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     /** Phase 8 moderation. The product itself never deletes an event (D-214). */

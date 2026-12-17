@@ -377,6 +377,13 @@ export const eventInputSchema = z
      * start is `opening_after_start` (refined below, and by the database CHECK for what Zod cannot see).
      */
     registrationOpens: wallClockSchema.nullable().optional(),
+    /**
+     * Phase 12.11 (AJU-10, D-987): "Destacar este evento". An OMITTED key keeps the stored mark on a `PUT`
+     * and means "not featured" on a create, so an older cached client never clears a mark it cannot see.
+     * Deliberately `.optional()` and NOT `.default(false)`: the web sends the parsed output, and a defaulted
+     * key would grow every save by a key an OLDER, strict API rejects (release order: migrations, web, API).
+     */
+    featured: z.boolean().optional(),
     start: wallClockSchema,
     end: wallClockSchema,
   })
@@ -489,6 +496,8 @@ export const eventSummarySchema = z
      * Phase 10.1 (D-755): the reference price in integer cents, or null. Optional so a strict web reads an
      * API that predates the column (release order: migrations, web, API).
      */
+    /** Phase 12.11 (AJU-10, D-987): the manager's mark; optional so a strict web reads an API that predates it. */
+    featured: z.boolean().optional(),
     ticketPriceCents: z.number().int().nullable().optional(),
     /**
      * Phase 10.1 (D-746, D-753): true iff the event has a payment mapping, WHATEVER the `payments` module
@@ -703,6 +712,8 @@ export const eventEditSchema = z
     /** 2026-10-03: the stored category and limit, null for none (the form shows an empty field). */
     category: z.string().nullable(),
     capacity: z.number().int().positive().nullable(),
+    /** Phase 12.11 (AJU-10): the stored mark. Absent only from an API that predates it (the form then hides the switch). */
+    featured: z.boolean().optional(),
     format: z.enum(EVENT_FORMATS),
     venueName: z.string().nullable(),
     address: z.string().nullable(),

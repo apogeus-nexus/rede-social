@@ -85,6 +85,8 @@ type Body = {
   posterAssetId?: string | null;
   /** Phase 10.1 (D-755): integer cents; an OMITTED key keeps the stored price (A-06-PRICE). */
   ticketPriceCents?: number | unknown;
+  /** Phase 12.11 (D-987): an OMITTED key keeps the stored mark. */
+  featured?: boolean;
   format: 'in_person' | 'online';
   venueName?: string | null;
   address?: string | null;
@@ -864,5 +866,16 @@ describe('events admin', () => {
     const [stored] = await adminSql<{ ticket_price_cents: number | null }[]>`
       select ticket_price_cents from public.events where id = ${created.id}::uuid`;
     expect(stored?.ticket_price_cents).toBeNull();
+  });
+
+  it('18. featured tracer (AJU-10, D-987): an event created featured reads back featured in the create answer, the member list, the detail and the edit read', async () => {
+    const created = await create({ ...inPerson('destaque', 5), featured: true });
+    expect(created.featured).toBe(true);
+    const listed = (await memberUpcoming()).find((item) => item.id === created.id);
+    expect(listed?.featured).toBe(true);
+    const detail = await request(`/v1/events/${created.id}`, tokens.demoMember);
+    expect(((await detail.json()) as EventSummary).featured).toBe(true);
+    const edit = (await (await editRead(created.id)).json()) as EventEdit;
+    expect(edit.featured).toBe(true);
   });
 });

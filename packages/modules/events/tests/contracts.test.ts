@@ -1219,3 +1219,27 @@ describe('10.2-07 — the read keys of the registration opening are additive and
     expect(Date.parse(a)).toBe(Date.parse(b));
   });
 });
+
+describe('Phase 12.11: the featured mark (AJU-10, D-987)', () => {
+  it('the input, the summary, the detail and the edit carry `featured` as an OPTIONAL boolean, and stay strict', () => {
+    for (const schema of [eventSummarySchema, eventDetailSchema, eventEditSchema]) {
+      expect(Object.keys(schema.shape)).toContain('featured');
+      expect(schema.shape.featured.isOptional()).toBe(true);
+      expect(schema.shape.featured.safeParse('true').success).toBe(false);
+    }
+    const input = {
+      title: 't',
+      format: 'online',
+      meetingUrl: 'https://example.test/sala',
+      start: { date: '2026-10-12', time: '19:00' },
+      end: { date: '2026-10-12', time: '21:00' },
+    };
+    const omitted = eventInputSchema.parse(input);
+    // No default: an omitted key must stay omitted (it keeps the stored mark).
+    expect('featured' in omitted).toBe(false);
+    expect(eventInputSchema.parse({ ...input, featured: true }).featured).toBe(true);
+    expect(eventInputSchema.parse({ ...input, featured: false }).featured).toBe(false);
+    expect(eventInputSchema.safeParse({ ...input, featured: 'true' }).success).toBe(false);
+    expect(eventInputSchema.safeParse({ ...input, featured: null }).success).toBe(false);
+  });
+});
