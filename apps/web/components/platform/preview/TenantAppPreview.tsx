@@ -946,7 +946,7 @@ function PreviewCommunities({ admin }: { admin: boolean }) {
 
 /**
  * `/eventos` on a phone (2026-10-03, the REINE galleries): "Meus eventos" with the sample the member
- * confirmed (`Inscrito` and its countdown) and "Outros eventos" with two more (their dates), each a
+ * confirmed (`Inscrito` and its countdown) and "Próximos eventos" with two more (their dates), each a
  * row that scrolls sideways under its title in the brand's ink; the titles take the tenant's title
  * font and colour like every marked title here. The admin view adds the create control
  * `events.event.manage` turns on, beside the first title as in the app.
@@ -975,8 +975,8 @@ function PreviewEvents({ admin }: { admin: boolean }) {
         />
       </PreviewGallery>
       <PreviewGallery
-        title={t('events.sections.others.title')}
-        subtitle={t('events.sections.others.subtitle')}
+        title={t('events.sections.upcoming.title')}
+        subtitle={t('events.sections.upcoming.subtitle')}
       >
         <PreviewEventPoster
           title={t('platform.devicePreview.sample.eventTwoTitle')}

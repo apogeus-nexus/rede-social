@@ -292,10 +292,12 @@ test('2. a member sees Em breve, the count, the exact opening and no Comprar ing
     await expect(buyAnchor(page)).toHaveCount(0);
     expect(await page.content(), 'the page never carries the buy link').not.toContain(openLink);
 
-    // The list card: the tag and the short live note.
+    // The list card: the tag, the price on its value line and the short live note, without it.
     await page.goto(`${hosts.lab}/eventos`);
     await expect(card(page, openId)).toContainText('Em breve');
-    await expect(card(page, openId)).toContainText(/Abre em /);
+    await expect(card(page, openId).getByTestId('event-poster-value')).toHaveText(/R\$\s80,00/);
+    await expect(card(page, openId).getByTestId('event-poster-note')).toContainText(/Abre em /);
+    await expect(card(page, openId).getByTestId('event-poster-note')).not.toContainText('R$');
 
     // The API detail, read as that member: a stored opening ahead of the server's now and no link.
     const detail = await apiAs(viewer, PASSWORD, `/v1/events/${openId}`);
@@ -538,6 +540,7 @@ test('7. a free event shows no Em breve and keeps Faltam N dias', async ({ brows
     await page.goto(`${hosts.lab}/eventos`);
     await expect(card(page, freeId)).toBeVisible();
     await expect(card(page, freeId)).not.toContainText('Em breve');
+    await expect(card(page, freeId).getByTestId('event-poster-value')).toHaveText('Gratuito');
     await expect(card(page, freeId)).not.toContainText(/Abre em /);
 
     // The page: the hero keeps the shipped static count, with no zone and no tag.

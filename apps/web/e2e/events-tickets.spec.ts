@@ -36,7 +36,8 @@ import { ensureWorker } from './worker';
  *
  *   1. the lab admin turns "Cobrar ingresso" on in the new-event form, types the id, the https link
  *      and the reference price, and saves: the event and its product mapping are stored
- *   2. a member sees the Pago tag, the price-first anchor "Comprar ingresso" whose href is the stored
+ *   2. a member sees the Pago tag on the page and the price on the card's value line, the anchor
+ *      "Comprar ingresso" whose href is the stored
  *      link (a new tab), and no Vou
  *   3. THE TRACER: a signed approved delivery for the member's e-mail swaps the page they have open
  *      into "Presença confirmada" without a reload, and the bell lists the row
@@ -221,11 +222,11 @@ test('2. a member sees the Pago tag and one Comprar ingresso anchor with the sto
     await expect(page.getByRole('button', { name: /^Vou$/ })).toHaveCount(0);
     await expect(page.getByText('Pago', { exact: true }).first()).toBeVisible();
 
-    // The list card carries the same tag.
+    // The list card carries the price on its value line, with no tag over the photo (UI-D-993).
     await page.goto(`${hosts.lab}/eventos`);
-    await expect(
-      page.locator(`a[href="/eventos/${paidId}"]`).getByText('Pago', { exact: true }),
-    ).toBeVisible();
+    const card = page.locator(`a[href="/eventos/${paidId}"]`);
+    await expect(card.getByTestId('event-poster-value')).toHaveText(/R\$\s80,00/);
+    await expect(card.getByTestId('event-poster-tag')).toHaveCount(0);
   } finally {
     await context.close();
   }

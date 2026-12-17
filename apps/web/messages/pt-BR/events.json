@@ -40,13 +40,6 @@
       "past": {
         "title": "Eventos anteriores",
         "subtitle": "Encontros que já aconteceram"
-      },
-      "others": {
-        "title": "Outros eventos",
-        "subtitle": "Encontros abertos e eventos que já aconteceram",
-        "emptyTitle": "Nada por aqui ainda",
-        "emptyBody": "Os eventos de {tenant} vão aparecer nesta galeria.",
-        "emptyBodyManager": "Crie o primeiro evento para convidar os membros."
       }
     },
     "card": {

@@ -766,11 +766,11 @@ test.describe('Tenant wizard — the preview device', () => {
     await expect(device.locator('[data-preview-tab] [data-badge-dot]')).toHaveCount(1);
     await expect(app.locator('a[href="/eventos"]')).toHaveCount(0);
 
-    // The tab bar: the screen changes. Eventos is the two galleries (2026-10-03), each under its
+    // The tab bar: the screen changes. Eventos is its galleries (2026-10-03), each under its
     // title and line, and no longer the list's subtitle.
     await device.locator('[data-preview-tab="events"]').click();
     await expect(device).toContainText(EVENTS.sections.mine.subtitle);
-    await expect(device).toContainText(EVENTS.sections.others.subtitle);
+    await expect(device).toContainText(EVENTS.sections.upcoming.subtitle);
     await expect(device).not.toContainText(EVENTS.list.subtitle);
     await on('events');
     await device.locator('[data-preview-tab="home"]').click();

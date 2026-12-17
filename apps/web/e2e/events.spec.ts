@@ -46,7 +46,7 @@ const SEEDED = {
   upcomingInPerson: 'Encontro de boas-vindas',
   /**
    * In progress and multi-day: started a day ago, ends in two. member@ never answered it, so it
-   * heads "Outros eventos" (the events still to come first, by start).
+   * heads "Próximos eventos" (the events that have not ended and are not theirs, by start).
    */
   inProgress: 'Semana de integracao',
   /**
@@ -54,12 +54,12 @@ const SEEDED = {
    * Vou before the cancel, so it stays in "Meus eventos".
    */
   upcomingCancelled: 'Oficina de fotografia',
-  /** Upcoming and online, in 6 days, unanswered: an "Outros eventos" poster with its date pill. */
+  /** Upcoming and online, in 6 days, unanswered: a "Próximos eventos" poster with its date pill. */
   online: 'Live de perguntas e respostas',
   /**
    * Ended 5 days ago (member@ checked in: "Meus eventos", "Participou"), and ended 10 days ago,
-   * cancelled ("Outros eventos", "Cancelado"). Each gallery lists its ended events after the ones
-   * still to come, the most recently ended first.
+   * cancelled ("Eventos anteriores", "Cancelado"). "Meus eventos" lists its ended events after the
+   * ones still to come; the ended ones are listed the most recently ended first.
    */
   pastRecent: 'Mutirao de primavera',
   pastOlder: 'Cafe com a diretoria',
@@ -144,8 +144,8 @@ const countdown = (days: number) => {
   return text.replace('#', String(days));
 };
 
-/** The poster's date pill in `timeZone`: `8 OUT`, or `12-14 OUT` across days of one month. */
-const datePill = (startsAt: string, endsAt: string, timeZone: string) => {
+/** The poster's date in `timeZone`: `8 OUT`, or `12-14 OUT` across days of one month. */
+const pillDate = (startsAt: string, endsAt: string, timeZone: string) => {
   const part = (iso: string, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat('pt-BR', { timeZone, ...options }).format(new Date(iso));
   const month = part(startsAt, { month: 'short' }).replace('.', '').toLocaleUpperCase('pt-BR');
@@ -158,6 +158,18 @@ const datePill = (startsAt: string, endsAt: string, timeZone: string) => {
   }
   return E.card.date.replace('{day}', part(startsAt, { day: 'numeric' })).replace('{month}', month);
 };
+
+/** The pill's start hour in `timeZone`: `19h`, or `9h30`. */
+const pillHour = (startsAt: string, timeZone: string) => {
+  const [hour = '', minute = ''] = clock(startsAt, timeZone).split(':');
+  return E.card.time
+    .replace('{hour}', String(Number(hour)))
+    .replace('{minute}', minute === '00' ? '' : minute);
+};
+
+/** The whole date pill: `8 OUT · 19h`. */
+const datePill = (startsAt: string, endsAt: string, timeZone: string) =>
+  `${pillDate(startsAt, endsAt, timeZone)} · ${pillHour(startsAt, timeZone)}`;
 
 test.describe('events tracer', () => {
   test('a member taps the Eventos tab, lands on /eventos and sees a seeded event poster', async ({
@@ -178,7 +190,7 @@ test.describe('events tracer', () => {
     // tech, and the two galleries are the page's `h2`s, each naming its region.
     await expect(page.getByRole('heading', { name: E.list.title, level: 1 })).toHaveCount(1);
     await expect(page.getByText(E.list.subtitle)).toHaveCount(0);
-    for (const section of [E.sections.mine, E.sections.others]) {
+    for (const section of [E.sections.mine, E.sections.upcoming, E.sections.past]) {
       await expect(page.getByRole('heading', { name: section.title, level: 2 })).toBeVisible();
       await expect(page.getByRole('region', { name: section.title })).toContainText(
         section.subtitle,
@@ -194,23 +206,26 @@ test.describe('events tracer', () => {
   });
 });
 
-/** Every poster link of the page, in DOM (= server) order: "Meus eventos", then "Outros eventos". */
+/** Every poster link of the page, in DOM (= server) order: mine, upcoming, past. */
 const posters = (page: Page): Locator => page.locator('main').getByTestId('event-poster');
 
 /** The poster whose accessible name starts with `title`. */
 const posterFor = (page: Page, title: string): Locator =>
   page.locator('main').getByRole('link', { name: new RegExp(`^${literal(title)}, `) });
 
-/** One gallery of `/eventos`: `mine` ("Meus eventos") or `others` ("Outros eventos"). */
-const gallery = (page: Page, section: 'mine' | 'others'): Locator =>
+/** `mine` ("Meus eventos"), `upcoming` ("Próximos eventos") or `past` ("Eventos anteriores"). */
+type Section = 'mine' | 'upcoming' | 'past';
+
+/** One gallery of `/eventos`. */
+const gallery = (page: Page, section: Section): Locator =>
   page.locator(`main section[data-events-section="${section}"]`);
 
 /** The poster whose accessible name starts with `title`, inside one gallery. */
-const posterIn = (page: Page, section: 'mine' | 'others', title: string): Locator =>
+const posterIn = (page: Page, section: Section, title: string): Locator =>
   gallery(page, section).getByRole('link', { name: new RegExp(`^${literal(title)}, `) });
 
 /** The poster titles of one gallery, in DOM (= server) order. */
-const galleryTitles = (page: Page, section: 'mine' | 'others'): Promise<string[]> =>
+const galleryTitles = (page: Page, section: Section): Promise<string[]> =>
   gallery(page, section).getByTestId('event-poster-title').allTextContents();
 
 /** The `expected` titles as `titles` orders them (other titles may sit between them). */
@@ -221,13 +236,14 @@ const inOrder = (titles: string[], expected: string[]) =>
 const LIST_FIXTURE_PREFIX = 'Evento e2e lista';
 
 /**
- * Since 2026-10-03 (the REINE prototype) `/eventos` is two galleries that scroll sideways: "Meus
- * eventos" (the events member@ is in that have not ended, then the ended ones they checked in to)
- * and "Outros eventos" (every other event, the ones still to come first). There are no filter chips
- * and no `?periodo=`: the events to come and the most recent ended ones share the one screen.
+ * Since 12.11-04 (UI-D-991) `/eventos` is three exclusive galleries that scroll sideways: "Meus
+ * eventos" (the events member@ is in that have not ended, then the ended ones they checked in to),
+ * "Próximos eventos" (the other ones to come) and "Eventos anteriores" (the other ended ones). There
+ * are no filter chips and no `?periodo=`: the events to come and the most recent ended ones share the
+ * one screen.
  */
 test.describe('events lista', () => {
-  /** Ended yesterday, never answered: an "Outros eventos" poster with the "Encerrado" pill. */
+  /** Ended yesterday, never answered: an "Eventos anteriores" poster with the "Encerrado" pill. */
   const ENDED = `${LIST_FIXTURE_PREFIX} encerrado ontem`;
   let demoTenantId = '';
 
@@ -246,38 +262,41 @@ test.describe('events lista', () => {
     await closeEventsAdmin();
   });
 
-  test('Outros eventos opens on the in-progress event, with "Agora" and the live when-line in its name, then the dated ones to come', async ({
+  test('Próximos eventos opens on the in-progress event, with "Agora" and the live when-line in its name, then the dated ones to come', async ({
     page,
   }) => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
     await page.goto(`${hosts.demo}/eventos`);
 
-    // No filter chips: the two galleries, "Meus eventos" first, each a region named by its title.
+    // No filter chips: the three galleries, "Meus eventos" first, each a region named by its title.
     await expect(page.getByRole('navigation', { name: E.list.filter.label })).toHaveCount(0);
     const sections = page.locator('main section[data-events-section]');
-    await expect(sections).toHaveCount(2);
+    await expect(sections).toHaveCount(3);
     await expect(sections.nth(0)).toHaveAttribute('data-events-section', 'mine');
-    await expect(sections.nth(1)).toHaveAttribute('data-events-section', 'others');
+    await expect(sections.nth(1)).toHaveAttribute('data-events-section', 'upcoming');
+    await expect(sections.nth(2)).toHaveAttribute('data-events-section', 'past');
     await expect(page.getByRole('region', { name: E.sections.mine.title })).toBeVisible();
-    await expect(page.getByRole('region', { name: E.sections.others.title })).toBeVisible();
+    await expect(page.getByRole('region', { name: E.sections.upcoming.title })).toBeVisible();
+    await expect(page.getByRole('region', { name: E.sections.past.title })).toBeVisible();
 
-    // member@ never answered the in-progress event: it heads "Outros eventos" (the events still to
-    // come, by start) with "Agora", and its name carries the live when-line the card no longer
-    // prints. Not theirs, so no countdown, and it is listed once (never in "Meus eventos").
+    // member@ never answered the in-progress event: it heads "Próximos eventos" (by start) with
+    // "Agora", and its name carries the live when-line the card does not print, then "gratuito"
+    // (UI-D-993). Not theirs, so no countdown, and it is listed once (never in "Meus eventos").
     const { endsAt } = await readEventInstants('rede-demo', SEEDED.inProgress);
-    const first = gallery(page, 'others').getByTestId('event-poster').first();
+    const first = gallery(page, 'upcoming').getByTestId('event-poster').first();
     await expect(first.getByTestId('event-poster-title')).toHaveText(SEEDED.inProgress);
     const pill = first.getByTestId('event-poster-pill');
     await expect(pill).toHaveText(E.when.now);
     await expect(pill).toHaveAttribute('data-kind', 'live');
     await expect(first).toHaveAccessibleName(
-      `${SEEDED.inProgress}, ${E.when.liveUntil.replace('{time}', clock(endsAt, TENANT_ZONE))}`,
+      `${SEEDED.inProgress}, ${E.when.liveUntil.replace('{time}', clock(endsAt, TENANT_ZONE))}${E.card.freeName}`,
     );
+    await expect(first.getByTestId('event-poster-value')).toHaveText(E.card.valueFree);
     await expect(first.getByTestId('event-poster-note')).toHaveCount(0);
     await expect(posterFor(page, SEEDED.inProgress)).toHaveCount(1);
 
-    // An unanswered event still to come wears its tenant-local date as the pill.
-    const online = posterIn(page, 'others', SEEDED.online);
+    // An unanswered event still to come wears its tenant-local date and start hour as the pill.
+    const online = posterIn(page, 'upcoming', SEEDED.online);
     const onlineAt = await readEventInstants('rede-demo', SEEDED.online);
     await expect(online.getByTestId('event-poster-pill')).toHaveText(
       datePill(onlineAt.startsAt, onlineAt.endsAt, TENANT_ZONE),
@@ -285,6 +304,7 @@ test.describe('events lista', () => {
     await expect(online.getByTestId('event-poster-pill')).toHaveAttribute('data-kind', 'date');
     await expect(online.getByTestId('event-poster-category')).toHaveText(E.card.online);
     await expect(online.getByTestId('event-poster-place')).toHaveText(E.place.online);
+    await expect(online.getByTestId('event-poster-value')).toHaveText(E.card.valueFree);
   });
 
   test('a cancelled event member@ said Vou to stays in Meus eventos with the Cancelado pill, a grayscale photo and no countdown', async ({
@@ -312,12 +332,12 @@ test.describe('events lista', () => {
     );
   });
 
-  test('the ended events follow the ones to come in their gallery, the most recently ended first', async ({
+  test('the ended events leave the ones to come: mine after mine, the rest in Eventos anteriores, the most recently ended first', async ({
     page,
   }) => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
     await page.goto(`${hosts.demo}/eventos`);
-    await expect(posterIn(page, 'others', ENDED)).toBeVisible();
+    await expect(posterIn(page, 'past', ENDED)).toBeVisible();
 
     // 06-03: member@ checked in at the seeded past event, so it is theirs: in "Meus eventos" after
     // the ones still to come, with "Participou" and its check (priority over "Encerrado"), and a
@@ -336,22 +356,29 @@ test.describe('events lista', () => {
       `${SEEDED.pastRecent}, ${whenAt(startsAt, TENANT_ZONE)}, ${E.card.participated}`,
     );
 
-    // The rest of the past is in "Outros eventos", after every event that has not ended (the one in
-    // progress and the last one to start included), the most recently ended first: the fixture that
-    // ended yesterday ("Encerrado"), then the seeded one that ended ten days ago, cancelled
-    // ("Cancelado" wins over "Encerrado").
-    const others = await galleryTitles(page, 'others');
-    const othersOrder = [SEEDED.inProgress, SEEDED.online, ENDED, SEEDED.pastOlder];
-    expect(inOrder(others, othersOrder)).toEqual(othersOrder);
-    const ended = posterIn(page, 'others', ENDED).getByTestId('event-poster-pill');
+    // The events still to come that are not theirs are in "Próximos eventos"; the rest of the past
+    // is in "Eventos anteriores", the most recently ended first: the fixture that ended yesterday
+    // ("Encerrado"), then the seeded one that ended ten days ago, cancelled ("Cancelado" wins over
+    // "Encerrado").
+    const upcoming = await galleryTitles(page, 'upcoming');
+    const upcomingOrder = [SEEDED.inProgress, SEEDED.online];
+    expect(inOrder(upcoming, upcomingOrder)).toEqual(upcomingOrder);
+    const past = await galleryTitles(page, 'past');
+    const pastOrder = [ENDED, SEEDED.pastOlder];
+    expect(inOrder(past, pastOrder)).toEqual(pastOrder);
+    const ended = posterIn(page, 'past', ENDED).getByTestId('event-poster-pill');
     await expect(ended).toHaveText(E.state.ended);
     await expect(ended).toHaveAttribute('data-kind', 'ended');
     await expect(
-      posterIn(page, 'others', SEEDED.pastOlder).getByTestId('event-poster-pill'),
+      posterIn(page, 'past', SEEDED.pastOlder).getByTestId('event-poster-pill'),
     ).toHaveText(E.state.cancelled);
-    // Each ended event is in one gallery only.
+    // An ended event has no value line.
+    await expect(posterIn(page, 'past', ENDED).getByTestId('event-poster-value')).toHaveCount(0);
+    // Each event is in one gallery only.
     expect(mine).not.toContain(SEEDED.pastOlder);
-    expect(others).not.toContain(SEEDED.pastRecent);
+    expect(upcoming).not.toContain(SEEDED.pastOlder);
+    expect(upcoming).not.toContain(ENDED);
+    expect(past).not.toContain(SEEDED.pastRecent);
   });
 
   test('06-03: the seeded upcoming event member@ said Vou to is in Meus eventos with "Inscrito" and its countdown', async ({
@@ -380,7 +407,7 @@ test.describe('events lista', () => {
     );
   });
 
-  test('?periodo= is gone: any value, passados included, shows the same two galleries silently (D-93)', async ({
+  test('?periodo= is gone: any value, passados included, shows the same galleries silently (D-93)', async ({
     page,
   }) => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
@@ -389,7 +416,7 @@ test.describe('events lista', () => {
       await expect(page).toHaveURL(new RegExp(`/eventos\\?periodo=${literal(value)}$`));
       await expect(page.getByRole('navigation', { name: E.list.filter.label })).toHaveCount(0);
       // The event in progress and the ended one member@ took part in, on the one screen.
-      await expect(posterIn(page, 'others', SEEDED.inProgress)).toBeVisible();
+      await expect(posterIn(page, 'upcoming', SEEDED.inProgress)).toBeVisible();
       await expect(posterIn(page, 'mine', SEEDED.pastRecent)).toBeVisible();
     }
   });
@@ -402,9 +429,9 @@ test.describe('events lista', () => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
     await page.goto(`${hosts.demo}/eventos`);
 
-    const poster = posterIn(page, 'others', SEEDED.longTitle);
+    const poster = posterIn(page, 'upcoming', SEEDED.longTitle);
     await poster.scrollIntoViewIfNeeded();
-    // The cover-less branch: the D-69 gradient carries the text.
+    // The cover-less branch: the D-69 gradient; the text sits below it, as with a photo.
     await expect(poster.getByTestId('event-cover-fallback')).toBeVisible();
 
     const title = poster.getByTestId('event-poster-title');
@@ -426,14 +453,18 @@ test.describe('events lista', () => {
     }));
     expect(venueBox.scrollWidth).toBeGreaterThan(venueBox.clientWidth);
 
-    // The card keeps the gallery's 256px slot and its 4/5 box, and the pill and the place line
-    // stay inside it.
+    // The card keeps the gallery's 256px slot, its cover the 4/5 box, and the pill and the place
+    // line stay inside the card.
     const box = await poster.boundingBox();
+    const cover = await poster.getByTestId('event-cover-fallback').boundingBox();
     const pill = await poster.getByTestId('event-poster-pill').boundingBox();
     const place = await poster.getByTestId('event-poster-place').boundingBox();
-    if (!box || !pill || !place) throw new Error('the poster, its pill or its place has no box');
+    if (!box || !cover || !pill || !place) {
+      throw new Error('the poster, its cover, its pill or its place has no box');
+    }
     expect(Math.round(box.width)).toBe(256);
-    expect(box.height / box.width).toBeCloseTo(5 / 4, 1);
+    expect(cover.height / cover.width).toBeCloseTo(5 / 4, 1);
+    expect(place.y).toBeGreaterThanOrEqual(cover.y + cover.height);
     for (const inner of [pill, place]) {
       expect(inner.x).toBeGreaterThanOrEqual(box.x);
       expect(inner.x + inner.width).toBeLessThanOrEqual(box.x + box.width);
@@ -918,8 +949,9 @@ test.describe('events admin', () => {
     await page.goto(`${tenant.origin}/eventos`);
 
     // D-212: the icon-only control below `sm`, named by the catalog string, beside the first
-    // gallery's title (it shows in every state, the empty one included); both galleries empty,
-    // "Outros eventos" speaking to the manager with its own create link.
+    // gallery's title (it shows in every state, the empty one included); "Meus eventos" and
+    // "Próximos eventos" empty, the second speaking to the manager with its own create link, and no
+    // "Eventos anteriores" at all.
     const mine = page.locator('main section[data-events-section="mine"]');
     const create = mine.locator('[data-events-create]');
     await expect(create).toBeVisible();
@@ -939,9 +971,11 @@ test.describe('events admin', () => {
     const emptyMine = page.getByTestId('events-empty-mine');
     await expect(emptyMine).toContainText(E.sections.mine.emptyTitle);
     await expect(emptyMine).toContainText(E.sections.mine.emptyBody);
-    const emptyOthers = page.getByTestId('events-empty-others');
-    await expect(emptyOthers).toContainText(E.sections.others.emptyBodyManager);
-    await expect(emptyOthers.locator('[data-events-empty-create]')).toHaveText(E.actions.create);
+    const emptyUpcoming = page.getByTestId('events-empty-upcoming');
+    await expect(emptyUpcoming).toContainText(E.sections.upcoming.emptyTitle);
+    await expect(emptyUpcoming).toContainText(E.sections.upcoming.emptyBodyManager);
+    await expect(emptyUpcoming.locator('[data-events-empty-create]')).toHaveText(E.actions.create);
+    await expect(page.locator('main section[data-events-section="past"]')).toHaveCount(0);
     await create.click();
     await expect(page).toHaveURL(/\/eventos\/novo$/);
 
@@ -1196,9 +1230,9 @@ test.describe('events admin', () => {
     try {
       await login(member, tenant.memberEmail, tenant.password, tenant.origin);
       await member.goto(`${tenant.origin}/eventos`);
-      // The member never answered it, so it is one of the "Outros eventos" ("Meus eventos" is
+      // The member never answered it, so it is one of the "Próximos eventos" ("Meus eventos" is
       // empty).
-      const poster = posterIn(member, 'others', RENAMED);
+      const poster = posterIn(member, 'upcoming', RENAMED);
       const pill = poster.getByTestId('event-poster-pill');
       await expect(pill).toHaveText(E.state.cancelled);
       await expect(pill).toHaveAttribute('data-kind', 'cancelled');
@@ -1391,15 +1425,15 @@ test.describe('events admin', () => {
       // P24: the order the gallery has before the delete.
       await page.goto(`${current.origin}/eventos`);
       const wanted = [KEEP_FIRST, DELETE_TITLE, KEEP_LAST];
-      await expect(posterIn(page, 'others', KEEP_LAST)).toBeAttached();
-      expect(inOrder(await galleryTitles(page, 'others'), wanted)).toEqual(wanted);
+      await expect(posterIn(page, 'upcoming', KEEP_LAST)).toBeAttached();
+      expect(inOrder(await galleryTitles(page, 'upcoming'), wanted)).toEqual(wanted);
 
       await deleteFromForm(deleteId);
 
       // UI E7 populated: the others remain in the same order, the deleted one is simply absent.
-      await expect(gallery(page, 'others')).toBeVisible();
-      await expect(posterIn(page, 'others', KEEP_LAST)).toBeAttached();
-      const after = await galleryTitles(page, 'others');
+      await expect(gallery(page, 'upcoming')).toBeVisible();
+      await expect(posterIn(page, 'upcoming', KEEP_LAST)).toBeAttached();
+      const after = await galleryTitles(page, 'upcoming');
       expect(after).not.toContain(DELETE_TITLE);
       expect(inOrder(after, wanted)).toEqual([KEEP_FIRST, KEEP_LAST]);
       expect(await galleryTitles(page, 'mine')).not.toContain(DELETE_TITLE);
@@ -1426,8 +1460,8 @@ test.describe('events admin', () => {
       });
       await deleteFromForm(lastId);
       await expect(page.getByTestId('events-empty-mine')).toContainText(E.sections.mine.emptyTitle);
-      await expect(page.getByTestId('events-empty-others')).toContainText(
-        E.sections.others.emptyBodyManager,
+      await expect(page.getByTestId('events-empty-upcoming')).toContainText(
+        E.sections.upcoming.emptyBodyManager,
       );
     } finally {
       await memberContext.close();
@@ -1910,8 +1944,8 @@ test.describe('events entrar', () => {
     expect(malformed.status()).toBe(303);
     expect(malformed.headers().location).toBe('/eventos/nao-e-um-id');
 
-    // The galleries carry no meeting host either, with every online event on the page: since
-    // 2026-10-03 the ended one is listed beside the ones to come, the cancelled one included.
+    // The galleries carry no meeting host either, with every online event on the page: the ended
+    // one is listed too (in its own gallery), the cancelled one included.
     await page.goto(`${tenant.origin}/eventos`);
     await expect(posters(page).first()).toBeVisible();
     await expect(posterFor(page, 'Live encerrada')).toBeVisible();

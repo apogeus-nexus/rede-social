@@ -28,7 +28,7 @@ import { closeTenantFixtures, setTenantModuleFlag } from './tenant-fixtures';
  *
  *   ENABLED  on the seeded `rede-demo`: a member sees the `Eventos` tab with its red dot (an event
  *            to come; since 2026-10-03 it replaces the Início card, which is gone), the two galleries
- *            (since 2026-10-03: "Meus eventos" headed by the event they said Vou to, "Outros eventos"
+ *            (since 2026-10-03: "Meus eventos" headed by the event they said Vou to, "Próximos eventos"
  *            by the seeded in-progress event), and an event detail whose date and times are the
  *            tenant's clock.
  *   DISABLED on a throwaway tenant with `events` off: the same member-shaped session sees no tab
@@ -194,11 +194,13 @@ function navFor(
   ];
 }
 
-/** One gallery of `/eventos` (2026-10-03): `mine` ("Meus eventos") or `others` ("Outros eventos"). */
-const gallery = (page: Page, section: 'mine' | 'others'): Locator =>
+/** `mine` ("Meus eventos"), `upcoming` ("Próximos eventos") or `past` ("Eventos anteriores"). */
+type Section = 'mine' | 'upcoming' | 'past';
+/** One gallery of `/eventos` (12.11-04, UI-D-991). */
+const gallery = (page: Page, section: Section): Locator =>
   page.locator(`main section[data-events-section="${section}"]`);
 /** The poster whose accessible name starts with `title`, inside one gallery. */
-const posterIn = (page: Page, section: 'mine' | 'others', title: string): Locator =>
+const posterIn = (page: Page, section: Section, title: string): Locator =>
   gallery(page, section).getByRole('link', { name: new RegExp(`^${literal(title)}, `) });
 const nextEvent = (page: Page) => page.getByTestId('next-event');
 const infoValues = (page: Page) => page.getByTestId('event-info-value');
@@ -273,7 +275,7 @@ test.afterAll(async ({ browser: _browser }, testInfo) => {
 });
 
 test.describe('Phase 6 smoke — events, in both directions of its flag, and the four criteria', () => {
-  test('1. ENABLED: the Eventos tab with its dot, no event card on Início, Outros eventos headed by the in-progress event, and a detail on the tenant clock', async ({
+  test('1. ENABLED: the Eventos tab with its dot, no event card on Início, Próximos eventos headed by the in-progress event, and a detail on the tenant clock', async ({
     page,
   }) => {
     await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
@@ -299,12 +301,12 @@ test.describe('Phase 6 smoke — events, in both directions of its flag, and the
     await eventsTab.dispatchEvent('click');
     await expect(page).toHaveURL(/\/eventos$/);
     // 2026-10-03 (the REINE galleries): no filter chips. member@ never answered the in-progress
-    // event, so it heads "Outros eventos" with "Agora"; the event they said Vou to heads "Meus
+    // event, so it heads "Próximos eventos" with "Agora"; the event they said Vou to heads "Meus
     // eventos" with "Inscrito".
     await expect(page.getByRole('navigation', { name: E.list.filter.label })).toHaveCount(0);
-    const others = gallery(page, 'others').getByTestId('event-poster').first();
-    await expect(others.getByTestId('event-poster-title')).toHaveText(SEEDED.inProgress);
-    await expect(others.getByTestId('event-poster-pill')).toHaveText(E.when.now);
+    const next = gallery(page, 'upcoming').getByTestId('event-poster').first();
+    await expect(next.getByTestId('event-poster-title')).toHaveText(SEEDED.inProgress);
+    await expect(next.getByTestId('event-poster-pill')).toHaveText(E.when.now);
     const mine = gallery(page, 'mine').getByTestId('event-poster').first();
     await expect(mine.getByTestId('event-poster-title')).toHaveText(SEEDED.upcomingInPerson);
     await expect(mine.getByTestId('event-poster-pill')).toHaveText(E.card.registered);
@@ -436,11 +438,11 @@ test.describe('Phase 6 smoke — events, in both directions of its flag, and the
     const memberContext = await phoneContext(page);
     const member = await memberContext.newPage();
     try {
-      // Upcoming: in "Outros eventos" (the member never answered it), and the detail on the
+      // Upcoming: in "Próximos eventos" (the member never answered it), and the detail on the
       // tenant clock.
       await login(member, tenant.memberEmail, tenant.password, tenant.origin);
       await member.goto(`${tenant.origin}/eventos`);
-      await posterIn(member, 'others', TITLE).click();
+      await posterIn(member, 'upcoming', TITLE).click();
       await expect(member).toHaveURL(new RegExp(`/eventos/${eventId}$`));
       await expect(infoValues(member).nth(0)).toHaveText(day(created.startsAt, SAO_PAULO));
       await expect(infoValues(member).nth(1)).toHaveText(
@@ -468,24 +470,21 @@ test.describe('Phase 6 smoke — events, in both directions of its flag, and the
       await expect(page).toHaveURL(new RegExp(`/eventos/${eventId}$`), { timeout: 30_000 });
       await expect(toast(page, E.toasts.cancelled)).toBeVisible();
 
-      // D-201: the member still sees it among the "Outros eventos", renamed and marked Cancelado.
-      const renamed = posterIn(member, 'others', RENAMED);
+      // D-201: the member still sees it among the "Próximos eventos", renamed and marked Cancelado.
+      const renamed = posterIn(member, 'upcoming', RENAMED);
       await member.goto(`${tenant.origin}/eventos`);
       await expect(renamed.getByTestId('event-poster-pill')).toHaveText(E.state.cancelled);
 
-      // Over time: the event ends (moved to the past through the database's clock). Since
-      // 2026-10-03 `/eventos` lists the ended events too, after every event still to come, in the
-      // same gallery. It now STARTS before the in-window event, so only the ended half can put it
-      // after that one: that order is the proof it is past. Still "Cancelado" (the pill's first
-      // rule), still not the member's.
+      // Over time: the event ends (moved to the past through the database's clock). It leaves
+      // "Próximos eventos" for "Eventos anteriores", which the member did not attend, while the
+      // in-window event stays where it was. Still "Cancelado" (the pill's first rule), still not
+      // the member's.
       await moveEventWindow(eventId, -180, -60);
       await member.goto(`${tenant.origin}/eventos`);
-      await expect(renamed.getByTestId('event-poster-pill')).toHaveText(E.state.cancelled);
-      const titles = await gallery(member, 'others')
-        .getByTestId('event-poster-title')
-        .allTextContents();
-      const order = ['Encontro com check-in do smoke', RENAMED];
-      expect(titles.filter((title) => order.includes(title))).toEqual(order);
+      const ended = posterIn(member, 'past', RENAMED);
+      await expect(ended.getByTestId('event-poster-pill')).toHaveText(E.state.cancelled);
+      await expect(renamed).toHaveCount(0);
+      await expect(posterIn(member, 'upcoming', 'Encontro com check-in do smoke')).toBeVisible();
       await expect(member.getByTestId('events-empty-mine')).toBeVisible();
     } finally {
       await memberContext.close();
