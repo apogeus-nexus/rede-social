@@ -33,7 +33,7 @@ Current Plan: 8
 Total Plans in Phase: 8
 Plan: 8 of 8
 Status: Executed 8/8, verification human_needed (12.11-UAT.md, 12 items pending)
-Last activity: 2026-12-17 — Phase 12.11 pushed and deployed to production (run 50137310893, 75cea0db); owner tests in production, not closed
+Last activity: 2026-12-17 - Completed quick task 261217-nsg: Ferramentas and Apps coming-soon pages (local, not pushed)
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
@@ -1435,6 +1435,7 @@ None yet.
 | 261215-j3e | Point the production literals (deploy-api.yml, config.toml [remotes.production]) at the new Apogeu Nexus environment (GCP sacred-booking-517812-b4, Supabase vbbkepncwlfgqgptnhwg, Vercel rede-social-apogeu-93yz, MAIL_DOMAIN=resend.dev); local commit only, NOT pushed: the push waits for supabase-pat-prod and fires deploy-api.yml; deploy-hml.yml and docs/DEPLOY.md still describe the old environment | 2026-12-15 | 93f36b27 | complete | [261215-j3e-trocar-os-valores-fixos-do-ambiente-anti](./quick/261215-j3e-trocar-os-valores-fixos-do-ambiente-anti/) |
 | 65 | Fix the auth-config drift guard test (packages/core) to expect the resend.dev sender after the environment swap; first-deploy CI failure | 2026-12-15 | ea176fd3 | — | — |
 | 66 | Fix the 12.10-05 button budget case (feed-query-budget): count the fixtures on the page instead of a fixed ten, so a freshly seeded CI database passes; first-deploy CI failure | 2026-12-15 | 7e5268f2 | — | — |
+| 261217-nsg | Páginas "Ferramentas" e "Apps" como "Em breve" (só front, modelo do mock) | 2026-12-17 | 84faf0c9 | complete | [261217-nsg-paginas-ferramentas-e-apps-como-em-breve](./quick/261217-nsg-paginas-ferramentas-e-apps-como-em-breve/) |
 
 ### Roadmap Evolution
 

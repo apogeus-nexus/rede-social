@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 92
+open_count: 93
 waived_count: 0
 fixed_count: 63
-total_count: 155
-last_updated: 2026-12-17T18:09:29.998Z
+total_count: 156
+last_updated: 2026-12-17T20:22:20.476Z
 ---
 
 # Broken Windows Ledger
@@ -170,6 +170,7 @@ last_updated: 2026-12-17T18:09:29.998Z
 | 153 | 12.11 | unrun-verify | apps/web/e2e/profile-grid.spec.ts |  | 12.11-06: profile grid spec updated for the totals card, typechecked and listed, not run | open |  | 2026-12-17T17:57:59.829Z |  |
 | 154 | 12.11 | unmet-truth | apps/api/tests/integration/feed-query-budget.test.ts |  | 12.11-06: events and stories query budget cases fail locally, the seeded rows have aged out | open |  | 2026-12-17T17:57:59.905Z |  |
 | 155 | 12.11 | unrun-verify | .planning/phases/12.11-ajustes-de-tela/12.11-08-PLAN.md |  | 12.11-08 task 3: next build and check:static-routes were not run (battery) | open |  | 2026-12-17T18:09:29.998Z |  |
+| 156 | quick-261217-nsg | unrun-verify | apps/web/e2e/shell.spec.ts |  | Ferramentas/Apps: Playwright lists updated but not run, and the 320px/375px light/dark visual check of the seven-tab bar plus apps square is pending | open |  | 2026-12-17T20:22:20.476Z |  |
 
 ````json
 [
@@ -2031,6 +2032,18 @@ last_updated: 2026-12-17T18:09:29.998Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-17T18:09:29.998Z",
+    "resolved_at": null
+  },
+  {
+    "id": 156,
+    "kind": "unrun-verify",
+    "phase": "quick-261217-nsg",
+    "file": "apps/web/e2e/shell.spec.ts",
+    "line": null,
+    "description": "Ferramentas/Apps: Playwright lists updated but not run, and the 320px/375px light/dark visual check of the seven-tab bar plus apps square is pending",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T20:22:20.476Z",
     "resolved_at": null
   }
 ]
