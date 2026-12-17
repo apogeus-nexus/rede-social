@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 91
+open_count: 92
 waived_count: 0
 fixed_count: 63
-total_count: 154
-last_updated: 2026-12-17T17:57:59.905Z
+total_count: 155
+last_updated: 2026-12-17T18:09:29.998Z
 ---
 
 # Broken Windows Ledger
@@ -169,6 +169,7 @@ last_updated: 2026-12-17T17:57:59.905Z
 | 152 | 12.11 | unrun-verify | apps/web/e2e/shell.spec.ts |  | 12.11-02: end-to-end specs for the phone search pill typechecked and listed, not run (csp.spec.ts included) | open |  | 2026-12-17T17:23:05.745Z |  |
 | 153 | 12.11 | unrun-verify | apps/web/e2e/profile-grid.spec.ts |  | 12.11-06: profile grid spec updated for the totals card, typechecked and listed, not run | open |  | 2026-12-17T17:57:59.829Z |  |
 | 154 | 12.11 | unmet-truth | apps/api/tests/integration/feed-query-budget.test.ts |  | 12.11-06: events and stories query budget cases fail locally, the seeded rows have aged out | open |  | 2026-12-17T17:57:59.905Z |  |
+| 155 | 12.11 | unrun-verify | .planning/phases/12.11-ajustes-de-tela/12.11-08-PLAN.md |  | 12.11-08 task 3: next build and check:static-routes were not run (battery) | open |  | 2026-12-17T18:09:29.998Z |  |
 
 ````json
 [
@@ -2018,6 +2019,18 @@ last_updated: 2026-12-17T17:57:59.905Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-17T17:57:59.905Z",
+    "resolved_at": null
+  },
+  {
+    "id": 155,
+    "kind": "unrun-verify",
+    "phase": "12.11",
+    "file": ".planning/phases/12.11-ajustes-de-tela/12.11-08-PLAN.md",
+    "line": null,
+    "description": "12.11-08 task 3: next build and check:static-routes were not run (battery)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T18:09:29.998Z",
     "resolved_at": null
   }
 ]

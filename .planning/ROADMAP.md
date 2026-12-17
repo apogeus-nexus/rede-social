@@ -2661,7 +2661,7 @@ Plans:
 
 **Out of this phase:** A4 (already true), A1 (Ferramentas in the menu, ships with N5), A5 (feed filters, ships with the podcasts, N3), and the entries of areas that do not exist yet (Notas fiscais, Recompensas, Pedidos).
 
-**Plans:** 7/8 plans executed
+**Plans:** 8/8 plans executed
 
 Plans:
 
@@ -2692,7 +2692,7 @@ Plans:
 
 **Wave 7** *(blocked on 12.11-07)*
 
-- [ ] 12.11-08-PLAN.md — Featured events: the carousel on top of Eventos and the final gates (AJU-11, 18)
+- [x] 12.11-08-PLAN.md — Featured events: the carousel on top of Eventos and the final gates (AJU-11, 18)
 
 **Cross-cutting constraints:**
 
@@ -2830,7 +2830,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.7. Fixar publicações no próprio perfil (INSERTED) | 9/9 | In Progress|  |
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
-| 12.11. Ajustes de tela (INSERTED) | 7/8 | In Progress|  |
+| 12.11. Ajustes de tela (INSERTED) | 8/8 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---

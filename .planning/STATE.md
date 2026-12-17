@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "12.11"
 current_phase_name: Ajustes de tela
 current_plan: 8
-status: executing
-stopped_at: Completed 12.11-07-PLAN.md
-last_updated: "2026-12-17T18:04:51.317Z"
+status: verifying
+stopped_at: Completed 12.11-08-PLAN.md
+last_updated: "2026-12-17T18:09:29.642Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 12.11 execution started
-state_head: 3773d9d24c75796dacc4c3eaed0c2b343363782c
+state_head: 088d496eadb715a6f10f0a5b3e72943cdbf4de00
 progress:
   total_phases: 42
   completed_phases: 0
   total_plans: 602
-  completed_plans: 573
+  completed_plans: 574
   percent: 0
 ---
 
@@ -32,7 +32,7 @@ Phase: 12.11 (Ajustes de tela) — EXECUTING
 Current Plan: 8
 Total Plans in Phase: 8
 Plan: 8 of 8
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-17 — Phase 12.11 execution started
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
@@ -472,6 +472,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.11 P05 | 9min | 3 tasks | 46 files |
 | Phase 12.11 P06 | 9min | 3 tasks | 18 files |
 | Phase 12.11 P07 | 6 min | 3 tasks | 16 files |
+| Phase 12.11 P08 | 5 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -1338,6 +1339,7 @@ Recent decisions affecting current work:
 - [Phase 12.11]: Likes and comments received are computed in the author count statement and sent only to the author about themself; both keys optional
 - [Phase 12.11]: The 12.11 release entry allows a web-only rollback only before the production approval; after it the API and worker roll back first
 - [Phase 12.11]: Plan 07: the event form compares the featured switch with the stored value it tracks, so a retry after a failed ticket write can send featured false.
+- [Phase 12.11]: 12.11-08: the featured carousel tells keyboard focus from a tap with :focus-visible and reads reduced motion with useSyncExternalStore; pill and tag are shared through EventCoverMarks
 
 ### Pending Todos
 
@@ -1493,6 +1495,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T18:04:50.898Z
-Stopped at: Completed 12.11-07-PLAN.md
+Last session: 2026-12-17T18:09:29.229Z
+Stopped at: Completed 12.11-08-PLAN.md
 Resume file: None
