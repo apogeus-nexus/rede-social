@@ -1,25 +1,19 @@
 import { HomeSlots } from '@rede-social/core/ui';
 import { EmptyState } from '@rede-social/ui';
 import { Sparkles } from 'lucide-react';
+import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { Suspense } from 'react';
-import { ExplorarBannerCard } from '@/components/explorar-banner/ExplorarBannerCard';
 import { NoticeToast } from '@/components/feedback/NoticeToast';
 import { ProfileNudgeOnArrival } from '@/components/profile/ProfileNudgeOnArrival';
 import { requireBootstrap } from '@/lib/bootstrap';
-import { loadExplorarBanner } from '@/lib/explorar-banner';
+import { EXPLORE_HREF } from '@/lib/explore';
 import { loadFeedSuggestions } from '@/lib/feed-suggestions';
 import { requirePlatformTenants } from '@/lib/platform';
 import { loadOwnProfile } from '@/lib/profile';
 import { homeSlotsFor } from '@/lib/registry';
-import { explorarStoriesRowKind } from '@/lib/story-view';
 import { createClient } from '@/lib/supabase/server';
 import { getHostTenant } from '@/lib/tenant-host';
-import { ExplorarBody } from './ExplorarBody';
-import { ExplorarSkeleton } from './ExplorarSkeleton';
 import { FeedSuggestions } from './FeedSuggestions';
-import { InicioTabs } from './InicioTabs';
-import { inicioTabFromParam, showsInicioTabs } from './tabs';
 
 /**
  * `/inicio` — the kernel home (D-42, amends D-07): the home slots the tenant's ENABLED modules
@@ -34,12 +28,10 @@ import { inicioTabFromParam, showsInicioTabs } from './tabs';
  *
  * On the platform host it renders the D-21 landing (02-12 owns the panel at `/plataforma`).
  *
- * **Explorar (09-08, D-479, UI-D-491)**: with `social` effective, a viewer whose composed permissions
- * hold `social.participate` or `moderation.manage` gets the Início · Explorar chip row as the first
- * child of the column, and `?aba=explorar` swaps the body for the Explorar feed (no widgets, no profile
- * nudge, no notice) under the story row of 10-12 (UI-D-697) for a member or a moderator. Everyone else - `social` off, `support_tenant` - gets
- * exactly the page below with no row, and `?aba=` (unknown, repeated or `explorar`) reads as Início
- * in silence. Explorar is a query parameter on a page that exists, so it is never a 404.
+ * **Explorar** is a page of its own, `/explorar` (12.11-03, D-986), with its own menu entry: Início
+ * draws no chip row. The old address `?aba=explorar` redirects there before anything is read,
+ * forwarding `?reel=` and nothing else (UI-D-984); who may stay is that page's gate. Any other
+ * `?aba=` (unknown or repeated) reads as Início in silence.
  *
  * `?aviso=story-expirado` (07-04, UI-D-254) is where a notification about a story that has passed
  * its 24 h lands: Início renders the info toast "Este story expirou." once. Only that exact single
@@ -52,12 +44,22 @@ export default async function InicioPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [hostTenant, t, tp, tRoot, query] = await Promise.all([
+  const query = await searchParams;
+  // The old Explorar address (links and shares made before 12.11): a fixed destination, and of the
+  // untrusted query only `reel` travels, encoded.
+  if (query.aba === 'explorar') {
+    redirect(
+      typeof query.reel === 'string'
+        ? `${EXPLORE_HREF}?reel=${encodeURIComponent(query.reel)}`
+        : EXPLORE_HREF,
+    );
+  }
+
+  const [hostTenant, t, tp, tRoot] = await Promise.all([
     getHostTenant(),
     getTranslations('app'),
     getTranslations('platform'),
     getTranslations(),
-    searchParams,
   ]);
 
   if (hostTenant.mode === 'platform') {
@@ -97,52 +99,6 @@ export default async function InicioPage({
   const bootstrap = await requireBootstrap();
   const { tenant } = bootstrap;
 
-  // D-479: the row and Explorar exist only for a viewer who can participate or moderate, while
-  // `social` is effective - read from the composed permissions, never from a role.
-  const canExplore = showsInicioTabs(bootstrap.permissions, bootstrap.modules);
-  const tab = canExplore ? inicioTabFromParam(query.aba) : 'inicio';
-  const chips = canExplore ? (
-    <InicioTabs
-      t={tRoot}
-      tab={tab}
-      showFind={bootstrap.permissions.includes('social.participate')}
-    />
-  ) : null;
-
-  if (tab === 'explorar') {
-    // 12.9-05 (D-947, D-950, UI-D-938/941/943): the tenant's banner, awaited HERE, before the
-    // `Suspense`, so it is part of the first paint and outside the skeleton fallback (the skeleton and
-    // the body are untouched, and a tenant without a banner sees no reserved space and no collapse).
-    // The cost is one API round trip before the first byte of Explorar. `loadExplorarBanner` never
-    // throws or redirects: a failed read is `null` and the page is today's.
-    const banner = await loadExplorarBanner();
-    return (
-      <div className="flex flex-col gap-3">
-        <h1 className="sr-only">{t('nav.home')}</h1>
-        {chips}
-        {banner ? (
-          <div className="px-4 md:px-0">
-            <ExplorarBannerCard
-              view={banner}
-              mode="live"
-              newTabLabel={tRoot('social.explore.banner.newTab')}
-            />
-          </div>
-        ) : null}
-        <Suspense
-          key={tab}
-          fallback={
-            <ExplorarSkeleton
-              storiesRow={explorarStoriesRowKind(bootstrap.permissions, bootstrap.modules) !== null}
-            />
-          }
-        >
-          <ExplorarBody bootstrap={bootstrap} />
-        </Suspense>
-      </div>
-    );
-  }
-
   const [slots, profile, tn, suggestions] = await Promise.all([
     homeSlotsFor(bootstrap),
     loadOwnProfile(),
@@ -168,8 +124,6 @@ export default async function InicioPage({
           without one, already heads the shell (TopBar / rail). The page keeps its h1 for assistive
           tech only. */}
       <h1 className="sr-only">{t('nav.home')}</h1>
-
-      {chips}
 
       <HomeSlots
         slots={slots}

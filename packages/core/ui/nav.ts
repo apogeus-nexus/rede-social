@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ChevronsUpDown,
   ClipboardList,
+  Compass,
   CreditCard,
   Film,
   Flag,
@@ -602,6 +603,8 @@ const ICONS: Record<string, LucideIcon> = {
   'message-circle': MessageCircle,
   // 12.11-01 (UI-D-975): the messages destination's paper plane.
   send: Send,
+  // 12.11-03 (UI-D-985): the Explorar entry the host adds.
+  compass: Compass,
   sparkles: Sparkles,
   'building-2': Building2,
   film: Film,

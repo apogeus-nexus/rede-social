@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   mode: 'tenant' as 'tenant' | 'platform',
   permissions: ['tenant.manage'] as string[],
   phoneMenu: undefined as { bar: string[]; top: string[]; hidden: string[] } | undefined,
+  explore: false,
 }));
 
 class NotFound extends Error {}
@@ -59,6 +60,7 @@ vi.mock('@/lib/shell-tabs', () => {
         tab('profile', 'Perfil', 'user'),
       ],
       topbar: [
+        ...(mocks.explore ? [tab('explore', 'Explorar', 'compass')] : []),
         tab('feed', 'Buscar', 'search'),
         { ...tab('notifications', 'Notificações', 'bell'), badge: 'unreadNotifications' },
         { ...tab('chat', 'Mensagens', 'send'), badge: 'unreadConversations' },
@@ -109,6 +111,7 @@ beforeEach(() => {
   mocks.mode = 'tenant';
   mocks.permissions = ['tenant.manage'];
   mocks.phoneMenu = undefined;
+  mocks.explore = false;
 });
 
 describe('/configuracoes/menu, the editor props (UIC-38, UIC-39)', () => {
@@ -146,6 +149,29 @@ describe('/configuracoes/menu, the editor props (UIC-38, UIC-39)', () => {
       { key: 'feed', label: 'Buscar', icon: 'search' },
     ]);
     expect(props.fixed.map((item) => item.key)).toEqual(['notifications', 'chat']);
+  });
+});
+
+describe('/configuracoes/menu, the Explorar entry (12.11-03, UI-D-985, EDGE-AJU-06)', () => {
+  it('lists it as a movable item, at the top with the shell defaults', async () => {
+    mocks.explore = true;
+    const props = editorProps(await AdminMenuPage());
+
+    expect(props.items.filter((item) => item.key === 'explore')).toEqual([
+      { key: 'explore', label: 'Explorar', icon: 'compass' },
+    ]);
+    expect(props.fixed.map((item) => item.key)).not.toContain('explore');
+    expect(props.initial.top).toEqual(['explore', 'feed']);
+    expect(props.defaults.top).toEqual(['explore', 'feed']);
+  });
+
+  it('a saved menu with two top items keeps them and leaves it unnamed, so Save still passes', async () => {
+    mocks.explore = true;
+    mocks.phoneMenu = { bar: ['home', 'profile'], top: ['communities', 'events'], hidden: [] };
+    const props = editorProps(await AdminMenuPage());
+
+    expect(props.initial.top).toEqual(['communities', 'events']);
+    expect(props.unnamed).toEqual(['explore', 'feed']);
   });
 });
 

@@ -23,7 +23,7 @@ export interface PaymentsTabsProps {
  * The Pagamentos area sub-nav (UI-D-513): the shipped underline `Tabs` with `href` items, so each tab
  * is a LINK (back works, a shared URL lands on the same tab). The server page cannot hand a function
  * to the `Tabs` primitive, so this three-line client wrapper owns the `onChange` → `router.push` of
- * the item's href. It is the `cursos/HubTabs.tsx` wrapper re-declared here (planning decision 2): no
+ * the item's href. A wrapper of this route's own (planning decision 2): no
  * route imports another route's component. Every word arrives translated from the server.
  */
 export function PaymentsTabs({ label, items, value, className }: PaymentsTabsProps) {
