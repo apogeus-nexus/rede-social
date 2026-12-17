@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.11"
 current_phase_name: Ajustes de tela
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 12.11-04-PLAN.md
-last_updated: "2026-12-17T17:09:20.104Z"
+stopped_at: Completed 12.11-02-PLAN.md
+last_updated: "2026-12-17T17:22:55.950Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 12.11 execution started
-state_head: 2bac70e470724eb0bfc1402c8e49a3ba3a41d3ee
+state_head: 8757e3568f1def04f67dac470bb20addbfdf35dd
 progress:
   total_phases: 42
   completed_phases: 0
   total_plans: 602
-  completed_plans: 568
+  completed_plans: 569
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.11 (Ajustes de tela) — EXECUTING
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 8
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 12.11 execution started
 
@@ -467,6 +467,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.10 P13 | 11 min | 3 tasks | 9 files |
 | Phase 12.11 P01 | 11min | 3 tasks | 36 files |
 | Phase 12.11 P04 | 8min | 3 tasks | 17 files |
+| Phase 12.11 P02 | 10min | 3 tasks | 32 files |
 
 ## Accumulated Context
 
@@ -1324,6 +1325,8 @@ Recent decisions affecting current work:
 - [Phase 12.11]: 12.11-01: a slot carries matches (current paths) and untitledPaths (no desktop header title) set by the host; isNavSlotCurrent is the one current-state rule
 - [Phase 12.11]: The poster cover has no veil: texts sit below it and the pill keeps its own ground
 - [Phase 12.11]: The start hour in the date pill is the catalog key card.time; the opening count descriptor always sends price null
+- [Phase 12.11]: 12.11-02: the phone search pill follows the marked search slot in the top bar and nothing else; the host marks it with withSearchEntry, the kernel names no module
+- [Phase 12.11]: 12.11-02: phone brand assertions in e2e go through expectTenantBrand (rail home link name, title off the generic host); logo checks on phones read /busca
 
 ### Pending Todos
 
@@ -1479,6 +1482,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T17:09:19.699Z
-Stopped at: Completed 12.11-04-PLAN.md
+Last session: 2026-12-17T17:22:55.538Z
+Stopped at: Completed 12.11-02-PLAN.md
 Resume file: None

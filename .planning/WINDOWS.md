@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 88
+open_count: 89
 waived_count: 0
 fixed_count: 63
-total_count: 151
-last_updated: 2026-12-17T17:00:12.004Z
+total_count: 152
+last_updated: 2026-12-17T17:23:05.745Z
 ---
 
 # Broken Windows Ledger
@@ -166,6 +166,7 @@ last_updated: 2026-12-17T17:00:12.004Z
 | 149 | 12.4 | stub | apps/web/app/(app)/suporte/ThreadPane.tsx |  | 12.4-15: the staff rows 'Atribuir a…', 'Editar…' and 'Ver detalhes…' only set data-staff-sheet; the sheets are plan 12.4-19's | fixed |  | 2026-11-17T12:00:44.425Z | 2026-11-17T12:17:12.347Z |
 | 150 | 12.11 | unrun-verify | apps/web/e2e/shell.spec.ts |  | 12.11-01: shell, store and direct-chat Playwright specs updated and listed, not run | open |  | 2026-12-17T17:00:11.931Z |  |
 | 151 | 12.11 | unmet-truth | apps/api/tests/integration/modules.test.ts |  | 12.11-01: modules integration tests 10 and 12 fail locally because the demo tenant admin is a platform admin in the local database | open |  | 2026-12-17T17:00:12.004Z |  |
+| 152 | 12.11 | unrun-verify | apps/web/e2e/shell.spec.ts |  | 12.11-02: end-to-end specs for the phone search pill typechecked and listed, not run (csp.spec.ts included) | open |  | 2026-12-17T17:23:05.745Z |  |
 
 ````json
 [
@@ -1979,6 +1980,18 @@ last_updated: 2026-12-17T17:00:12.004Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-17T17:00:12.004Z",
+    "resolved_at": null
+  },
+  {
+    "id": 152,
+    "kind": "unrun-verify",
+    "phase": "12.11",
+    "file": "apps/web/e2e/shell.spec.ts",
+    "line": null,
+    "description": "12.11-02: end-to-end specs for the phone search pill typechecked and listed, not run (csp.spec.ts included)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T17:23:05.745Z",
     "resolved_at": null
   }
 ]
