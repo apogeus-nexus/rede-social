@@ -4,13 +4,13 @@ current_phase: "12.10"
 current_phase_name: Botão de redirecionamento em posts e stories
 current_plan: 13
 status: verifying
-stopped_at: Completed 12.10-13-PLAN.md
-last_updated: "2026-12-15T17:47:38.894Z"
+stopped_at: Phase 12.11 context gathered
+last_updated: "2026-12-17T14:30:55.851Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 12.10 executed 13/13, reviewed and verified (human_needed)
-state_head: 7e5268f24522684c9fc45691c993e127337e50ce
+state_head: 383c062939e699cceac5af98736f2048677a5287
 progress:
-  total_phases: 41
+  total_phases: 42
   completed_phases: 0
   total_plans: 594
   completed_plans: 566
@@ -1461,6 +1461,7 @@ None yet.
 - Phase 12.8 inserted after Phase 12.7: Busca de publicações pela lupa do header (legenda do post, página de busca, mesmas regras de leitura do feed); a 'busca da lupa' adiada pelas fases 12.6 e 12.7, decidida em 2026-12-01
 - Phase 12.9 inserted after Phase 12.8: Banner configurável no topo do Explorar: um por tenant, imagem + texto + botão (rótulo e link externo ou interno), pedido do dono em 2026-12-10
 - Phase 12.10 inserted after Phase 12.9: Botão de redirecionamento em posts e stories (post como o banner da 12.9; story com texto e URL escolhidos pelo admin)
+- Phase 12.11 inserted after Phase 12.10: Ajustes de tela do pedido de 15/12/2026 (A2, A3, A6 a A19 sem A4/A5, N8); prazo do dono: 2 dias (URGENT)
 
 ## Deferred Items
 
@@ -1472,6 +1473,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11T11:29:28.502Z
-Stopped at: Completed 12.10-13-PLAN.md
-Resume file: None
+Last session: 2026-12-17T14:30:54.833Z
+Stopped at: Phase 12.11 context gathered
+Resume file: .planning/phases/12.11-ajustes-de-tela/12.11-CONTEXT.md
