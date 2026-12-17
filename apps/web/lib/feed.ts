@@ -170,7 +170,7 @@ export type ProfileGridResult =
 
 /** The same four answers for the posts count of a profile (12.6, GRID-14, planner decision 4). */
 export type AuthorCountResult =
-  | { status: 'ok'; count: number }
+  | { status: 'ok'; count: number; likes?: number; comments?: number }
   | { status: 'locked' }
   | { status: 'absent' }
   | { status: 'error' };
@@ -277,7 +277,13 @@ export async function getAuthorCount(membershipId: string): Promise<AuthorCountR
   try {
     const res = await apiFetch(`/v1/feed/authors/${encodeURIComponent(membershipId)}/count`);
     if (res.ok) {
-      result = { status: 'ok', count: feedAuthorCountSchema.parse(await res.json()).count };
+      const { count, likes, comments } = feedAuthorCountSchema.parse(await res.json());
+      result = {
+        status: 'ok',
+        count,
+        ...(likes === undefined ? {} : { likes }),
+        ...(comments === undefined ? {} : { comments }),
+      };
     } else if (res.status === 404 || res.status === 400) {
       result = { status: 'absent' };
     } else {

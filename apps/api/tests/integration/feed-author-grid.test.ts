@@ -1503,6 +1503,41 @@ const headersOf = (res: Response): string =>
   );
 
 describe('author grid count', () => {
+  it('0. 12.11 (N8, T-12.11-16): the author reads likes and comments summed over the counted posts, a deleted one excluded; anyone else reads neither key', async () => {
+    const author = people.cnt;
+    const kept = await adminSql<{ id: string }[]>`
+      select id::text as id from public.feed_posts
+       where author_user_id = ${author.userId}::uuid and deleted_at is null
+       order by created_at`;
+    expect(kept).toHaveLength(3);
+    await adminSql`update public.feed_posts set like_count = 2, comment_count = 1 where id = ${kept[0]?.id ?? ''}::uuid`;
+    await adminSql`update public.feed_posts set like_count = 5, comment_count = 4 where id = ${kept[1]?.id ?? ''}::uuid`;
+    await textPost(author.userId, `${PREFIX}cnt apagado`, hoursAgo(4));
+    await adminSql`update public.feed_posts set like_count = 100, comment_count = 100, deleted_at = now() where caption = ${`${PREFIX}cnt apagado`}`;
+
+    const own = await countRoute(author.membershipId, author.token);
+    expect(own.status).toBe(200);
+    expect(feedAuthorCountSchema.parse(await own.json())).toEqual({
+      count: 3,
+      likes: 7,
+      comments: 5,
+    });
+
+    const followed = await follow(people.cfan, author);
+    expect(followed.ok).toBe(true);
+    for (const [token, label] of [
+      [people.cfan.token, 'a follower'],
+      [tokens.labAdmin, 'the moderator'],
+    ] as const) {
+      const res = await countRoute(author.membershipId, token);
+      expect(res.status, label).toBe(200);
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(Object.keys(body), label).toEqual(['count']);
+      expect(body, label).not.toHaveProperty('likes');
+      expect(body, label).not.toHaveProperty('comments');
+    }
+  });
+
   beforeAll(async () => {
     // cfan follows the authors the equality cases read as a plain follower; cbuy follows the mixed author.
     for (const author of [

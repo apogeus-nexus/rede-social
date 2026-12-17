@@ -1229,7 +1229,8 @@ describe('GET /v1/feed/authors/{membershipId}/count — the author grid count qu
     await adminSql`select pg_stat_statements_reset()`;
     const res = await countAs(lab.a.membershipId, lab.a.token, HOSTS.lab);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ count: 0 });
+    // 12.11: the caller's own count also carries what their publications received.
+    expect(await res.json()).toEqual({ count: 0, likes: 0, comments: 0 });
 
     const calls = await feedCalls();
     expect(calls).toBeGreaterThan(0);

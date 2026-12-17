@@ -202,3 +202,67 @@ describe('FollowCounts - the locked posts cell (12.6)', () => {
     expect([root2.children[1]?.outerHTML, root2.children[2]?.outerHTML]).toEqual(html1);
   });
 });
+
+/** 12.11 (UI-D-1005, N8): the own-profile totals card. */
+const LIKES = { value: '3', label: 'likes-label' };
+const COMMENTS = { value: '0', label: 'comments-label' };
+
+describe('FollowCounts - the totals card (12.11)', () => {
+  const rows = (container: HTMLElement) =>
+    Array.from((container.firstElementChild as HTMLElement).children).map((row) =>
+      Array.from(row.children).map((cell) => cell.children[1]?.textContent),
+    );
+
+  it('T1: publications, likes and comments in one card, the last two never links', () => {
+    const { container } = render(
+      <FollowCounts
+        card
+        posts={POSTS}
+        likes={{ ...LIKES, href: '/nope' }}
+        comments={{ ...COMMENTS, href: '/nope' }}
+      />,
+    );
+    const card = container.firstElementChild as HTMLElement;
+    expect(card.getAttribute('data-slot')).toBe('profile-totals');
+    for (const name of ['rounded-2xl', 'border-border', 'bg-bg-secondary', 'py-4']) {
+      expect(card.className).toContain(name);
+    }
+    expect(rows(container)).toEqual([['posts-label', 'likes-label', 'comments-label']]);
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getByText('0').className).toContain('tabular-nums');
+  });
+
+  it('T2: a missing total drops its cell and draws no 0 in its place', () => {
+    const { container } = render(<FollowCounts card posts={POSTS} />);
+    expect(rows(container)).toEqual([['posts-label']]);
+    expect(container.textContent).toBe('12posts-label');
+  });
+
+  it('T3: followers and following are a second row of two linked cells', () => {
+    const { container } = render(
+      <FollowCounts
+        card
+        posts={POSTS}
+        likes={LIKES}
+        comments={COMMENTS}
+        followers={{ ...FOLLOWERS, href: '/perfil/seguidores', ariaLabel: 'f' }}
+        following={{ ...FOLLOWING, href: '/perfil/seguindo', ariaLabel: 'g' }}
+      />,
+    );
+    expect(rows(container)).toEqual([
+      ['posts-label', 'likes-label', 'comments-label'],
+      ['followers-label', 'following-label'],
+    ]);
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link.className).toContain('min-h-11');
+  });
+
+  it('T4: without the card the row is the shipped one and the totals are not drawn', () => {
+    const { container } = render(
+      <FollowCounts posts={POSTS} likes={LIKES} followers={FOLLOWERS} />,
+    );
+    expect(container.querySelector('[data-slot="profile-totals"]')).toBeNull();
+    expect(container.textContent).not.toContain('likes-label');
+  });
+});

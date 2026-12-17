@@ -383,6 +383,18 @@ describe('getAuthorCount - the four answers', () => {
     await expect(getAuthorCount(TARGET)).resolves.toEqual({ status: 'ok', count: 0 });
   });
 
+  it('C2b (12.11): likes and comments pass through when the API sends them, zero included', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(json({ count: 2, likes: 0, comments: 5 }, 200));
+    await expect(getAuthorCount(TARGET)).resolves.toStrictEqual({
+      status: 'ok',
+      count: 2,
+      likes: 0,
+      comments: 5,
+    });
+    vi.mocked(apiFetch).mockResolvedValue(json({ count: 2 }, 200));
+    await expect(getAuthorCount(TARGET)).resolves.toStrictEqual({ status: 'ok', count: 2 });
+  });
+
   it('C3: a 403 follow_required is locked', async () => {
     vi.mocked(apiFetch).mockResolvedValue(
       apiRefusal(403, 'FORBIDDEN', { access: 'follow_required' }),

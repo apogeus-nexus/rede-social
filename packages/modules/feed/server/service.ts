@@ -1179,8 +1179,10 @@ export async function countAuthorPosts(
   const target = await resolveAuthorGrid(ctx, membershipId, opts);
   const communitiesEnabled = await moduleFlags.isEnabled(ctx, 'communities');
   const rows = await withTenantTx(ctx, (tx) =>
-    tx.execute<{ n: number }>(sql`
-      select count(*)::int as n
+    tx.execute<{ n: number; likes: number; comments: number }>(sql`
+      select count(*)::int as n,
+             coalesce(sum(p.like_count), 0)::int as likes,
+             coalesce(sum(p.comment_count), 0)::int as comments
         from feed_posts p
         join memberships ms on ms.user_id = p.author_user_id
         left join public.communities c
@@ -1210,7 +1212,9 @@ export async function countAuthorPosts(
     'author posts counted',
   );
 
-  return { count };
+  // 12.11 (N8, T-12.11-16): what a person's publications received is told to that person only.
+  if (!target.isSelf) return { count };
+  return { count, likes: rows[0]?.likes ?? 0, comments: rows[0]?.comments ?? 0 };
 }
 
 /** Byte order, newest first, for the fixed-width ISO text and the lowercase uuid text (never a locale compare). */

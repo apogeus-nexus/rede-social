@@ -30,6 +30,11 @@ export interface FollowCountsProps {
   posts?: PostsCountCell;
   followers?: FollowCountCell;
   following?: FollowCountCell;
+  /** 12.11 (N8): likes and comments received, the own profile only. Drawn by the card, never as links. */
+  likes?: FollowCountCell;
+  comments?: FollowCountCell;
+  /** 12.11 (UI-D-1005): the own-profile totals card. Off keeps the hairline row. */
+  card?: boolean;
 }
 
 const CELL = 'flex flex-col items-center gap-1';
@@ -92,17 +97,53 @@ function Cell({ cell }: { cell: FollowCountCell }): ReactNode {
  * The prototype's `text-lg` and `gap-0.5` are normalised onto the standard scale (16/700 numerals,
  * `gap-1`), this block being new.
  */
-export function FollowCounts({ posts, followers, following }: FollowCountsProps) {
+export function FollowCounts({
+  posts,
+  followers,
+  following,
+  likes,
+  comments,
+  card = false,
+}: FollowCountsProps) {
+  const postsCell = posts ? (
+    posts.locked ? (
+      <LockedCell cell={posts} />
+    ) : (
+      <Cell cell={{ value: posts.value, label: posts.label }} />
+    )
+  ) : null;
+
+  // The card (UI-D-1005): what the publications received in the first row, the follow counts in a second one, because
+  // five cells in one row do not fit at 360px. A cell with no data is not drawn. The side margin is the host's.
+  if (card) {
+    const totals = [posts, likes, comments].filter(Boolean).length;
+    const follows = [followers, following].filter(Boolean).length;
+    return (
+      <div
+        data-slot="profile-totals"
+        className="flex flex-col gap-4 rounded-2xl border border-border bg-bg-secondary py-4"
+      >
+        {totals > 0 ? (
+          <div className={`grid ${COLUMNS[totals]}`}>
+            {postsCell}
+            {likes ? <Cell cell={{ value: likes.value, label: likes.label }} /> : null}
+            {comments ? <Cell cell={{ value: comments.value, label: comments.label }} /> : null}
+          </div>
+        ) : null}
+        {follows > 0 ? (
+          <div className={`grid ${COLUMNS[follows]}`}>
+            {followers ? <Cell cell={followers} /> : null}
+            {following ? <Cell cell={following} /> : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   const count = (posts ? 1 : 0) + (followers ? 1 : 0) + (following ? 1 : 0);
   return (
     <div className={`grid ${COLUMNS[count] ?? 'grid-cols-2'} border-y border-border py-4`}>
-      {posts ? (
-        posts.locked ? (
-          <LockedCell cell={posts} />
-        ) : (
-          <Cell cell={{ value: posts.value, label: posts.label }} />
-        )
-      ) : null}
+      {postsCell}
       {followers ? <Cell cell={followers} /> : null}
       {following ? <Cell cell={following} /> : null}
     </div>

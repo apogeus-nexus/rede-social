@@ -188,7 +188,15 @@ export type FeedAuthorParams = z.infer<typeof feedAuthorParamsSchema>;
  * request keeps one statement; `.strict()` so no other key ever rides it. Read in a quiescent state the two always agree;
  * a post created between the two reads can make them differ by one for that instant only.
  */
-export const feedAuthorCountSchema = z.object({ count: z.number().int().min(0) }).strict();
+export const feedAuthorCountSchema = z
+  .object({
+    count: z.number().int().min(0),
+    // 12.11 (N8, UI-D-1005): answered only to the author about themself, over the same rows as `count`. Optional so a
+    // new web reads an older API, and absent is "not told", never 0.
+    likes: z.number().int().min(0).optional(),
+    comments: z.number().int().min(0).optional(),
+  })
+  .strict();
 export type FeedAuthorCount = z.infer<typeof feedAuthorCountSchema>;
 
 /**

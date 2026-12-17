@@ -38,14 +38,15 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe('OwnPostsCount', () => {
-  it('O1: an answered count is ONE centred cell in the one-column row chrome', async () => {
+  it('O1: an answered count with no totals is ONE centred cell in the card (an older API)', async () => {
     getAuthorCount.mockResolvedValue({ status: 'ok', count: 12 });
     const { container } = await renderData();
     expect(getAuthorCount).toHaveBeenCalledWith(ID);
-    const row = container.firstElementChild?.firstElementChild as HTMLElement;
+    const card = container.firstElementChild?.firstElementChild as HTMLElement;
+    expect(card.getAttribute('data-slot')).toBe('profile-totals');
+    expect(card.className).toContain('py-4');
+    const row = card.firstElementChild as HTMLElement;
     expect(row.className).toContain('grid-cols-1');
-    expect(row.className).toContain('border-y');
-    expect(row.className).toContain('py-4');
     expect(row.children).toHaveLength(1);
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText('Publicações')).toBeTruthy();
@@ -68,6 +69,18 @@ describe('OwnPostsCount', () => {
     expect(screen.getByText(/^12\s?mil$/)).toBeTruthy();
   });
 
+  it('O1b (tracer, 12.11): publications, likes and comments, singular and plural, a real zero shown', async () => {
+    getAuthorCount.mockResolvedValue({ status: 'ok', count: 2, likes: 1, comments: 0 });
+    const { container } = await renderData();
+    const row = container.querySelector('[data-slot="profile-totals"]')?.firstElementChild;
+    expect(Array.from(row?.children ?? []).map((cell) => cell.textContent)).toEqual([
+      '2Publicações',
+      '1Curtida',
+      '0Comentários',
+    ]);
+    expect(container.querySelector('a, button')).toBeNull();
+  });
+
   it.each(['locked', 'absent', 'error'])(
     'O4 (UIC-13): a %s read renders nothing at all',
     async (status) => {
@@ -78,16 +91,17 @@ describe('OwnPostsCount', () => {
     },
   );
 
-  it('O5 (UIC-08): the skeleton is one busy cell and never prints a 0', () => {
+  it('O5 (UIC-08): the skeleton is a busy card of three cells and never prints a 0', () => {
     const { container } = render(<OwnPostsCountSkeleton />);
     const row = container.firstElementChild as HTMLElement;
     expect(row.getAttribute('aria-busy')).toBe('true');
-    expect(row.className).toContain('grid-cols-1');
-    expect(row.children).toHaveLength(1);
+    expect(row.className).toContain('grid-cols-3');
+    expect(row.className).toContain('rounded-2xl');
+    expect(row.children).toHaveLength(3);
     expect(container.textContent).toBe('');
   });
 
-  it('O6: the wrapper streams the awaited half behind its own Suspense with the one-cell fallback', () => {
+  it('O6: the wrapper streams the awaited half behind its own Suspense with the card fallback', () => {
     const element = OwnPostsCount({ membershipId: ID }) as ReactElement<{
       fallback: ReactElement;
     }>;

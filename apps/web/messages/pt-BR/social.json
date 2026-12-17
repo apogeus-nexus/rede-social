@@ -36,6 +36,8 @@
     "counts": {
       "posts": "{count, plural, =0 {Publicações} one {Publicação} other {Publicações}}",
       "postsLocked": "Publicações, bloqueado. Siga para ver.",
+      "likes": "{count, plural, =0 {Curtidas} one {Curtida} other {Curtidas}}",
+      "comments": "{count, plural, =0 {Comentários} one {Comentário} other {Comentários}}",
       "followers": "{count, plural, =0 {Seguidores} one {Seguidor} other {Seguidores}}",
       "following": "Seguindo",
       "error": "Não foi possível carregar os seguidores.",

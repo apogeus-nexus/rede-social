@@ -315,6 +315,18 @@ describe('feedAuthorCountSchema and feedAuthorParamsSchema (GRID-14)', () => {
     expect(feedAuthorCountSchema.safeParse({ count: 1, total: 1 }).success).toBe(false);
   });
 
+  it('3b. 12.11: likes and comments are optional non-negative integers; absent stays absent', () => {
+    expect(feedAuthorCountSchema.parse({ count: 1, likes: 0, comments: 7 })).toEqual({
+      count: 1,
+      likes: 0,
+      comments: 7,
+    });
+    expect(feedAuthorCountSchema.parse({ count: 1 })).toEqual({ count: 1 });
+    expect(feedAuthorCountSchema.safeParse({ count: 1, likes: -1 }).success).toBe(false);
+    expect(feedAuthorCountSchema.safeParse({ count: 1, comments: 1.5 }).success).toBe(false);
+    expect(feedAuthorCountSchema.safeParse({ count: 1, likes: null }).success).toBe(false);
+  });
+
   it('4. the params are a strict uuid: whitespace, braces and a non-ASCII digit fail', () => {
     expect(feedAuthorParamsSchema.safeParse({ membershipId: UUID }).success).toBe(true);
     expect(feedAuthorParamsSchema.safeParse({ membershipId: '' }).success).toBe(false);
