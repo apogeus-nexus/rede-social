@@ -5,12 +5,12 @@ current_phase_name: Ajustes de tela
 current_plan: 8
 status: verifying
 stopped_at: Phase 12.11 live in production, owner test pending
-last_updated: "2026-12-17T18:09:29.642Z"
+last_updated: "2026-12-18T14:59:53.406Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 12.11 execution started
-state_head: 088d496eadb715a6f10f0a5b3e72943cdbf4de00
+state_head: 7133981298e0892f1b901f555bc6cff496e8a0db
 progress:
-  total_phases: 42
+  total_phases: 43
   completed_phases: 0
   total_plans: 602
   completed_plans: 574
@@ -1486,6 +1486,7 @@ None yet.
 - Phase 12.9 inserted after Phase 12.8: Banner configurável no topo do Explorar: um por tenant, imagem + texto + botão (rótulo e link externo ou interno), pedido do dono em 2026-12-10
 - Phase 12.10 inserted after Phase 12.9: Botão de redirecionamento em posts e stories (post como o banner da 12.9; story com texto e URL escolhidos pelo admin)
 - Phase 12.11 inserted after Phase 12.10: Ajustes de tela do pedido de 15/12/2026 (A2, A3, A6 a A19 sem A4/A5, N8); prazo do dono: 2 dias (URGENT)
+- Phase 12.12 inserted after Phase 12.11: Vídeos do canal do YouTube do cliente: import from the tenant's own channel, embed only; Shorts to Reels, long videos to a home filter option; replaces the Podcasts row of the December schedule (owner, 2026-12-18)
 
 ## Deferred Items
 
