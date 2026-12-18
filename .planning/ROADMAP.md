@@ -62,6 +62,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 12.9: Banner configurável no topo do Explorar (INSERTED)** - The tenant admin sets one banner (image, text, and a button with its own label and link, external or inside the app) that members see at the top of Explorar; off or empty, Explorar is unchanged
 - [ ] **Phase 12.10: Botão de redirecionamento em posts e stories (INSERTED)** - The tenant admin adds a redirect button to a post (own label and a destination, external https link or app page, like the Explorar banner of 12.9) and to a story (text and URL the admin chooses); members tap it and land on the destination; no button, nothing changes
 - [ ] **Phase 12.11: Ajustes de tela (INSERTED)** - The screen changes of the 2026-12-15 change request: top and menu, Explorar on its own page, Mensagens, Eventos and Perfil (timebox 2 days)
+- [ ] **Phase 12.12: Vídeos do canal do YouTube do cliente (INSERTED)** - The tenant imports videos from its own YouTube channel and the app only embeds them (views keep counting on the channel, nothing is hosted); a Short goes to Reels, a long video goes to one of the home filter options (Cursos, Podcasts, Eventos, Lives); carries the filter row under the stories (A5)
 - [ ] **Phase 13: App nativo iOS e Android por tenant (white-label)** - Post-MVP, additive: each tenant gets its own native iOS and Android app (stage 1: a native shell around the web's own screens), fixed to the tenant's host, with every feature of the web app (member area and tenant admin), native push and links that open the app; the web, the PWA and the API stay as they are for a browser
 
 **MVP scope** (user decision 2026-09-25): the MVP is the pilot going live, closed by the go-live gate (D-344, 2026-10-01: Phase 8 runs the full gate, and the MVP is declared closed at 08.1's exit gate). It covers Phases 1-8 and their decimal insertions (01.1, 05.1, 05.2, 05.3). The "Rede social" module (Phases 9-11) is V2 scope promoted into this milestone; it is post-MVP, runs after Phase 8, and no MVP phase may depend on it.
@@ -2701,6 +2702,20 @@ Plans:
 - Every database command carries `--local`; no install, no push, no deploy, no co-author trailer
 - Plans 07 and 08 come last on purpose: leaving them out strands no other slice
 
+### Phase 12.12: Vídeos do canal do YouTube do cliente (INSERTED)
+
+**Goal:** O tenant importa vídeos do próprio canal do YouTube e o app só embeda o vídeo na tela: a visualização continua contando no canal e a plataforma não hospeda nada. Um YouTube Short importado vai para o Reels; um vídeo longo vai para uma das opções de conteúdo do filtro da tela inicial (Tudo, Cursos, Podcasts, Eventos, Lives; "Podcasts" foi só uma sugestão de nome). Substitui a linha "Podcasts" do cronograma de dezembro (N3: episódios com player de áudio e barra de progresso) e leva junto o A5, a fila de filtros abaixo dos stories.
+**Requirements**: TBD (to be written in `/gsd-discuss-phase 12.12`)
+**Depends on:** Phase 05.3 (Reels), Phase 08.3 (lives and courses already embed YouTube), Phase 05 (feed), Phase 12.11 (A5 was left out of it on purpose, "ships with the podcasts")
+**Source:** the owner's message of 2026-12-18 and row "Podcasts" (28/12) of the schedule page "Cronograma das mudanças do app" (https://claude.ai/artifact/6i6hz2sVRvBrGG9UYpR6iU); the request's items A5 and N3 (`mudancas-do-aplicativo.docx`, repo root, never committed)
+**Timebox (schedule page):** 28/12 for the build, test and publish on 29/12
+**UI hint**: yes
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 12.12 to break down)
+
 ### Phase 13: App nativo iOS e Android por tenant (white-label)
 
 **Goal**: Each tenant gets its own native iOS and Android app (own store listing, name, icon and bundle id), built from one codebase and fixed to that tenant's host. Stage 1 (this phase) is a native shell that opens the tenant's existing web screens and adds the native layer around them. Members and the tenant's staff find in it every feature of the web app, against the same API, with native push. Stage 2 (screens rebuilt 100% natively) is a later phase.
@@ -2831,6 +2846,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
 | 12.11. Ajustes de tela (INSERTED) | 8/8 | In Progress|  |
+| 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 0/0 | Not started|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---
