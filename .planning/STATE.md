@@ -4,11 +4,11 @@ current_phase: "12.11"
 current_phase_name: Ajustes de tela
 current_plan: 8
 status: verifying
-stopped_at: Phase 12.11 live in production, owner test pending
-last_updated: "2026-12-18T14:59:53.406Z"
+stopped_at: Phase 12.12 UI-SPEC approved (checker 5 PASS, 2 FLAG; sketch 032 picked, not written)
+last_updated: "2026-12-18T21:02:51.201Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 12.11 execution started
-state_head: 7133981298e0892f1b901f555bc6cff496e8a0db
+state_head: 0456b27a16bc2edccb8cf7c4bd4b35a19831ac65
 progress:
   total_phases: 43
   completed_phases: 0
@@ -1498,6 +1498,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T18:09:29.229Z
-Stopped at: Completed 12.11-08-PLAN.md
-Resume file: None
+Last session: 2026-12-18T21:02:49.848Z
+Stopped at: Phase 12.12 UI-SPEC approved (checker 5 PASS, 2 FLAG; sketch 032 picked, not written)
+Resume file: .planning/phases/12.12-videos-do-canal-do-youtube-do-cliente/12.12-UI-SPEC.md
