@@ -118,12 +118,22 @@ describe('Módulos page - the profile_form row (UI-D-594)', () => {
   it('lists Formulário de perfil with the catalog name and description, after Pagamentos', async () => {
     const { rows } = await togglesProps();
     const keys = rows.map((row) => row.key);
-    expect(keys.at(-1)).toBe('profile_form');
+    // 12.12-01 (D-1001) appends `videos` after it, so `profile_form` is the one before last.
+    expect(keys.at(-2)).toBe('profile_form');
     expect(keys.indexOf('profile_form')).toBeGreaterThan(keys.indexOf('payments'));
     const row = rows.find((candidate) => candidate.key === 'profile_form');
     expect(row?.name).toBe('Formulário de perfil');
     expect(row?.description).toBe(
       'O admin monta perguntas que os membros respondem para completar o perfil. Perguntas obrigatórias seguram o acesso até serem respondidas.',
+    );
+  });
+
+  it('12.12-01: lists Vídeos do YouTube last, with the catalog name and description (D-1001)', async () => {
+    const { rows } = await togglesProps();
+    expect(rows.at(-1)?.key).toBe('videos');
+    expect(rows.at(-1)?.name).toBe('Vídeos do YouTube');
+    expect(rows.at(-1)?.description).toBe(
+      'Importe vídeos do canal do YouTube e mostre na lista de Vídeos, em aulas, lives e eventos; um Short vira publicação no Reels',
     );
   });
 
