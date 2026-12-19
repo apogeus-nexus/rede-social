@@ -778,7 +778,7 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [x] **VID-16**: the admin can list, read, edit (title and description) and soft-delete a library video; the kind is fixed after saving *(D-991, D-998)*
 - [x] **VID-17**: `PUT /v1/videos/manage/{id}/destinations` sets the Section flag and the lesson, live and event links in one transaction, validating each target in the tenant, and returns a `gated` flag per target; `GET /v1/videos/manage/targets` lists the choices for the pickers *(D-992, D-994)*
 - [x] **VID-18**: at most one long video in the Section is `featured` per tenant (a partial unique index) and featuring one clears the previous one in the same statement *(D-997)*
-- [ ] **VID-19**: removing a video deletes its links so a lesson, live or event returns to its own empty video state, and removing a Short is the post's own delete *(D-992, D-999)*
+- [x] **VID-19**: removing a video deletes its links so a lesson, live or event returns to its own empty video state, and removing a Short is the post's own delete *(D-992, D-999)*
 - [x] **VID-20**: `GET /v1/videos` lists Section videos newest first on a keyset cursor and `GET /v1/videos/{id}` answers 404 for a video not in the Section; neither returns a destination-only video *(D-995)*
 - [x] **VID-21**: `GET /v1/videos/home` returns whether the viewer sees at least one Section video and the featured card, every key optional *(D-996, D-997)*
 - [ ] **VID-22**: a lesson with a linked YouTube video returns the card only through the lesson's own access gate, never for a locked lesson, and writes no progress; the course outline marks such a lesson as having a video *(D-992, D-993, D-994)*
@@ -792,7 +792,7 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [ ] **VID-30**: the pills row (Tudo, Cursos, Vídeos, Eventos, Lives) renders on `/inicio` only, per module flag and permission, is absent when only Tudo remains, and does not shift the first post *(D-996, UI-D-1006..UI-D-1010)*
 - [ ] **VID-31**: the featured video card renders the one featured long video, with the unavailable variant, and takes no space when none is featured *(D-997, UI-D-1011..UI-D-1013)*
 - [x] **VID-32**: `/videos` and `/videos/{id}` render the Section with loading, empty, error and offline states and answer not-found while the module is off *(D-995, UI-D-1014..UI-D-1021)*
-- [ ] **VID-33**: the admin management screens (list, import, edit, remove) render per the UI contract behind three entries (a Configurações row, a profile-menu row and a `/videos` header button) and no `/criar` entry *(D-991, UI-D-1035..UI-D-1049)*
+- [x] **VID-33**: the admin management screens (list, import, edit, remove) render per the UI contract behind three entries (a Configurações row, a profile-menu row and a `/videos` header button) and no `/criar` entry *(D-991, UI-D-1035..UI-D-1049)*
 - [x] **VID-34**: the gated-destination notice appears under a chosen destination that is paid, locked or ticketed and never blocks saving *(D-994, UI-D-1044)*
 - [ ] **VID-35**: every new string is a pt-BR catalog key, the nine new catalog files assemble without a collision, an empty value, an escape or an ordering dependence, and `scripts/check-ui-literals.sh` passes *(PWA-03)*
 - [ ] **VID-36**: the CSP end-to-end proves `i.ytimg.com` images and the `youtube-nocookie.com` frame under `enforce` with no violation *(UI-D-1052)*
@@ -1759,7 +1759,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-16 | Phase 12.12 (plan 04) | Complete |
 | VID-17 | Phase 12.12 (plan 05) | Complete |
 | VID-18 | Phase 12.12 (plan 05) | Complete |
-| VID-19 | Phase 12.12 (plans 04, 12) | Pending |
+| VID-19 | Phase 12.12 (plans 04, 12) | Complete |
 | VID-20 | Phase 12.12 (plan 05) | Complete |
 | VID-21 | Phase 12.12 (plan 05) | Complete |
 | VID-22 | Phase 12.12 (plans 07, 13) | Pending |
@@ -1773,7 +1773,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-30 | Phase 12.12 (plan 14) | Pending |
 | VID-31 | Phase 12.12 (plan 14) | Pending |
 | VID-32 | Phase 12.12 (plan 10) | Complete |
-| VID-33 | Phase 12.12 (plans 11, 12) | Pending |
+| VID-33 | Phase 12.12 (plans 11, 12) | Complete |
 | VID-34 | Phase 12.12 (plan 11) | Complete |
 | VID-35 | Phase 12.12 (plan 16) | Pending |
 | VID-36 | Phase 12.12 (plan 16) | Pending |
