@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.12"
 current_phase_name: Vídeos do canal do YouTube do cliente
-current_plan: 3
+current_plan: 3 done (01, 02, 09, 03 done; next in wave order 07, 08, then 04)
 status: executing
-stopped_at: Completed 12.12-02-PLAN.md
-last_updated: "2026-12-19T12:10:00.932Z"
+stopped_at: Completed 12.12-03-PLAN.md
+last_updated: "2026-12-19T12:22:10.946Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 12.12 execution started
-state_head: 9b2b1edc9cf746a26ea82fbd72001fba76043243
+state_head: a6664a49868e996507781d69abad7a655e89d537
 progress:
   total_phases: 43
   completed_phases: 0
   total_plans: 618
-  completed_plans: 577
+  completed_plans: 578
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.12 (Vídeos do canal do YouTube do cliente) — EXECUTING
-Current Plan: 3 (01, 02 and 09 done)
+Current Plan: 03 done (01, 02, 09, 03 done)
 Total Plans in Phase: 16
-Plan: 3 of 16 (next: 03; 01, 02, 09 done)
+Plan: 4 of 16 done (next in wave order: 07, 08, then 04)
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 12.12 execution started
 
@@ -476,6 +476,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.12 P01 | 9 min | 3 tasks | 29 files |
 | Phase 12.12 P09 | 10 min | 3 tasks | 20 files |
 | Phase 12.12 P02 | 22min | 4 tasks | 24 files |
+| Phase 12.12 P03 | 6 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -1346,6 +1347,7 @@ Recent decisions affecting current work:
 - [Phase 12.12]: 12.12-01: videos stays out of REAL_TENANT_DEFAULT_MODULES until plan 02's migration widens tenant_modules_key_chk; read body key is url; a youtube post degrades to no media in the web until plan 10
 - [Phase 12.12]: 12.12-09: embed-mode YouTubePlayer stays outside the one-frame registry (only facades claim the slot); the viewer's Tentar de novo is offered once in total — two embeds on one page must both attach; plan test 8 reads one retry
 - [Phase 12.12]: 12.12-02: build the YouTube library as kernel tables youtube_videos and youtube_video_links with module key videos and media kind youtube (Igor, 2026-12-19)
+- [Phase 12.12]: 12.12-03: a refused limiter attempt on a recheck answers unchanged (no claim, no request); only a link read throws RATE_LIMITED. A member claim whose read is could_not_read spends the 300 s cooldown and writes nothing.
 
 ### Pending Todos
 
@@ -1504,6 +1506,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-19T12:10:00.518Z
-Stopped at: Completed 12.12-02-PLAN.md
+Last session: 2026-12-19T12:22:10.522Z
+Stopped at: Completed 12.12-03-PLAN.md
 Resume file: None

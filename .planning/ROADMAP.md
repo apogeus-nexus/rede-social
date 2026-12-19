@@ -2721,7 +2721,7 @@ Plans:
 
 **Cut order if the timebox forces it** (each is independent of the rest): plan 15 (the Reels stage) first, then plan 13 (the lesson, live and event blocks), then plan 14 (the pills row and the featured card). A cut plan's id leaves plan 16's `depends_on` and its spec is not registered.
 
-**Plans:** 3/16 plans executed
+**Plans:** 4/16 plans executed
 
 Plans:
 
@@ -2736,7 +2736,7 @@ Plans:
 
 **Wave 3** *(blocked on 12.12-01 and 12.12-02)*
 
-- [ ] 12.12-03-PLAN.md — The kernel reader: the oEmbed read, the Short suggestion, the availability re-check and the registration helper (VID-09, VID-10, VID-11)
+- [x] 12.12-03-PLAN.md — The kernel reader: the oEmbed read, the Short suggestion, the availability re-check and the registration helper (VID-09, VID-10, VID-11)
 - [ ] 12.12-07-PLAN.md — A lesson and a live recording served from YouTube through their own gate, with the lesson concluded only by the member's button (VID-22, VID-23)
 - [ ] 12.12-08-PLAN.md — An event served from YouTube through the event read, and the admin edit read (VID-24)
 
@@ -2914,7 +2914,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
 | 12.11. Ajustes de tela (INSERTED) | 8/8 | In Progress|  |
-| 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 3/16 | In Progress|  |
+| 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 4/16 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---
