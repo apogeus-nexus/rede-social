@@ -6,7 +6,13 @@ import { useEffect, useState } from 'react';
 import { YouTubeCover } from './YouTubeCover';
 import { youtubeEmbedUrl } from './youtube-embed';
 
+/** RED-phase stub (12.12-09 task 2): the test hook for the per-page ask set; GREEN gives it a body. */
+export function resetRecheckAsked(): void {}
+
 export interface YouTubePlayerProps {
+  /** RED-phase stub prop (task 2): a server-flagged video. */
+  unavailable?: boolean;
+  onUnavailable?: () => void;
   /** The stored id: it must pass `YOUTUBE_VIDEO_ID_RE` before any frame or image exists. */
   videoId: string;
   /** The video's title, passed to the frame unchanged. */
