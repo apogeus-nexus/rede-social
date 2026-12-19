@@ -781,9 +781,9 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [x] **VID-19**: removing a video deletes its links so a lesson, live or event returns to its own empty video state, and removing a Short is the post's own delete *(D-992, D-999)*
 - [x] **VID-20**: `GET /v1/videos` lists Section videos newest first on a keyset cursor and `GET /v1/videos/{id}` answers 404 for a video not in the Section; neither returns a destination-only video *(D-995)*
 - [x] **VID-21**: `GET /v1/videos/home` returns whether the viewer sees at least one Section video and the featured card, every key optional *(D-996, D-997)*
-- [ ] **VID-22**: a lesson with a linked YouTube video returns the card only through the lesson's own access gate, never for a locked lesson, and writes no progress; the course outline marks such a lesson as having a video *(D-992, D-993, D-994)*
-- [ ] **VID-23**: a live's recording served from YouTube is returned only to a viewer who passes the live's own gate, and a locked live exposes no id *(D-992, D-994)*
-- [ ] **VID-24**: an event's YouTube video is returned with the event detail to whoever the event read admits *(D-992, D-994)*
+- [x] **VID-22**: a lesson with a linked YouTube video returns the card only through the lesson's own access gate, never for a locked lesson, and writes no progress; the course outline marks such a lesson as having a video *(D-992, D-993, D-994)*
+- [x] **VID-23**: a live's recording served from YouTube is returned only to a viewer who passes the live's own gate, and a locked live exposes no id *(D-992, D-994)*
+- [x] **VID-24**: an event's YouTube video is returned with the event detail to whoever the event read admits *(D-992, D-994)*
 - [x] **VID-25**: a Short renders without error wherever a video post renders (feed card, post page, Reels, search, the profile grid tile, pins, the notification, the share, the admin edit and delete), and an unknown `mediaKind` degrades to a post without media instead of crashing *(D-999)*
 - [x] **VID-26**: `GET /v1/feed?media=video` returns ready hosted videos and Shorts in one newest-first keyset order, served by an index proven by an EXPLAIN assertion in pgTAP *(D-999)*
 - [x] **VID-27**: Reels plays a Short in an iframe with nothing drawn in front of the YouTube player, starting muted, looping, with one iframe mounted at a time, and the page's own bar, rail and gestures kept outside the player *(D-999, D-1002)*
@@ -1762,9 +1762,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-19 | Phase 12.12 (plans 04, 12) | Complete |
 | VID-20 | Phase 12.12 (plan 05) | Complete |
 | VID-21 | Phase 12.12 (plan 05) | Complete |
-| VID-22 | Phase 12.12 (plans 07, 13) | Pending |
-| VID-23 | Phase 12.12 (plans 07, 13) | Pending |
-| VID-24 | Phase 12.12 (plans 08, 13) | Pending |
+| VID-22 | Phase 12.12 (plans 07, 13) | Complete |
+| VID-23 | Phase 12.12 (plans 07, 13) | Complete |
+| VID-24 | Phase 12.12 (plans 08, 13) | Complete |
 | VID-25 | Phase 12.12 (plans 06, 10) | Complete |
 | VID-26 | Phase 12.12 (plan 06) | Complete |
 | VID-27 | Phase 12.12 (plan 15) | Complete |
