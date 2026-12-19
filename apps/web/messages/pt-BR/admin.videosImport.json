@@ -1,0 +1,50 @@
+{
+  "admin": {
+    "videosImport": {
+      "title": "Importar do YouTube",
+      "cards": {
+        "link": "Link do vídeo",
+        "kind": "Tipo",
+        "details": "Detalhes"
+      },
+      "link": {
+        "label": "Link do vídeo do YouTube",
+        "placeholder": "https://youtu.be/…",
+        "helper": "Cole o endereço de um vídeo do canal da sua comunidade. Vale o link de um Short também.",
+        "search": "Buscar vídeo",
+        "searching": "Buscando…"
+      },
+      "preview": {
+        "channel": "Canal: {name}",
+        "couldNotRead": "Não foi possível ler o título agora. Digite o título abaixo.",
+        "duplicate": "Este vídeo já foi importado.",
+        "open": "Abrir"
+      },
+      "refusal": {
+        "invalid": "Esse link não é de um vídeo do YouTube. Cole o endereço de um vídeo (youtube.com/watch, youtu.be ou youtube.com/shorts).",
+        "notFound": "Não encontramos esse vídeo no YouTube. Confira o link e tente de novo.",
+        "embeddingOff": "Este vídeo é privado ou não permite incorporação. No YouTube Studio, deixe-o público ou não listado e ative “Permitir incorporação”."
+      },
+      "kind": {
+        "long": "Vídeo longo",
+        "short": "Short",
+        "suggested": "Sugerido",
+        "helperLong": "Aparece onde você escolher abaixo.",
+        "helperShort": "Vira uma publicação no Início e no Reels.",
+        "longOnly": "Este vídeo será importado como vídeo longo."
+      },
+      "actions": {
+        "submit": "Importar vídeo",
+        "submitting": "Importando…",
+        "cancel": "Cancelar"
+      },
+      "offline": "Conecte-se para importar vídeos.",
+      "toast": {
+        "imported": "Vídeo importado."
+      },
+      "errors": {
+        "import": "Não foi possível importar o vídeo. Tente novamente."
+      }
+    }
+  }
+}

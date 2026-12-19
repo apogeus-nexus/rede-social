@@ -1,0 +1,69 @@
+{
+  "admin": {
+    "videosForm": {
+      "title": {
+        "label": "Título",
+        "counter": "{n}/{max}",
+        "required": "Escreva o título do vídeo.",
+        "tooLong": "O título pode ter até 100 caracteres."
+      },
+      "description": {
+        "label": "Descrição (opcional)",
+        "tooLong": "A descrição pode ter até 1000 caracteres."
+      },
+      "caption": {
+        "label": "Legenda (opcional)"
+      },
+      "community": {
+        "label": "Comunidade (opcional)",
+        "none": "Nenhuma",
+        "sheetTitle": "Comunidade",
+        "row": "Escolher {name}",
+        "open": "Escolher comunidade"
+      },
+      "destinations": {
+        "title": "Onde aparece",
+        "none": "Escolha pelo menos um lugar para o vídeo aparecer.",
+        "section": {
+          "label": "Seção Vídeos",
+          "helper": "Aparece na lista de Vídeos para todos os membros."
+        },
+        "lesson": {
+          "label": "Aula de um curso",
+          "add": "Adicionar aula"
+        },
+        "live": {
+          "label": "Gravação de uma live",
+          "add": "Adicionar live"
+        },
+        "event": {
+          "label": "Vídeo de um evento",
+          "add": "Adicionar evento"
+        },
+        "remove": "Tirar de {name}",
+        "hasVideo": "tem vídeo",
+        "replace": {
+          "title": "Esta aula já tem um vídeo enviado",
+          "body": "O vídeo do YouTube passa a ser o da aula. O arquivo enviado fica guardado, mas sem uso.",
+          "confirm": "Usar o vídeo do YouTube",
+          "cancel": "Cancelar"
+        }
+      },
+      "picker": {
+        "titleLesson": "Escolher aula",
+        "titleLive": "Escolher live",
+        "titleEvent": "Escolher evento",
+        "search": "Buscar pelo nome",
+        "loading": "Carregando a lista",
+        "emptyTitle": "Nada por aqui",
+        "emptyBody": "Não encontramos nada com esse nome.",
+        "error": "Não foi possível carregar a lista.",
+        "retry": "Tentar novamente",
+        "selected": "Selecionado"
+      },
+      "gated": {
+        "notice": "Este conteúdo é restrito, mas o vídeo do YouTube é tão público quanto estiver no YouTube: quem souber o endereço assiste fora do app. Para conteúdo pago, use um vídeo “não listado”."
+      }
+    }
+  }
+}
