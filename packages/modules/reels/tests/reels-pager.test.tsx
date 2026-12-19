@@ -895,3 +895,312 @@ describe('ReelsPager — only the pointer that started a gesture decides it (WR-
     ]);
   });
 });
+
+/* ── A Short's page (12.12-15, VID-27; D-1002, UI-D-1028, UI-D-1030) ─────────────────────────────── */
+
+describe('ReelsPager — a Short page: nothing in front of the player (D-1002, T-12.12-86, T-12.12-90)', () => {
+  /** The stage the pager measures: the column, as happy-dom (which lays nothing out) cannot. */
+  const size = { width: 360, height: 740, offsetLeft: 0, offsetTop: 0, offsetHeight: 740 };
+  const saved: Record<string, PropertyDescriptor | undefined> = {};
+  const KEYS = ['clientWidth', 'clientHeight', 'offsetLeft', 'offsetTop', 'offsetHeight'] as const;
+
+  function stubStage(over: Partial<typeof size> = {}) {
+    Object.assign(
+      size,
+      { width: 360, height: 740, offsetLeft: 0, offsetTop: 0, offsetHeight: 740 },
+      over,
+    );
+    const own = (el: HTMLElement) => el.getAttribute('data-testid') === 'reels-column';
+    const root = (el: HTMLElement) => el.getAttribute('data-testid') === 'reels-pager';
+    const pick = (key: (typeof KEYS)[number], el: HTMLElement): number => {
+      if (own(el)) {
+        return {
+          clientWidth: size.width,
+          clientHeight: size.height,
+          offsetLeft: size.offsetLeft,
+          offsetTop: size.offsetTop,
+          offsetHeight: size.offsetHeight,
+        }[key];
+      }
+      if (root(el) && key === 'clientHeight') return 800;
+      return 0;
+    };
+    for (const key of KEYS) {
+      saved[key] = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
+      Object.defineProperty(HTMLElement.prototype, key, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return pick(key, this);
+        },
+      });
+    }
+  }
+
+  afterEach(() => {
+    for (const key of KEYS) {
+      const original = saved[key];
+      if (original) Object.defineProperty(HTMLElement.prototype, key, original);
+      else Reflect.deleteProperty(HTMLElement.prototype, key);
+    }
+  });
+
+  const GEOMETRY = {
+    box: { left: 51, top: 52, width: 258, height: 459 },
+    bar: { left: 0, top: 511, width: 360, height: 92, maxHeight: 132 },
+  };
+  const shortLayout = vi.fn((_stage: unknown) => GEOMETRY);
+
+  /** p0 is a Short, p1 a hosted video, p2 a Short. */
+  const mixed = (): ReelsPagerItem[] => [
+    { id: 'p0', authorName: 'author-0', kind: 'short' },
+    { id: 'p1', authorName: 'author-1' },
+    { id: 'p2', authorName: 'author-2', kind: 'short' },
+  ];
+  const shortProps = (over: Partial<ReelsPagerProps> = {}) =>
+    baseProps({
+      items: mixed(),
+      shortLayout,
+      topShort: (where: 'strip' | 'side') => (
+        <button type="button" data-testid={`top-short-${where}`}>
+          lanes
+        </button>
+      ),
+      showPlayBadge: true,
+      showSpinner: true,
+      ...over,
+    });
+
+  /** The names of every pointer, touch, mouse or click handler React attached to `root` or below. */
+  function handlerNames(root: Element): string[] {
+    const names: string[] = [];
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      const key = Object.keys(el).find((k) => k.startsWith('__reactProps'));
+      const props = key ? ((el as unknown as Record<string, object>)[key] ?? {}) : {};
+      for (const name of Object.keys(props)) {
+        if (/^on(Pointer|Touch|Mouse|Click|ContextMenu|Drag|Wheel|Key)/.test(name))
+          names.push(name);
+      }
+    }
+    return names;
+  }
+
+  beforeEach(() => {
+    shortLayout.mockClear();
+    stubStage();
+  });
+
+  it('draws no veil, no tap surface, no badge, no spinner, no pause control and no sound button over a Short, and every one of them over a hosted page in the same pager', () => {
+    const { unmount } = render(<ReelsPager {...shortProps({ index: 0 })} />);
+    const shortPage = document.querySelector('[data-reel-page="0"]') as HTMLElement;
+    const hostedPage = document.querySelector('[data-reel-page="1"]') as HTMLElement;
+    const veils = (page: HTMLElement) =>
+      [...page.querySelectorAll('span[aria-hidden]')].filter((el) =>
+        (el as HTMLElement).style.background.includes('linear-gradient'),
+      );
+    expect(veils(shortPage)).toHaveLength(0);
+    expect(veils(hostedPage)).toHaveLength(1);
+    // The current Short: no centre badge, no spinner, no `top` node (the sound button), no sr-only pause.
+    expect(screen.queryByTestId('reels-play-badge')).toBeNull();
+    expect(screen.queryByTestId('reels-spinner')).toBeNull();
+    expect(screen.queryByTestId('top-node')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'pause-label' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'play-label' })).toBeNull();
+    unmount();
+
+    // The same pager with the hosted page current: all of them are back.
+    render(<ReelsPager {...shortProps({ index: 1 })} />);
+    expect(screen.getByTestId('reels-play-badge')).toBeInTheDocument();
+    expect(screen.getByTestId('reels-spinner')).toBeInTheDocument();
+    expect(screen.getByTestId('top-node')).toBeInTheDocument();
+    expect(screen.queryByTestId('top-short-strip')).toBeNull();
+    expect(screen.getByRole('button', { name: 'pause-label' })).toBeInTheDocument();
+  });
+
+  it('no desktop play/pause and no full-screen button over a Short, and both over a hosted page', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('min-width'),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      })),
+    );
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    try {
+      const labels = { ...LABELS, fullscreen: 'full-label', exitFullscreen: 'exit-full-label' };
+      const { unmount } = render(<ReelsPager {...shortProps({ index: 0, labels })} />);
+      expect(screen.queryByTestId('reels-player-toggle')).toBeNull();
+      expect(screen.queryByTestId('reels-fullscreen')).toBeNull();
+      unmount();
+      render(<ReelsPager {...shortProps({ index: 1, labels })} />);
+      expect(screen.getByTestId('reels-player-toggle')).toBeInTheDocument();
+      expect(screen.getByTestId('reels-fullscreen')).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenEnabled');
+    }
+  });
+
+  it('the tap, the double tap and the hold on a Short do nothing; the same gestures on the hosted page act', () => {
+    render(<Harness {...shortProps()} />);
+    const box = document.querySelector('[data-reel-short-box]') as HTMLElement;
+    tap(box);
+    flushTimers();
+    tap(box);
+    tap(box);
+    flushTimers();
+    fireEvent.pointerDown(box, {
+      clientX: 150,
+      clientY: 300,
+      pointerId: 1,
+      isPrimary: true,
+      pointerType: 'touch',
+    });
+    flushTimers(600);
+    fireEvent.pointerUp(box, {
+      clientX: 150,
+      clientY: 300,
+      pointerId: 1,
+      isPrimary: true,
+      pointerType: 'touch',
+    });
+    flushTimers();
+    expect(events).toEqual([]);
+  });
+
+  it('the media box carries the approved geometry, one box per Short page, and no handler of the app on it or below it', () => {
+    render(<ReelsPager {...shortProps()} />);
+    expect(shortLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ width: 360, height: 740, desktop: false }),
+    );
+    const boxes = document.querySelectorAll('[data-reel-short-box]');
+    expect(boxes).toHaveLength(2); // p0 and p2; the hosted page has none
+    const box = boxes[0] as HTMLElement;
+    expect(box.style.left).toBe('51px');
+    expect(box.style.top).toBe('52px');
+    expect(box.style.width).toBe('258px');
+    expect(box.style.height).toBe('459px');
+    expect(handlerNames(box)).toEqual([]);
+    // The hosted page's media layer keeps its tap surface.
+    const hosted = document.querySelector('[data-reel-page="1"]') as HTMLElement;
+    expect(handlerNames(hosted).length).toBeGreaterThan(0);
+  });
+
+  it('the keys, the wheel and the lane steps still page a Short; Space and M are inert on it', () => {
+    const { unmount } = render(<Harness {...shortProps()} />);
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(events).toEqual([
+      ['activate', 1],
+      ['index', 1],
+    ]);
+    unmount();
+    events = [];
+
+    render(<ReelsPager {...shortProps({ index: 0 })} />);
+    fireEvent.keyDown(window, { key: ' ' });
+    fireEvent.keyDown(window, { key: 'm' });
+    expect(events).toEqual([]);
+    // The wheel (one lock window) pages once.
+    fireEvent.wheel(pagerRoot(), { deltaY: REELS_WHEEL_THRESHOLD_PX + 10 });
+    expect(events).toEqual([
+      ['activate', 1],
+      ['index', 1],
+    ]);
+  });
+
+  it('a gesture that starts outside the box (the bar, the margin beside it, the strip above it) pages as before', () => {
+    render(<Harness {...shortProps()} />);
+    const bar = document.querySelector('[data-reels-bar-slot]') as HTMLElement;
+    expect(bar).not.toBeNull();
+    drag(bar, 0, -80);
+    expect(events).toEqual([
+      ['activate', 1],
+      ['index', 1],
+    ]);
+    events = [];
+    cleanup();
+
+    render(<Harness {...shortProps()} />);
+    drag(document.querySelector('[data-reel-page="0"]') as HTMLElement, 0, -80);
+    expect(events).toEqual([
+      ['activate', 1],
+      ['index', 1],
+    ]);
+  });
+
+  it("puts the bar under the box, hands it to the page's overlay, and gives a hosted page no bar slot", () => {
+    const renderOverlay = vi.fn(
+      (item: ReelsPagerItem, _state: { current: boolean; slots: ReelsPagerSlots }) => (
+        <span>{item.id}</span>
+      ),
+    );
+    render(<ReelsPager {...shortProps({ index: 0, renderOverlay })} />);
+    const bars = document.querySelectorAll('[data-reels-bar-slot]');
+    expect(bars).toHaveLength(2);
+    const bar = bars[0] as HTMLElement;
+    expect(bar.style.left).toBe('0px');
+    expect(bar.style.top).toBe('511px');
+    expect(bar.style.width).toBe('360px');
+    expect(bar.style.maxHeight).toBe('132px');
+    const last = (id: string) =>
+      renderOverlay.mock.calls.filter(([item]) => (item as ReelsPagerItem).id === id).at(-1)?.[1];
+    expect(last('p0')?.slots.bar).toBe(bar);
+    expect(last('p2')?.slots.bar).toBe(bars[1]);
+    // The hosted page's slots keep today's exact shape.
+    expect(last('p1')?.slots).toEqual({ rail: null, info: null });
+  });
+
+  it('the lanes of a Short page sit in the strip above the box, never in `top`; the neighbour hosted page keeps `top`', () => {
+    render(<ReelsPager {...shortProps({ index: 0 })} />);
+    const lanes = screen.getByTestId('top-short-strip');
+    expect(lanes).toBeInTheDocument();
+    const strip = lanes.closest('[data-reels-strip]') as HTMLElement;
+    expect(strip).not.toBeNull();
+    expect(strip.className).toContain('top-0');
+    expect(screen.queryByTestId('top-short-side')).toBeNull();
+  });
+
+  it('draws a position cue and the live region for a Short as for any page (UI-D-1030)', () => {
+    render(<ReelsPager {...shortProps({ index: 0 })} />);
+    expect(screen.getByTestId('reels-position')).toHaveTextContent('position 1 of author-0');
+    expect(screen.getByTestId('reels-ticks')).toBeInTheDocument();
+  });
+
+  it('on a desktop with room beside the box the page is the box, the bar slot is absent and the lanes go to the side column', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('min-width'),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      })),
+    );
+    stubStage({ width: 429, height: 763, offsetLeft: 389, offsetTop: 8, offsetHeight: 763 });
+    const renderOverlay = vi.fn(
+      (item: ReelsPagerItem, _state: { current: boolean; slots: ReelsPagerSlots }) => (
+        <span>{item.id}</span>
+      ),
+    );
+    render(<ReelsPager {...shortProps({ index: 0, renderOverlay })} />);
+    expect(document.querySelector('[data-reels-bar-slot]')).toBeNull();
+    const box = document.querySelector('[data-reel-short-box]') as HTMLElement;
+    expect(box.className).toContain('inset-0');
+    expect(box.style.width).toBe('');
+    expect(screen.getByTestId('top-short-side')).toBeInTheDocument();
+    expect(document.querySelector('[data-reels-info-slot]')).not.toBeNull();
+    const last = renderOverlay.mock.calls
+      .filter(([item]) => (item as ReelsPagerItem).id === 'p0')
+      .at(-1)?.[1];
+    expect(last?.slots.info).not.toBeNull();
+    expect(last?.slots.rail).not.toBeNull();
+  });
+});

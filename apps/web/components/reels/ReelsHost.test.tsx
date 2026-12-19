@@ -2172,3 +2172,82 @@ describe('ReelsHost — a Short page beside the hosted ones (12.12-15, VID-27)',
     expect(position()).toContain('Autora 2');
   });
 });
+
+describe('ReelsHost — the current page is a Short: hosted-only chrome and inert gestures (12.12-15, D-1002)', () => {
+  const lastPager = () => pagerProps.at(-1) as ReelsPagerProps;
+
+  it('tells the pager which items are Shorts and hands it the approved geometry for the tab', async () => {
+    renderHost({ initial: { items: [shortView(1), view(2)], nextCursor: null } });
+    await flush();
+    const items = lastPager().items;
+    expect(items.map((item) => item.kind ?? 'video')).toEqual(['short', 'video']);
+    const layout = lastPager().shortLayout;
+    expect(layout).toBeTypeOf('function');
+    const geometry = layout?.({ width: 360, height: 740, desktop: false });
+    expect(geometry?.box).toEqual({ left: 51, top: 52, width: 258, height: 459 });
+    expect(geometry?.bar.top).toBe(511);
+  });
+
+  it('draws no sound button, no play badge, no spinner and no desktop controls while a Short is current, and brings them back on a hosted page', async () => {
+    renderHost({ initial: { items: [shortView(1), view(2)], nextCursor: null } });
+    await flush();
+    expect(screen.queryByRole('button', { name: r('sound.mute') })).toBeNull();
+    expect(screen.queryByRole('button', { name: r('sound.unmute') })).toBeNull();
+    expect(screen.queryByTestId('reels-play-badge')).toBeNull();
+    expect(screen.queryByTestId('reels-spinner')).toBeNull();
+    expect(screen.queryByTestId('reels-player-toggle')).toBeNull();
+
+    await press('ArrowDown');
+    expect(screen.getByRole('button', { name: r('sound.mute') })).toBeTruthy();
+  });
+
+  it('Space and M do nothing while a Short is current: no hosted controller is touched and the visit keeps its sound', async () => {
+    renderHost({ initial: { items: [view(1), shortView(2), view(3)], nextCursor: null } });
+    await flush();
+    await press('ArrowDown');
+    const before = videoSoundWanted();
+    controllers.forEach((controller) => {
+      controller.pause.mockClear();
+      controller.resume.mockClear();
+    });
+    await press(' ');
+    await press('m');
+    controllers.forEach((controller) => {
+      expect(controller.pause).not.toHaveBeenCalled();
+      expect(controller.resume).not.toHaveBeenCalled();
+    });
+    expect(videoSoundWanted()).toBe(before);
+  });
+
+  it('the pager is told the tap, the double tap and the hold are inert for a Short: calling them changes nothing', async () => {
+    renderHost({ initial: { items: [view(1), shortView(2)], nextCursor: null } });
+    await flush();
+    await press('ArrowDown');
+    controllers.forEach((controller) => {
+      controller.pause.mockClear();
+      controller.resume.mockClear();
+    });
+    await act(async () => {
+      lastPager().onTogglePause();
+      lastPager().onDoubleTap?.();
+      lastPager().onHoldStart?.();
+      lastPager().onHoldEnd?.();
+    });
+    controllers.forEach((controller) => {
+      expect(controller.pause).not.toHaveBeenCalled();
+      expect(controller.resume).not.toHaveBeenCalled();
+    });
+    expect(lastPager().paused).toBe(false);
+  });
+
+  it('as the overlay a feed video opens, the same Short has the overlay clearance under its box', async () => {
+    renderHost({
+      initial: { items: [shortView(1)], nextCursor: null },
+      onBack: vi.fn(),
+    } as Partial<ReelsHostProps>);
+    await flush();
+    const geometry = lastPager().shortLayout?.({ width: 360, height: 740, desktop: false });
+    expect(geometry?.box.width).toBe(294);
+    expect(geometry?.box.height).toBe(523);
+  });
+});

@@ -301,3 +301,67 @@ describe('ReelRail — a control the viewer may not use is absent (11.1-15)', ()
     ]);
   });
 });
+
+/* ── The actions in the bar under a Short (12.12-15, VID-27; D-1002, UI-D-1028) ──────────────────── */
+
+describe('ReelRail — placement="bar", the actions row under a Short', () => {
+  const bar = (overrides: Partial<ReelRailProps> = {}) =>
+    props({ placement: 'bar', likeCount: '12', commentCount: '3', ...overrides });
+
+  it('is one horizontal row, not positioned over anything, and carries no pointer stoppers', () => {
+    const { container } = render(<ReelRail {...bar()} />);
+    const row = container.firstElementChild as HTMLElement;
+    expect(row.getAttribute('data-reel-rail')).toBe('bar');
+    for (const cls of ['flex', 'items-center']) expect(row.className).toContain(cls);
+    expect(row.className).not.toContain('absolute');
+    expect(row.className).not.toContain('flex-col');
+    const key = Object.keys(row).find((k) => k.startsWith('__reactProps'));
+    const reactProps = key ? (row as unknown as Record<string, object>)[key] : {};
+    expect(Object.keys(reactProps ?? {}).filter((n) => /^onPointer/.test(n))).toEqual([]);
+  });
+
+  it('orders like, comment, share and draws no author link (the caption row has the author)', () => {
+    render(<ReelRail {...bar()} />);
+    expect(screen.queryByRole('link')).toBeNull();
+    const order = [
+      screen.getByTestId('like-node'),
+      screen.getByRole('button', { name: 'comment-label' }),
+      screen.getByRole('button', { name: 'share-label' }),
+    ];
+    for (let k = 1; k < order.length; k += 1) {
+      const before = order[k - 1] as HTMLElement;
+      const after = order[k] as HTMLElement;
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it('puts each count BESIDE its glyph, in the same group, and the like count is aria-hidden', () => {
+    const { container } = render(<ReelRail {...bar()} />);
+    const likeCount = slot(container, 'like');
+    const commentCount = slot(container, 'comment');
+    expect(likeCount).toHaveTextContent('12');
+    expect(commentCount).toHaveTextContent('3');
+    expect(likeCount).toHaveAttribute('aria-hidden', 'true');
+    expect(likeCount.parentElement).toContainElement(screen.getByTestId('like-node'));
+    expect(commentCount.parentElement).toContainElement(
+      screen.getByRole('button', { name: 'comment-label' }),
+    );
+  });
+
+  it('a control the viewer may not use is not drawn, and with none the row is not drawn', () => {
+    const { container, rerender } = render(<ReelRail {...bar({ onShare: undefined })} />);
+    expect(screen.queryByRole('button', { name: 'share-label' })).toBeNull();
+    rerender(<ReelRail {...bar({ like: undefined, onComment: undefined, onShare: undefined })} />);
+    expect(container.firstElementChild).toBeNull();
+  });
+
+  it('the controls keep their handlers', () => {
+    const onComment = vi.fn();
+    const onShare = vi.fn();
+    render(<ReelRail {...bar({ onComment, onShare })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'comment-label' }));
+    fireEvent.click(screen.getByRole('button', { name: 'share-label' }));
+    expect(onComment).toHaveBeenCalledTimes(1);
+    expect(onShare).toHaveBeenCalledTimes(1);
+  });
+});

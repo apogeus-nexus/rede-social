@@ -445,3 +445,76 @@ describe('ReelCaption beside the desktop player (placement="side", 2026-10-23)',
     expect(photo.className).toContain('md:block');
   });
 });
+
+/* ── The bar under a Short's player (12.12-15, VID-27; D-1002, UI-D-1028) ────────────────────────── */
+
+describe('ReelCaption — placement="bar", the strip under a Short', () => {
+  const barProps = (overrides: Partial<ReelCaptionProps> = {}) =>
+    props({
+      community: COMMUNITY,
+      author: {
+        name: 'author-name',
+        href: '/membros/m-1',
+        avatarUrl: null,
+        handle: { label: '@handle', href: 'https://example.test/h', ariaLabel: 'handle-aria' },
+      },
+      placement: 'bar',
+      trailing: <span data-testid="bar-trailing">trailing</span>,
+      ...overrides,
+    });
+
+  it('is a plain block in the bar slot: not positioned, no pointer stoppers, no veil', () => {
+    const { container } = render(<ReelCaption {...barProps()} />);
+    const root = container.querySelector('[data-reel-caption="bar"]') as HTMLElement;
+    expect(root).not.toBeNull();
+    expect(root.className).not.toContain('absolute');
+    expect(root.getAttribute('data-reel-caption')).toBe('bar');
+    const key = Object.keys(root).find((k) => k.startsWith('__reactProps'));
+    const reactProps = key ? (root as unknown as Record<string, object>)[key] : {};
+    expect(Object.keys(reactProps ?? {}).filter((n) => /^onPointer/.test(n))).toEqual([]);
+    expect(veil(container)).toBeNull();
+  });
+
+  it('puts the author and the trailing actions on one row, with the caption under them', () => {
+    const { container } = render(<ReelCaption {...barProps()} />);
+    const author = screen.getByRole('link', { name: 'author-name' });
+    const trailing = screen.getByTestId('bar-trailing');
+    const row = author.closest('[data-reel-bar-row]') as HTMLElement;
+    expect(row).not.toBeNull();
+    expect(row).toContainElement(trailing);
+    expect(row.className).toContain('h-11');
+    const paragraph = text(container) as HTMLElement;
+    expect(row.compareDocumentPosition(paragraph) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(paragraph.className).toContain('line-clamp-2');
+  });
+
+  it('carries no community chip and no Instagram line: the bar holds the author, the caption and the actions', () => {
+    render(<ReelCaption {...barProps()} />);
+    expect(screen.queryByRole('link', { name: 'community-aria-label' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'handle-aria' })).toBeNull();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('keeps the shipped "mais" and "menos", and expanded the text scrolls inside a bounded box that never covers the player', () => {
+    layout.scrollHeight = 90;
+    layout.clientHeight = 40;
+    const onExpandedChange = vi.fn();
+    const { container, rerender } = render(<ReelCaption {...barProps({ onExpandedChange })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'more-label' }));
+    expect(onExpandedChange).toHaveBeenCalledWith(true);
+    rerender(<ReelCaption {...barProps({ onExpandedChange, expanded: true })} />);
+    const paragraph = text(container) as HTMLElement;
+    expect(paragraph.className).toContain('max-h-20');
+    expect(paragraph.className).toContain('overflow-y-auto');
+    expect(paragraph.className).not.toContain('line-clamp-2');
+    expect(veil(container)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'less-label' }));
+    expect(onExpandedChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('with no caption the bar is the row alone', () => {
+    const { container } = render(<ReelCaption {...barProps({ children: undefined })} />);
+    expect(text(container)).toBeNull();
+    expect(screen.getByTestId('bar-trailing')).toBeInTheDocument();
+  });
+});
