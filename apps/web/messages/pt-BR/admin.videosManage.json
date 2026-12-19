@@ -1,0 +1,36 @@
+{
+  "admin": {
+    "videosManage": {
+      "title": "Vídeos do YouTube",
+      "region": "Vídeos importados",
+      "import": {
+        "cta": "Importar do YouTube",
+        "offline": "Conecte-se para importar vídeos."
+      },
+      "notice": "{n, plural, one {# vídeo está indisponível no YouTube} other {# vídeos estão indisponíveis no YouTube}}. Os membros veem um aviso no lugar do player.",
+      "empty": {
+        "title": "Nenhum vídeo importado",
+        "body": "Cole o link de um vídeo do canal do YouTube da sua comunidade para mostrá-lo aos membros."
+      },
+      "errors": {
+        "list": "Não foi possível carregar os vídeos. Tente novamente.",
+        "loadMore": "Não foi possível carregar mais vídeos."
+      },
+      "row": {
+        "metaLong": "Vídeo longo",
+        "metaShort": "Short",
+        "shortTitle": "Short",
+        "nameUnavailable": "{title}, indisponível no YouTube"
+      },
+      "pills": {
+        "section": "Vídeos",
+        "lesson": "Aula",
+        "live": "Live",
+        "event": "Evento",
+        "featured": "Em destaque",
+        "unavailable": "Indisponível no YouTube",
+        "withCount": "{label} ×{n}"
+      }
+    }
+  }
+}

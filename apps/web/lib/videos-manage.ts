@@ -1,5 +1,7 @@
 import {
   type ImportVideoBody,
+  type ManageVideoList,
+  manageVideoListSchema,
   type TargetOptions,
   targetOptionsSchema,
   type YoutubeLinkRead,
@@ -147,6 +149,56 @@ export async function getTargets(query: {
     );
   }
   return targetOptionsSchema.parse(await res.json());
+}
+
+/** The query the management list sends; `cursor` is OPAQUE and is forwarded verbatim, never parsed. */
+export type ManageVideosQuery = { cursor?: string; limit?: number };
+
+/** Reads the envelope into an `ApiClientError` without ever throwing on a non-JSON body. */
+async function apiErrorOf(res: Response): Promise<ApiClientError> {
+  const envelope = await readEnvelope(res);
+  return new ApiClientError(
+    res.status,
+    envelope?.code ?? 'HTTP_ERROR',
+    envelope?.details,
+    envelope?.requestId,
+  );
+}
+
+/** `GET /v1/videos/manage`: one page of the library, newest first exactly as the API orders it. */
+export async function getManageVideosPage(query: ManageVideosQuery = {}): Promise<ManageVideoList> {
+  const search = new URLSearchParams();
+  if (query.cursor) search.set('cursor', query.cursor);
+  if (query.limit) search.set('limit', String(query.limit));
+  const qs = search.toString();
+  const res = await apiFetch(qs === '' ? '/v1/videos/manage' : `/v1/videos/manage?${qs}`);
+  if (!res.ok) throw await apiErrorOf(res);
+  return manageVideoListSchema.parse(await res.json());
+}
+
+/**
+ * One page of the management list, or `null` when the API could not answer or answered something that is not the
+ * page: the screen then draws its own retry card. A refusal the shell knows becomes a navigation, performed OUTSIDE
+ * the try block (Next 16: `redirect()` throws). The log line carries a status and a code, never a title.
+ */
+export async function loadManageVideosPage(
+  query: ManageVideosQuery = {},
+): Promise<ManageVideoList | null> {
+  let path: string | null = null;
+  let page: ManageVideoList | null = null;
+  try {
+    page = await getManageVideosPage(query);
+  } catch (error) {
+    if (error instanceof ApiClientError) path = bootstrapRedirectPath(error);
+    if (!path) {
+      console.error('videos.manage.list_failed', {
+        error: error instanceof Error ? error.name : 'unknown',
+        ...(error instanceof ApiClientError ? { status: error.status, code: error.code } : {}),
+      });
+    }
+  }
+  if (path) redirect(path);
+  return page;
 }
 
 /**

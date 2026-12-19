@@ -6,6 +6,7 @@ import { PAYMENTS_PERMISSIONS } from '@rede-social/module-payments/contracts';
 import { SOCIAL_PERMISSIONS } from '@rede-social/module-social/contracts';
 import { STORE_PERMISSIONS } from '@rede-social/module-store/contracts';
 import { STORY_PERMISSIONS } from '@rede-social/module-stories/contracts';
+import { VIDEOS_PERMISSIONS } from '@rede-social/module-videos/contracts';
 import { Button, Card, PageHeader, SectionTitle } from '@rede-social/ui';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
@@ -146,6 +147,10 @@ export default async function SettingsPage({
   // `social.banner.manage` — the value the API's `requirePermission` reads — AND the `social` module being in
   // the bootstrap's modules; never on the role. Absent from the DOM otherwise (never rendered disabled).
   let canManageBanner = false;
+  // 12.12-12 (D-991, UI-D-1035, VID-33): the Vídeos do YouTube row, gated on the composed PERMISSION
+  // `videos.manage` — the value the API's `requirePermission` reads — AND the `videos` module being in the
+  // bootstrap's modules; never on the role. Absent from the DOM otherwise (never rendered disabled).
+  let canManageVideos = false;
   let tenantName = '';
   if (platform) await requirePlatformTenants();
   else {
@@ -164,6 +169,9 @@ export default async function SettingsPage({
     canManageBanner =
       bootstrap.permissions.includes(SOCIAL_PERMISSIONS.bannerManage) &&
       bootstrap.modules.some((module) => module.key === 'social');
+    canManageVideos =
+      bootstrap.permissions.includes(VIDEOS_PERMISSIONS.manage) &&
+      bootstrap.modules.some((module) => module.key === 'videos');
   }
 
   // E7/partial + E7/zero-one-many: the whole group — its `SectionTitle` included — is ABSENT from
@@ -235,6 +243,7 @@ export default async function SettingsPage({
         canManagePayments ||
         canManageProfileForm ||
         canManageBanner ||
+        canManageVideos ||
         canManageCourses ? (
           <Group title={t('settings.groups.admin')}>
             {/* UI-D-269 order: Marca, Membros, Regras da comunidade, then (12-15, UI-D-564) Formulário
@@ -286,6 +295,17 @@ export default async function SettingsPage({
                 icon="megaphone"
                 label={t('settings.rows.explorarBanner')}
                 href="/configuracoes/banner-do-explorar"
+                trailing={null}
+              />
+            ) : null}
+            {/* 12.12-12 (UI-D-1035, D-991): right after Banner do Explorar. Same `videos.manage` gate (with
+                `videos` effective) as the screens' own `notFound()`; the profile menu and the /videos header
+                button are the other two entries, and there is none in /criar. */}
+            {canManageVideos ? (
+              <Row
+                icon="monitor-play"
+                label={t('settings.rows.videos')}
+                href="/videos/gerenciar"
                 trailing={null}
               />
             ) : null}

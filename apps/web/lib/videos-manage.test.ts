@@ -3,8 +3,10 @@ import { apiFetch } from '@/lib/api';
 import { ApiClientError } from '@/lib/bootstrap';
 import {
   callStaff,
+  getManageVideosPage,
   getTargets,
   importLongVideoRequest,
+  loadManageVideosPage,
   publishShortRequest,
   readYouTubeLinkRequest,
 } from './videos-manage';
@@ -198,5 +200,62 @@ describe('callStaff', () => {
         null,
       ),
     ).rejects.toThrow('redirect:/entrar');
+  });
+});
+
+const ROW = {
+  id: UUID,
+  videoId: ID,
+  kind: 'long',
+  title: 'Aula',
+  inSection: true,
+  featured: false,
+  links: { lesson: 0, live: 0, event: 0 },
+};
+
+describe('getManageVideosPage (12.12-12)', () => {
+  it('parses the list answer and forwards the cursor verbatim', async () => {
+    mocked.mockResolvedValue(json(200, { items: [ROW], nextCursor: 'c-2' }));
+    const page = await getManageVideosPage({ cursor: 'opaque/+=cursor', limit: 20 });
+    expect(page).toEqual({ items: [ROW], nextCursor: 'c-2' });
+    expect(mocked.mock.calls[0]?.[0]).toBe(
+      '/v1/videos/manage?cursor=opaque%2F%2B%3Dcursor&limit=20',
+    );
+  });
+
+  it('asks the bare path with no query', async () => {
+    mocked.mockResolvedValue(json(200, { items: [], nextCursor: null }));
+    await getManageVideosPage();
+    expect(mocked.mock.calls[0]?.[0]).toBe('/v1/videos/manage');
+  });
+
+  it('throws an ApiClientError carrying the status on a refusal', async () => {
+    mocked.mockResolvedValue(refusal(500, 'BOOM'));
+    await expect(getManageVideosPage()).rejects.toMatchObject({ status: 500, code: 'BOOM' });
+  });
+});
+
+describe('loadManageVideosPage (12.12-12)', () => {
+  it('answers null on a failure after a shape-only log (no title, no id)', async () => {
+    mocked.mockResolvedValue(refusal(500, 'BOOM'));
+    expect(await loadManageVideosPage()).toBeNull();
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).toContain('videos.manage.list_failed');
+    expect(logged).not.toContain(ID);
+  });
+
+  it('answers null when the answer is not the page shape', async () => {
+    mocked.mockResolvedValue(json(200, { items: [{ nope: true }], nextCursor: null }));
+    expect(await loadManageVideosPage()).toBeNull();
+  });
+
+  it('navigates, outside the try block, for a refusal the shell knows', async () => {
+    mocked.mockResolvedValue(refusal(401, 'UNAUTHORIZED'));
+    await expect(loadManageVideosPage()).rejects.toThrow('redirect:/entrar');
+  });
+
+  it('answers the page on success', async () => {
+    mocked.mockResolvedValue(json(200, { items: [ROW], nextCursor: null }));
+    expect(await loadManageVideosPage({})).toMatchObject({ items: [{ id: UUID }] });
   });
 });
