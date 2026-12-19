@@ -21,3 +21,4 @@ export * from './tenant-invites';
 export * from './tenant-modules';
 export * from './tenants';
 export * from './users';
+export * from './youtube-videos';
