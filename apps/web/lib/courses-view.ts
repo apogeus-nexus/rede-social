@@ -767,6 +767,8 @@ export function lessonFormDefaults(lesson: LessonDetail): LessonFormDefaults {
       mime: material.mime,
       bytes: material.bytes,
     })),
+    // 12.12-13 (VID-22, D-991): the linked YouTube video, read-only, only when the read carried it.
+    ...(lesson.youtube === undefined ? {} : { youtube: lesson.youtube }),
   };
 }
 
@@ -1126,6 +1128,8 @@ export function liveFormDefaults(live: LiveDetail, timeZone: string): LiveFormDe
     externalUrl: live.externalUrl,
     replayLesson: live.replayLesson,
     status: live.status,
+    // 12.12-13 (VID-23, D-991): the linked YouTube recording, read-only, only when the read carried it.
+    ...(live.youtube === undefined ? {} : { youtube: live.youtube }),
   };
 }
 

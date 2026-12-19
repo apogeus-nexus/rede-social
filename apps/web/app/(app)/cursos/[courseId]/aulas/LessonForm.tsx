@@ -394,7 +394,7 @@ export function LessonForm({
 
         {/* ── (2) Vídeo: the five states on the direct upload (D-409); right under the title, the
             prototype's order (the lesson IS its video). ── */}
-        <VideoBlock video={video} onChange={onVideoChange} />
+        <VideoBlock video={video} onChange={onVideoChange} youtube={start.youtube} />
 
         {/* ── (3) Descrição: grows to its content; the page scrolls (E09 long-text). ── */}
         <Textarea

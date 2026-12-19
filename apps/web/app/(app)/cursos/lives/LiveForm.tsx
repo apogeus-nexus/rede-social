@@ -31,6 +31,7 @@ import { useId, useMemo, useState, useTransition } from 'react';
 import { CoverSizeHint } from '@/components/media/CoverSizeHint';
 import { useCoverPreview } from '@/components/media/useCoverPreview';
 import { useSignedUpload } from '@/components/media/useSignedUpload';
+import { YouTubeLinkedRow } from '@/components/videos/blocks/YouTubeLinkedRow';
 import {
   groupLessonsForPicker,
   type LiveFormDefaults,
@@ -826,6 +827,16 @@ export function LiveForm({
               labels={{ row: (lesson, course) => t('live.replay.row', { lesson, course }) }}
               empty={{ title: t('live.replay.empty.title'), body: t('live.replay.empty.body') }}
             />
+          </div>
+        ) : null}
+
+        {/* ── (7b) Phase 12.12 plan 13 (VID-23; A-UI-7, D-991, UI-D-1034): the YouTube recording linked to this
+            live, as ONE read-only line after the replay block. Shown in edit mode whenever the initial values carry
+            the card (not only once the live has ended). Nothing here writes: no body of this form reads the card, and
+            the link changes only on the video's own screen. ── */}
+        {mode === 'edit' && start?.youtube ? (
+          <div data-live-youtube>
+            <YouTubeLinkedRow card={start.youtube} variant="line" fallbackTitle="" />
           </div>
         ) : null}
 

@@ -38,6 +38,7 @@ import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { CoverSizeHint } from '@/components/media/CoverSizeHint';
 import { useCoverPreview } from '@/components/media/useCoverPreview';
 import { useSignedUpload } from '@/components/media/useSignedUpload';
+import { YouTubeLinkedRow } from '@/components/videos/blocks/YouTubeLinkedRow';
 import {
   type AddressParts,
   addressIssues,
@@ -1752,6 +1753,15 @@ export function EventForm({
                 />
               </div>
               <p className="text-xs text-text-tertiary">{t('form.featured.help')}</p>
+            </div>
+          ) : null}
+
+          {/* ── (6e) Phase 12.12 plan 13 (VID-24; A-UI-7, D-991, UI-D-1034): the YouTube video linked to this event,
+              as ONE read-only line after the featured switch, edit mode only. No body of this form reads the card;
+              the link changes only on the video's own screen. ── */}
+          {mode === 'edit' && start.youtube ? (
+            <div data-event-youtube>
+              <YouTubeLinkedRow card={start.youtube} variant="line" fallbackTitle="" />
             </div>
           ) : null}
 

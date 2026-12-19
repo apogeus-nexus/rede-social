@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAssetReadiness } from '@/components/media/useAssetReadiness';
 import { VideoPlayer } from '@/components/media/VideoPlayer';
 import { VideoUploadField } from '@/components/media/VideoUploadField';
+import { YouTubeLinkedRow } from '@/components/videos/blocks/YouTubeLinkedRow';
 import {
   formatCourseDuration,
   formatLessonDuration,
@@ -22,7 +23,9 @@ export interface VideoBlockProps {
   /** The form's one writer: a new asset after an upload, a settled status, or `null` after a removal. */
   onChange: (video: LessonFormVideo | null) => void;
   /**
-   * Phase 12.12 (VID-22): the linked YouTube video, read-only. RED-PHASE: accepted and ignored until GREEN.
+   * Phase 12.12 (VID-22; A-UI-7, D-991, UI-D-1032): the library video linked to this lesson, read-only. When
+   * present the block is in its sixth state: the YouTube video replaces the hosted one (A-UI-9), so there is no
+   * upload field, no remove button, no readiness poll and no preview; the link changes only on the video's screen.
    */
   youtube?: YoutubeAdminCard;
 }
@@ -57,7 +60,7 @@ export interface VideoBlockProps {
  * danger-tinted block holding its sentence and "Tentar novamente", and the processing card is
  * outlined. The five states and their rules are unchanged.
  */
-export function VideoBlock({ video, onChange }: VideoBlockProps) {
+export function VideoBlock({ video, onChange, youtube }: VideoBlockProps) {
   const t = useTranslations('courses');
   const tm = useTranslations('media');
   const toast = useToast();
@@ -65,7 +68,11 @@ export function VideoBlock({ video, onChange }: VideoBlockProps) {
   /** The closed refusal behind a `failed` video, when the poll named one (`duration_too_long`). */
   const [failure, setFailure] = useState<MediaIssue | null>(null);
 
-  const polling = video !== null && (video.status === 'pending' || video.status === 'processing');
+  // The YouTube state never polls: a hosted asset held beside the card is neither shown nor waited for.
+  const polling =
+    youtube === undefined &&
+    video !== null &&
+    (video.status === 'pending' || video.status === 'processing');
   const readiness = useAssetReadiness(polling ? video.assetId : null);
   const settledFor = useRef<string | null>(null);
 
@@ -106,14 +113,14 @@ export function VideoBlock({ video, onChange }: VideoBlockProps) {
   return (
     <div
       data-lesson-video
-      data-video-state={video?.status ?? 'empty'}
+      data-video-state={youtube ? 'youtube' : (video?.status ?? 'empty')}
       className="flex flex-col gap-2"
     >
       <div className="flex min-h-6 items-center justify-between gap-3">
         <span id="lesson-video-label" className="text-sm font-normal text-text-secondary">
           {t('lesson.video.title')}
         </span>
-        {video !== null && video.status === 'ready' ? (
+        {!youtube && video !== null && video.status === 'ready' ? (
           <Button
             type="button"
             variant="ghost"
@@ -129,7 +136,9 @@ export function VideoBlock({ video, onChange }: VideoBlockProps) {
         ) : null}
       </div>
 
-      {video === null ? (
+      {youtube ? (
+        <YouTubeLinkedRow card={youtube} variant="thumb" fallbackTitle="" />
+      ) : video === null ? (
         <>
           {/* The kernel field owns the upload: accept list, caps, progress, cancel, the error slot. */}
           <VideoUploadField

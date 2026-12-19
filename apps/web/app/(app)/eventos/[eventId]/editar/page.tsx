@@ -86,6 +86,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ even
         registrationOpens: event.registrationOpens ?? null,
         // 12.11: passed only when the read carried it; without it the form draws no switch (D-987).
         ...(event.featured === undefined ? {} : { featured: event.featured }),
+        // 12.12-13: the linked YouTube video, read-only; passed only when the read carried it.
+        ...(event.youtube === undefined ? {} : { youtube: event.youtube }),
       }}
       tenantName={bootstrap.tenant.displayName}
       zoneLabel={tenantZoneLabel(bootstrap.tenant.timezone)}

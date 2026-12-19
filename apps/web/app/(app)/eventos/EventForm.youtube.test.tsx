@@ -148,9 +148,12 @@ describe('EventForm, the linked YouTube video line (VID-24)', () => {
 
   it('3. the update body has the same keys with and without a card, and an untouched form is not dirty', async () => {
     renderEdit({ youtube: CARD });
-    expect((document.querySelector('[data-event-submit]') as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    // Untouched: the X leaves at once (a dirty form would open the discard confirm first).
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByText('Descartar alterações?')).toBeNull();
+    expect(push.mock.calls.length + replace.mock.calls.length).toBeGreaterThan(0);
+    push.mockClear();
+    replace.mockClear();
     fireEvent.change(field('event-title'), { target: { value: 'Outro nome' } });
     const withCard = (await submit(update))[1] as Record<string, unknown>;
     cleanup();
