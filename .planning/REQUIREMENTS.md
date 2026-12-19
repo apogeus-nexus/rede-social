@@ -772,15 +772,15 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [x] **VID-10**: the suggested kind is `short` when the pasted path is `/shorts/`, else `short` when a no-redirect `HEAD` of `/shorts/{id}` answers 200, else `long`; any other answer yields `long` with no certainty and the admin always confirms *(D-990)*
 - [x] **VID-11**: a video's availability is re-read from oEmbed at import, at every edit save, on "Verificar de novo" and on a member's player error (`POST /v1/videos/recheck` with an id, a 5-minute cooldown), and the stored flag changes only from the server's own oEmbed answer *(D-1000)*
 - [x] **VID-12**: every cover URL is built from the stored id on `i.ytimg.com`, and `img-src` in `apps/web/lib/csp.ts` lists exactly that host *(D-1000, UI-D-1052)*
-- [ ] **VID-13**: `POST /v1/videos/manage` imports a long video with title, description and destinations, and refuses a second live row of the same video with `already_imported` *(D-992, D-998)*
+- [x] **VID-13**: `POST /v1/videos/manage` imports a long video with title, description and destinations, and refuses a second live row of the same video with `already_imported` *(D-992, D-998)*
 - [ ] **VID-14**: `POST /v1/feed/posts/youtube` creates a Short, in one transaction, as the library row and a `feed_posts` row (`media_kind = 'youtube'`, caption, optional community, `visibility = 'tenant'`) through the feed service *(D-999)*
 - [x] **VID-15**: a member (even with `social` effective) and a support user get 403 on every import, edit, destination, recheck-as-admin and remove route *(D-989)*
 - [x] **VID-16**: the admin can list, read, edit (title and description) and soft-delete a library video; the kind is fixed after saving *(D-991, D-998)*
-- [ ] **VID-17**: `PUT /v1/videos/manage/{id}/destinations` sets the Section flag and the lesson, live and event links in one transaction, validating each target in the tenant, and returns a `gated` flag per target; `GET /v1/videos/manage/targets` lists the choices for the pickers *(D-992, D-994)*
-- [ ] **VID-18**: at most one long video in the Section is `featured` per tenant (a partial unique index) and featuring one clears the previous one in the same statement *(D-997)*
+- [x] **VID-17**: `PUT /v1/videos/manage/{id}/destinations` sets the Section flag and the lesson, live and event links in one transaction, validating each target in the tenant, and returns a `gated` flag per target; `GET /v1/videos/manage/targets` lists the choices for the pickers *(D-992, D-994)*
+- [x] **VID-18**: at most one long video in the Section is `featured` per tenant (a partial unique index) and featuring one clears the previous one in the same statement *(D-997)*
 - [ ] **VID-19**: removing a video deletes its links so a lesson, live or event returns to its own empty video state, and removing a Short is the post's own delete *(D-992, D-999)*
-- [ ] **VID-20**: `GET /v1/videos` lists Section videos newest first on a keyset cursor and `GET /v1/videos/{id}` answers 404 for a video not in the Section; neither returns a destination-only video *(D-995)*
-- [ ] **VID-21**: `GET /v1/videos/home` returns whether the viewer sees at least one Section video and the featured card, every key optional *(D-996, D-997)*
+- [x] **VID-20**: `GET /v1/videos` lists Section videos newest first on a keyset cursor and `GET /v1/videos/{id}` answers 404 for a video not in the Section; neither returns a destination-only video *(D-995)*
+- [x] **VID-21**: `GET /v1/videos/home` returns whether the viewer sees at least one Section video and the featured card, every key optional *(D-996, D-997)*
 - [ ] **VID-22**: a lesson with a linked YouTube video returns the card only through the lesson's own access gate, never for a locked lesson, and writes no progress; the course outline marks such a lesson as having a video *(D-992, D-993, D-994)*
 - [ ] **VID-23**: a live's recording served from YouTube is returned only to a viewer who passes the live's own gate, and a locked live exposes no id *(D-992, D-994)*
 - [ ] **VID-24**: an event's YouTube video is returned with the event detail to whoever the event read admits *(D-992, D-994)*
@@ -1753,15 +1753,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-10 | Phase 12.12 (plan 03) | Complete |
 | VID-11 | Phase 12.12 (plans 03, 04) | Complete |
 | VID-12 | Phase 12.12 (plan 09) | Complete |
-| VID-13 | Phase 12.12 (plan 05) | Pending |
+| VID-13 | Phase 12.12 (plan 05) | Complete |
 | VID-14 | Phase 12.12 (plan 06) | Pending |
 | VID-15 | Phase 12.12 (plan 04) | Complete |
 | VID-16 | Phase 12.12 (plan 04) | Complete |
-| VID-17 | Phase 12.12 (plan 05) | Pending |
-| VID-18 | Phase 12.12 (plan 05) | Pending |
+| VID-17 | Phase 12.12 (plan 05) | Complete |
+| VID-18 | Phase 12.12 (plan 05) | Complete |
 | VID-19 | Phase 12.12 (plans 04, 12) | Pending |
-| VID-20 | Phase 12.12 (plan 05) | Pending |
-| VID-21 | Phase 12.12 (plan 05) | Pending |
+| VID-20 | Phase 12.12 (plan 05) | Complete |
+| VID-21 | Phase 12.12 (plan 05) | Complete |
 | VID-22 | Phase 12.12 (plans 07, 13) | Pending |
 | VID-23 | Phase 12.12 (plans 07, 13) | Pending |
 | VID-24 | Phase 12.12 (plans 08, 13) | Pending |
