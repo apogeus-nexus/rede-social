@@ -786,7 +786,7 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [ ] **VID-24**: an event's YouTube video is returned with the event detail to whoever the event read admits *(D-992, D-994)*
 - [x] **VID-25**: a Short renders without error wherever a video post renders (feed card, post page, Reels, search, the profile grid tile, pins, the notification, the share, the admin edit and delete), and an unknown `mediaKind` degrades to a post without media instead of crashing *(D-999)*
 - [x] **VID-26**: `GET /v1/feed?media=video` returns ready hosted videos and Shorts in one newest-first keyset order, served by an index proven by an EXPLAIN assertion in pgTAP *(D-999)*
-- [ ] **VID-27**: Reels plays a Short in an iframe with nothing drawn in front of the YouTube player, starting muted, looping, with one iframe mounted at a time, and the page's own bar, rail and gestures kept outside the player *(D-999, D-1002)*
+- [x] **VID-27**: Reels plays a Short in an iframe with nothing drawn in front of the YouTube player, starting muted, looping, with one iframe mounted at a time, and the page's own bar, rail and gestures kept outside the player *(D-999, D-1002)*
 - [x] **VID-28**: `YouTubePlayer` builds the iframe address only from an id that passed the pattern, on `youtube-nocookie.com`, mounts on tap in feed cards and event blocks, loads the IFrame API lazily and maps `onError` 2, 5, 100, 101 and 150 as specified *(D-1000, UI-D-1019..UI-D-1026)*
 - [x] **VID-29**: one `VideoUnavailable` component renders "Vídeo indisponível no YouTube" in three sizes and never shows a raw YouTube message *(D-1000, UI-D-1022)*
 - [x] **VID-30**: the pills row (Tudo, Cursos, Vídeos, Eventos, Lives) renders on `/inicio` only, per module flag and permission, is absent when only Tudo remains, and does not shift the first post *(D-996, UI-D-1006..UI-D-1010)*
@@ -1767,7 +1767,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-24 | Phase 12.12 (plans 08, 13) | Pending |
 | VID-25 | Phase 12.12 (plans 06, 10) | Complete |
 | VID-26 | Phase 12.12 (plan 06) | Complete |
-| VID-27 | Phase 12.12 (plan 15) | Pending |
+| VID-27 | Phase 12.12 (plan 15) | Complete |
 | VID-28 | Phase 12.12 (plan 09) | Complete |
 | VID-29 | Phase 12.12 (plan 09) | Complete |
 | VID-30 | Phase 12.12 (plan 14) | Complete |
