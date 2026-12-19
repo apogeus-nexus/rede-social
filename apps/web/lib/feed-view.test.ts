@@ -90,6 +90,32 @@ function comment(): FeedComment {
   } satisfies FeedComment;
 }
 
+describe('postCardView — a YouTube post degrades to no media until plan 10 (12.12-01, D-999, VID-25)', () => {
+  const youtubePost = (): FeedPost => ({
+    ...post(),
+    mediaKind: 'youtube',
+    youtube: { videoId: 'abcDEF123_-' },
+  });
+
+  it('maps to a view with no media frame and does not throw', () => {
+    const view = postCardView(youtubePost(), NOW, tf, null, SP);
+    expect(view.media.mediaKind).toBe('none');
+    expect(view.media.images).toEqual([]);
+    expect(view.media.video).toBeUndefined();
+    expect(view.media.attachments).toEqual([]);
+  });
+
+  it('degrades the same way when the youtube object is absent or unavailable', () => {
+    const bare = { ...youtubePost(), youtube: undefined };
+    expect(postCardView(bare, NOW, tf, null, SP).media.mediaKind).toBe('none');
+    const gone = {
+      ...youtubePost(),
+      youtube: { videoId: 'abcDEF123_-', unavailable: true as const },
+    };
+    expect(postCardView(gone, NOW, tf, null, SP).media.mediaKind).toBe('none');
+  });
+});
+
 describe('postCardView — the absolute time in the tenant zone (06-09)', () => {
   it('formats 2026-10-12T22:00Z as 12/10/2026, 19:00 on a São Paulo tenant', () => {
     expect(postCardView(post(), NOW, tf, null, SP).createdAtAbsolute).toBe('12/10/2026, 19:00');

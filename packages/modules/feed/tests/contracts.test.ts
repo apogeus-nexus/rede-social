@@ -385,3 +385,60 @@ describe('feedPostSchema.pinned and canPin, feedPinResultSchema (PIN-15, D-924)'
     expect(FEED_PIN_LIMIT_REACHED).toBe('limit_reached');
   });
 });
+
+describe('feedPostSchema.youtube (12.12-01, D-999, VID-08)', () => {
+  const ID = 'abcDEF123_-';
+
+  it('8. accepts mediaKind "youtube" with the optional youtube object and keeps it', () => {
+    const parsed = feedPostSchema.safeParse({
+      ...POST,
+      mediaKind: 'youtube',
+      youtube: { videoId: ID },
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.youtube).toEqual({ videoId: ID });
+  });
+
+  it('9. accepts unavailable: true and nothing else for that key', () => {
+    expect(
+      feedPostSchema.safeParse({
+        ...POST,
+        mediaKind: 'youtube',
+        youtube: { videoId: ID, unavailable: true },
+      }).success,
+    ).toBe(true);
+    expect(
+      feedPostSchema.safeParse({
+        ...POST,
+        mediaKind: 'youtube',
+        youtube: { videoId: ID, unavailable: false },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('10. a post with no youtube key parses exactly as before, whatever its media kind', () => {
+    for (const mediaKind of ['none', 'gallery', 'video'] as const) {
+      const parsed = feedPostSchema.safeParse({ ...POST, mediaKind });
+      expect(parsed.success, mediaKind).toBe(true);
+      expect(parsed.success && parsed.data.youtube).toBeUndefined();
+    }
+  });
+
+  it('11. refuses a videoId that fails the id rule and an extra key inside the object', () => {
+    expect(
+      feedPostSchema.safeParse({ ...POST, mediaKind: 'youtube', youtube: { videoId: 'curto' } })
+        .success,
+    ).toBe(false);
+    expect(
+      feedPostSchema.safeParse({
+        ...POST,
+        mediaKind: 'youtube',
+        youtube: { videoId: ID, host: 'evil.test' },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('12. still refuses a media kind outside the closed vocabulary', () => {
+    expect(feedPostSchema.safeParse({ ...POST, mediaKind: 'film' }).success).toBe(false);
+  });
+});
