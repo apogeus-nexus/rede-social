@@ -19,10 +19,19 @@ begin;
 --  4. A SHORT'S ROW FOLLOWS ITS POST (VID-05; T-12.12-05): a member reads the Short row whose post they can read, not
 --     an orphan, not a soft-deleted row, not the row of a soft-deleted post, not the row of a post in a community
 --     locked for them (control: the locked community's sample post IS readable), and staff read all of them.
+--  5. THE GATE FUNCTIONS (VID-05; D-994; T-12.12-08): `app.course_lesson_youtube` answers a lesson's card only through
+--     the lesson's own gate (open lesson yes; locked lesson no for a member without the product, yes for the holder and
+--     for staff; another tenant's lesson, a missing lesson and a deleted link no), `app.youtube_destination_card` answers
+--     live and event targets and never a lesson, a foreign tenant, a soft-deleted video or a lane with no claims; a
+--     member reads the link table directly zero rows yet gets the cards through the functions.
+--  6. THE AVAILABILITY FUNCTIONS (D-1000; T-12.12-11): the recheck claim is the cooldown (one claim per window, again
+--     after it, never for a null/negative cooldown, a soft-deleted row or another tenant's id); the apply function sets,
+--     keeps the first stamp, clears, always moves the check stamp, and touches nothing of another tenant, nothing
+--     soft-deleted and nothing on a null verdict; all four functions are definer, empty search_path, no anon.
 --
 -- Fixture ids use the `25000000-0000-4000-8000-…` prefix, used by no other file. Tenants `pgtap-yt-a`,
 -- `pgtap-yt-b` and `pgtap-yt-c` (the empty one). Like its siblings, this file ROLLS BACK and leaves nothing behind.
-select plan(73);
+select plan(113);
 
 -- ── fixture (as the migration role) ────────────────────────────────────────────────────────────
 select tests.tenant('pgtap-yt-a', 'Youtube A', '25000000-0000-4000-8000-010000000001');
@@ -424,6 +433,210 @@ select results_eq(
        '25000000-0000-4000-8000-060000000002', '25000000-0000-4000-8000-060000000003', '25000000-0000-4000-8000-060000000004', '25000000-0000-4000-8000-060000000005') $$,
   array[4], '4: control: staff read the orphan, hidden, soft-deleted and orphaned-by-deletion Short rows too');
 reset role;
+
+-- ── (5) THE GATE FUNCTIONS (VID-05; D-994; T-12.12-08), fixture then lanes ──────────────────────
+-- A's course P is sold by product Q: the free lesson opens for everyone, the paid lesson only for H, who holds Q.
+-- N (the member of block 2) holds nothing. B has a course of its own. The tenant lane is the caller in every assertion.
+select tests.auth_user('h@yt-a.local', '25000000-0000-4000-8000-020000000005');
+select tests.member('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000005', 'member');
+insert into public.tenant_modules (tenant_id, module_key, enabled) values
+  ('25000000-0000-4000-8000-010000000001', 'courses', true), ('25000000-0000-4000-8000-010000000002', 'store', true), ('25000000-0000-4000-8000-010000000002', 'courses', true);
+insert into public.store_products (id, tenant_id, created_by_user_id, name, price_cents, status) values
+  ('25000000-0000-4000-8000-090000000002', '25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000001', 'Q', 1990, 'active');
+insert into public.courses (id, tenant_id, created_by_user_id, title, instructor_name, status, published_at) values
+  ('25000000-0000-4000-8000-0b0000000001', '25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000001', 'P', 'Ana', 'published', now()),
+  ('25000000-0000-4000-8000-0b0000000002', '25000000-0000-4000-8000-010000000002', '25000000-0000-4000-8000-020000000002', 'PB', 'Ana', 'published', now());
+insert into public.store_product_courses (tenant_id, product_id, course_id) values
+  ('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-090000000002', '25000000-0000-4000-8000-0b0000000001');
+insert into public.course_modules (id, tenant_id, course_id, title, position, requires_previous) values
+  ('25000000-0000-4000-8000-0c0000000001', '25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-0b0000000001', 'Modulo P', 1, false),
+  ('25000000-0000-4000-8000-0c0000000002', '25000000-0000-4000-8000-010000000002', '25000000-0000-4000-8000-0b0000000002', 'Modulo PB', 1, false);
+insert into public.course_lessons (id, tenant_id, course_id, module_id, title, description, position, is_free, requires_previous) values
+  ('25000000-0000-4000-8000-0d0000000001', '25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-0b0000000001', '25000000-0000-4000-8000-0c0000000001', 'Livre', '', 1, true, false),
+  ('25000000-0000-4000-8000-0d0000000002', '25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-0b0000000001', '25000000-0000-4000-8000-0c0000000001', 'Paga', '', 2, false, false),
+  ('25000000-0000-4000-8000-0d0000000003', '25000000-0000-4000-8000-010000000002', '25000000-0000-4000-8000-0b0000000002', '25000000-0000-4000-8000-0c0000000002', 'Livre de B', '', 1, true, false);
+select tests.as_service();
+insert into public.store_entitlements (tenant_id, user_id, product_id, source, granted_by_user_id) values
+  ('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000005', '25000000-0000-4000-8000-090000000002', 'grant', '25000000-0000-4000-8000-020000000001');
+reset role;
+-- the links: the free lesson serves V2, the paid lesson V1; B's lesson serves B's Short row; live 4 serves V1;
+-- live 3 names a soft-deleted video; V1 already serves live 1 and event 1 (the fixture of block 1)
+insert into public.youtube_video_links (id, tenant_id, video_uuid, target_kind, target_id) values
+  ('25000000-0000-4000-8000-040000000010', '25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-030000000002', 'lesson', '25000000-0000-4000-8000-0d0000000001'),
+  ('25000000-0000-4000-8000-040000000011', '25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-030000000001', 'lesson', '25000000-0000-4000-8000-0d0000000002'),
+  ('25000000-0000-4000-8000-040000000012', '25000000-0000-4000-8000-010000000002', '25000000-0000-4000-8000-060000000007', 'lesson', '25000000-0000-4000-8000-0d0000000003'),
+  ('25000000-0000-4000-8000-040000000013', '25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-030000000003', 'live', '25000000-0000-4000-8000-050000000003'),
+  ('25000000-0000-4000-8000-040000000014', '25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-030000000001', 'live', '25000000-0000-4000-8000-050000000004');
+
+-- the member without the product: the free lesson's card, never the paid lesson's
+select tests.as_tenant('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000003', 'member');
+select results_eq(
+  $$ select video_id, unavailable from app.course_lesson_youtube('25000000-0000-4000-8000-0d0000000001') $$,
+  $$ values ('BBBBBBBBBBB'::text, false) $$,
+  '5: control: a member gets the card of an open (free) lesson');
+select is_empty(
+  $$ select * from app.course_lesson_youtube('25000000-0000-4000-8000-0d0000000002') $$,
+  '5: a member without the product gets NO card for the locked (paid) lesson');
+select is_empty(
+  $$ select * from app.course_lesson_youtube('25000000-0000-4000-8000-0d0000000003') $$,
+  '5: a member of A gets no card for the lesson of another tenant');
+select is_empty(
+  $$ select * from app.course_lesson_youtube('25000000-0000-4000-8000-0d00000000ff') $$,
+  '5: a lesson that does not exist answers nothing');
+select results_eq(
+  $$ select video_id from app.youtube_destination_card('live', '25000000-0000-4000-8000-050000000001') $$,
+  $$ values ('AAAAAAAAAAA'::text) $$,
+  '5: control: the destination card of a live target answers the library video');
+select results_eq(
+  $$ select video_id from app.youtube_destination_card('event', '25000000-0000-4000-8000-050000000001') $$,
+  $$ values ('AAAAAAAAAAA'::text) $$,
+  '5: control: the destination card of an event target answers the library video');
+select is_empty(
+  $$ select * from app.youtube_destination_card('lesson', '25000000-0000-4000-8000-050000000001') $$,
+  '5: the destination card refuses kind lesson even though a lesson link exists: a lesson id leaves only through its gate');
+select is_empty(
+  $$ select * from app.youtube_destination_card('course', '25000000-0000-4000-8000-050000000001') $$,
+  '5: the destination card refuses a kind outside live and event');
+select is_empty(
+  $$ select * from app.youtube_destination_card('live', '25000000-0000-4000-8000-050000000003') $$,
+  '5: the destination card answers nothing for a soft-deleted video');
+select results_eq(
+  $$ select video_id from app.youtube_destination_card('live', '25000000-0000-4000-8000-050000000004') $$,
+  $$ values ('AAAAAAAAAAA'::text) $$,
+  '5: control: the live target beside it, with a live video, answers');
+select results_eq(
+  $$ select count(*)::int from public.youtube_video_links $$,
+  array[0], '5: a member reads no row of the link table directly, yet got the cards above through the functions');
+reset role;
+
+-- the holder of the product, staff, and B's own lane
+select tests.as_tenant('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000005', 'member');
+select results_eq(
+  $$ select video_id from app.course_lesson_youtube('25000000-0000-4000-8000-0d0000000002') $$,
+  $$ values ('AAAAAAAAAAA'::text) $$,
+  '5: the holder of the product gets the card of the paid lesson');
+reset role;
+select tests.as_tenant('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000001', 'admin_tenant');
+select results_eq(
+  $$ select video_id from app.course_lesson_youtube('25000000-0000-4000-8000-0d0000000002') $$,
+  $$ values ('AAAAAAAAAAA'::text) $$,
+  '5: staff get the card of the paid lesson');
+reset role;
+select tests.as_tenant('25000000-0000-4000-8000-010000000002', '25000000-0000-4000-8000-020000000002', 'admin_tenant');
+select results_eq(
+  $$ select video_id from app.course_lesson_youtube('25000000-0000-4000-8000-0d0000000003') $$,
+  $$ values ('SHORTBBBBB7'::text) $$,
+  '5: control: staff of B get the card of B''s own lesson');
+select is_empty(
+  $$ select * from app.course_lesson_youtube('25000000-0000-4000-8000-0d0000000001') $$,
+  '5: B gets nothing for the lesson of A');
+select is_empty(
+  $$ select * from app.youtube_destination_card('live', '25000000-0000-4000-8000-050000000001') $$,
+  '5: B gets nothing for the live target of A');
+reset role;
+
+-- the flag and the removal of the link
+update public.youtube_videos set unavailable_at = now() where id = '25000000-0000-4000-8000-030000000002';
+select tests.as_tenant('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000003', 'member');
+select results_eq(
+  $$ select unavailable from app.course_lesson_youtube('25000000-0000-4000-8000-0d0000000001') $$,
+  array[true], '5: an unavailable video is answered with unavailable = true');
+reset role;
+delete from public.youtube_video_links where id = '25000000-0000-4000-8000-040000000010';
+select tests.as_tenant('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000003', 'member');
+select is_empty(
+  $$ select * from app.course_lesson_youtube('25000000-0000-4000-8000-0d0000000001') $$,
+  '5: once the link is deleted the lesson answers nothing');
+reset role;
+select tests.as_tenant_without_claims();
+select is_empty(
+  $$ select * from app.youtube_destination_card('live', '25000000-0000-4000-8000-050000000001') $$,
+  '5: a lane with no claims gets nothing');
+reset role;
+
+-- ── (6) THE AVAILABILITY FUNCTIONS (D-1000; T-12.12-11), as the member of A ─────────────────────
+select tests.as_tenant('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000003', 'member');
+select results_eq(
+  $$ select app.youtube_recheck_claim('SHORTAAAAA8', 300) $$,
+  array['SHORTAAAAA8'::text], '6: control: the first claim of a never-checked video returns its id');
+select results_eq(
+  $$ select app.youtube_recheck_claim('SHORTAAAAA8', 300) $$,
+  array[null::text], '6: a second claim inside the cooldown returns nothing (the claim is the cooldown)');
+select results_eq(
+  $$ select availability_checked_at is not null from public.youtube_videos where id = '25000000-0000-4000-8000-060000000008' $$,
+  array[true], '6: the claim stamped availability_checked_at');
+reset role;
+update public.youtube_videos set availability_checked_at = now() - interval '10 minutes' where id = '25000000-0000-4000-8000-060000000008';
+select tests.as_tenant('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000003', 'member');
+select results_eq(
+  $$ select app.youtube_recheck_claim('SHORTAAAAA8', 300) $$,
+  array['SHORTAAAAA8'::text], '6: a stamp older than the cooldown is claimed again');
+select results_eq(
+  $$ select app.youtube_recheck_claim('SHORTAAAAA8', -1) $$,
+  array[null::text], '6: a negative cooldown claims nothing');
+select results_eq(
+  $$ select app.youtube_recheck_claim('SHORTAAAAA8', null) $$,
+  array[null::text], '6: a null cooldown claims nothing');
+select results_eq(
+  $$ select app.youtube_recheck_claim('SHORTAAAAA4', 0) $$,
+  array[null::text], '6: a soft-deleted row is never claimed');
+select results_eq(
+  $$ select app.youtube_recheck_claim('SHORTAAAAA9', 0) $$,
+  array['SHORTAAAAA9'::text], '6: control: with a zero cooldown a live never-checked row is claimed');
+reset role;
+select tests.as_tenant('25000000-0000-4000-8000-010000000002', '25000000-0000-4000-8000-020000000002', 'admin_tenant');
+select results_eq(
+  $$ select app.youtube_recheck_claim('SHORTAAAAAa', 0) $$,
+  array[null::text], '6: the admin of B cannot claim a video of A');
+reset role;
+
+-- apply: set, keep the first stamp, clear, always move the check stamp, tenant and delete pins
+select tests.as_tenant('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000003', 'member');
+select results_eq(
+  $$ select app.youtube_availability_apply('SHORTAAAAAa', true) $$,
+  array[true], '6: control: a verdict of unavailable touches the row and says so');
+select results_eq(
+  $$ select unavailable_at is not null and availability_checked_at is not null from public.youtube_videos where id = '25000000-0000-4000-8000-06000000000a' $$,
+  array[true], '6: the flag and the check stamp are set');
+reset role;
+update public.youtube_videos set unavailable_at = '2026-01-01 00:00:00+00', availability_checked_at = '2026-01-01 00:00:00+00' where id = '25000000-0000-4000-8000-06000000000a';
+select tests.as_tenant('25000000-0000-4000-8000-010000000001', '25000000-0000-4000-8000-020000000003', 'member');
+select results_eq(
+  $$ select app.youtube_availability_apply('SHORTAAAAAa', true) $$,
+  array[true], '6: a second unavailable verdict touches the row again');
+select results_eq(
+  $$ select unavailable_at = '2026-01-01 00:00:00+00' and availability_checked_at > '2026-01-01 00:00:00+00' from public.youtube_videos where id = '25000000-0000-4000-8000-06000000000a' $$,
+  array[true], '6: the FIRST unavailable_at is kept while the check stamp always moves');
+select results_eq(
+  $$ select app.youtube_availability_apply('SHORTAAAAAa', false) $$,
+  array[true], '6: an available verdict touches the row');
+select results_eq(
+  $$ select unavailable_at is null from public.youtube_videos where id = '25000000-0000-4000-8000-06000000000a' $$,
+  array[true], '6: an available verdict clears the flag');
+select results_eq(
+  $$ select app.youtube_availability_apply('SHORTAAAAAa', null) $$,
+  array[false], '6: a null verdict touches nothing');
+select results_eq(
+  $$ select app.youtube_availability_apply('SHORTAAAAA4', true) $$,
+  array[false], '6: a soft-deleted row is never touched');
+select results_eq(
+  $$ select app.youtube_availability_apply('dQw4w9WgXcZ', true) $$,
+  array[false], '6: an id with no row touches nothing');
+reset role;
+select tests.as_tenant('25000000-0000-4000-8000-010000000002', '25000000-0000-4000-8000-020000000002', 'admin_tenant');
+select results_eq(
+  $$ select app.youtube_availability_apply('SHORTAAAAAa', true) $$,
+  array[false], '6: the admin of B touches zero rows of A');
+reset role;
+select results_eq(
+  $$ select unavailable_at is null from public.youtube_videos where id = '25000000-0000-4000-8000-06000000000a' $$,
+  array[true], '6: and A''s row is as it was');
+select results_eq(
+  $$ select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'app' and p.proname in ('course_lesson_youtube', 'youtube_destination_card', 'youtube_recheck_claim', 'youtube_availability_apply')
+        and p.prosecdef and p.proconfig = array['search_path=""']
+        and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') $$,
+  array[4], '6: all four functions are SECURITY DEFINER with an empty search_path, executable by authenticated and not by anon');
 
 select * from finish();
 rollback;

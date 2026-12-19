@@ -331,8 +331,16 @@ describe('the tracer: a seeded tenant is copied into a bootstrapped second datab
     // 12.3: 56 to 58, store_categories and store_front; 12.4-01: 58 to 60, `chat_case_counters` and
     // `chat_case_events`, which carry `tenant_id` and so ride the copy with user triggers silenced: the counter
     // row travels with the tenant and no case number is ever reassigned; 12.9-04: 60 to 61, `social_explorar_banner`,
-    // the tenant's one Explorar banner row, which carries `tenant_id` and so rides the copy like any tenant table).
-    expect(plan.tables.length).toBe(61);
+    // the tenant's one Explorar banner row, which carries `tenant_id` and so rides the copy like any tenant table;
+    // 12.12-02: 61 to 63, `youtube_videos` and `youtube_video_links`, which carry `tenant_id` and ride the copy;
+    // `youtube_videos` copies before `feed_posts` and the links, whose composite foreign keys name it).
+    expect(plan.tables.length).toBe(63);
+    expect(plan.tables.map((t) => t.name)).toContain('youtube_videos');
+    expect(plan.tables.map((t) => t.name)).toContain('youtube_video_links');
+    expect(plan.order.indexOf('youtube_videos')).toBeLessThan(plan.order.indexOf('feed_posts'));
+    expect(plan.order.indexOf('youtube_videos')).toBeLessThan(
+      plan.order.indexOf('youtube_video_links'),
+    );
     expect(plan.tables.map((t) => t.name)).toContain('social_explorar_banner');
     expect(plan.tables.map((t) => t.name)).toContain('chat_case_counters');
     expect(plan.tables.map((t) => t.name)).toContain('chat_case_events');
