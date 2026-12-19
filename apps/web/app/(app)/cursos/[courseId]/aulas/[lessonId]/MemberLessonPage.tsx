@@ -7,9 +7,11 @@ import { ChevronRight, Clock, FileText, Paperclip, User } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { MemberSectionHeader } from '@/app/(app)/cursos/MemberSection';
 import { ReadMoreText } from '@/app/(app)/cursos/ReadMoreText';
+import { YouTubePlayer } from '@/components/videos/YouTubePlayer';
 import { getLearnCourse } from '@/lib/courses-learn';
 import { lessonNavView, lessonOutlineView, lessonPageView } from '@/lib/courses-member-view';
 import type { CoursesTranslator } from '@/lib/courses-view';
+import { youtubeBlockTitle } from '@/lib/video-blocks-view';
 import { CompletionZone } from './CompletionZone';
 import { LessonNav } from './LessonNav';
 import { LessonOutline } from './LessonOutline';
@@ -126,7 +128,29 @@ export async function MemberLessonPage({ lesson, preview }: MemberLessonPageProp
 
           <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6 lg:px-4 xl:grid-cols-[minmax(0,1fr)_380px]">
             <div className="flex min-w-0 flex-col">
-              {view.video ? (
+              {view.youtube ? (
+                // Phase 12.12 plan 13 (VID-22; D-992, D-993, D-994, UI-D-1031, A-UI-9, A-UI-12): the lesson's
+                // YouTube video takes the SAME slot, frame and 16:9 proportion as the hosted player, and the
+                // iframe mounts directly (no autoplay). It reports NOTHING: no progress reporter, no resume
+                // position, no page-hide beacon, no automatic completion. The lesson is concluded by the
+                // member's button below, flagged video or not (UI-D-1024).
+                <div
+                  data-testid="member-lesson-stage"
+                  data-source="youtube"
+                  className="md:px-4 md:pt-1 lg:px-0 lg:pt-0"
+                >
+                  <div className="ms-hero overflow-hidden bg-black md:rounded-3xl md:shadow-lg">
+                    <YouTubePlayer
+                      mode="embed"
+                      videoId={view.youtube.videoId}
+                      title={youtubeBlockTitle(view.youtube, view.title)}
+                      unavailable={view.youtube.unavailable === true}
+                      aspectClassName="aspect-video"
+                      coverSize="maxresdefault"
+                    />
+                  </div>
+                </div>
+              ) : view.video ? (
                 <div data-testid="member-lesson-stage" className="md:px-4 md:pt-1 lg:px-0 lg:pt-0">
                   <div className="ms-hero overflow-hidden bg-black md:rounded-3xl md:shadow-lg">
                     <LessonPlayer

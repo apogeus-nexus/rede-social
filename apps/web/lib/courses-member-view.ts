@@ -849,6 +849,13 @@ export interface LessonPageView {
     /** The member's stored place (D-430): the player seeks there with no prompt. */
     startTime: number;
   } | null;
+  /**
+   * The lesson's YouTube card (Phase 12.12 plan 13, VID-22; D-992, D-993), present only when the API sent one
+   * (an OPEN lesson, the module on). It replaces the hosted video (A-UI-9): `video` is null and so is the
+   * duration. Added only when present, so a lesson with no card keeps today's exact view. Nothing about it
+   * carries a position (D-993): the lesson is concluded by the member's button alone.
+   */
+  youtube?: { videoId: string; title?: string; unavailable?: true };
   /** The caller's stored one-way completion (the server's, D-427). */
   completed: boolean;
   /** The module bar under the completion zone (D-430). */
@@ -876,7 +883,11 @@ export function lessonPageView(
     t('courses.member.player.module', { nn }),
     t('courses.member.player.lesson', { nn: padNumber(lesson.lessonNumber) }),
   ];
-  const hasVideo = lesson.videoAssetId !== null && lesson.videoStatus !== 'none';
+  // A YouTube card wins over a hosted video (A-UI-9): the lesson is then not a "practice" lesson, and the
+  // duration chip is not drawn (a YouTube video has no length of ours).
+  const youtube = lesson.youtube;
+  const hasVideo =
+    youtube !== undefined || (lesson.videoAssetId !== null && lesson.videoStatus !== 'none');
   if (lesson.isFree) pills.push(t('courses.member.player.free'));
   if (!hasVideo) pills.push(t('courses.member.player.practice'));
 
@@ -889,18 +900,22 @@ export function lessonPageView(
     courseHref: memberCourseHref(lesson.courseId, preview),
     title: lesson.title,
     pills,
-    duration: lesson.durationSeconds !== null ? formatLessonDuration(lesson.durationSeconds) : null,
+    duration:
+      youtube === undefined && lesson.durationSeconds !== null
+        ? formatLessonDuration(lesson.durationSeconds)
+        : null,
     instructorLine: t('courses.course.instructor', { instructor: lesson.instructorName }),
     instructorPhotoAssetId: lesson.instructorPhotoAssetId,
     description: lesson.description.trim() ? lesson.description : null,
     video:
-      hasVideo && lesson.videoAssetId !== null && lesson.videoStatus !== 'none'
+      youtube === undefined && lesson.videoAssetId !== null && lesson.videoStatus !== 'none'
         ? {
             assetId: lesson.videoAssetId,
             status: lesson.videoStatus,
             startTime: lesson.progress.lastPositionSeconds,
           }
         : null,
+    ...(youtube === undefined ? {} : { youtube }),
     completed: lesson.progress.completedAt !== null,
     moduleBar: {
       percent,

@@ -942,6 +942,35 @@ describe('lessonPageView (UI-D-432, D-430, E09)', () => {
     expect(view.moduleRows[0]?.href).toBe(`/cursos/${COURSE}/aulas/${uuid(2)}?ver=aluno`);
   });
 
+  it('12.12-13 a YouTube card wins: the card is returned, the hosted video and the duration are null, no "Prática" pill', () => {
+    const view = lessonPageView(
+      learnLesson({ youtube: { videoId: 'dQw4w9WgXcQ', title: 'Aula gravada' } }),
+      t,
+    );
+    expect(view.youtube).toEqual({ videoId: 'dQw4w9WgXcQ', title: 'Aula gravada' });
+    expect(view.video).toBeNull();
+    expect(view.duration).toBeNull();
+    expect(view.pills).toEqual(['Módulo 02', 'Aula 03']);
+    const only = lessonPageView(
+      learnLesson({
+        videoAssetId: null,
+        videoStatus: 'none',
+        durationSeconds: null,
+        youtube: { videoId: 'dQw4w9WgXcQ', unavailable: true },
+      }),
+      t,
+    );
+    expect(only.pills).toEqual(['Módulo 02', 'Aula 03']);
+    expect(only.youtube).toEqual({ videoId: 'dQw4w9WgXcQ', unavailable: true });
+  });
+
+  it('12.12-13 without a card the view is the older one: the key is absent, not null', () => {
+    const view = lessonPageView(learnLesson(), t);
+    expect('youtube' in view).toBe(false);
+    expect(view.video).toEqual({ assetId: uuid(900), status: 'ready', startTime: 42 });
+    expect(view.duration).toBe('12:34');
+  });
+
   it('a one-lesson module lists only the current row (E09 zero-one-many)', () => {
     const view = lessonPageView(
       learnLesson({ moduleLessons: [lesson(3)], moduleProgress: { done: 0, total: 1 } }),

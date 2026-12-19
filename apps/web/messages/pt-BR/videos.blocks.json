@@ -1,0 +1,16 @@
+{
+  "videos": {
+    "blocks": {
+      "linked": {
+        "label": "Vídeo do YouTube",
+        "line": "Vídeo do YouTube: {title}",
+        "manage": "Gerenciar em Vídeos",
+        "helper": "Para trocar, tire este vínculo na tela do vídeo.",
+        "unavailable": "Indisponível no YouTube"
+      },
+      "event": {
+        "title": "Vídeo do evento"
+      }
+    }
+  }
+}
