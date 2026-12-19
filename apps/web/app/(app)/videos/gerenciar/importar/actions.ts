@@ -48,3 +48,8 @@ export async function importLongVideoAction(input: unknown): Promise<ImportLongV
     { ok: false, code: 'generic' },
   );
 }
+
+/** RED-PHASE STUB (12.12-11 task 2): inert on purpose, replaced in full by the GREEN commit. */
+export async function publishShortAction(_input: unknown): Promise<ImportLongVideoResult> {
+  return { ok: false, code: 'generic' };
+}

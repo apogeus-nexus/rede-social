@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api';
-import { importLongVideoAction, readYouTubeLinkAction } from './actions';
+import { importLongVideoAction, publishShortAction, readYouTubeLinkAction } from './actions';
 
 /**
  * 12.12-11 Task 1 (VID-33; D-988, D-989; T-12.12-62, T-12.12-64, T-12.12-66): the import screen's actions. A link the
@@ -113,5 +113,41 @@ describe('importLongVideoAction', () => {
     const res = await importLongVideoAction(BODY);
     expect(res).toEqual({ ok: false, code: 'already_imported' });
     expect(JSON.stringify(res)).not.toContain('segredo');
+  });
+});
+
+describe('publishShortAction', () => {
+  it('validates with createYoutubePostSchema BEFORE any request (extra key, bad id, caption over the cap)', async () => {
+    expect(await publishShortAction({ videoId: 'short', caption: '' })).toEqual({
+      ok: false,
+      code: 'generic',
+    });
+    expect(await publishShortAction({ videoId: ID, kind: 'short' })).toEqual({
+      ok: false,
+      code: 'generic',
+    });
+    expect(await publishShortAction({ videoId: ID, caption: 'x'.repeat(2201) })).toEqual({
+      ok: false,
+      code: 'generic',
+    });
+    expect(mocked).not.toHaveBeenCalled();
+  });
+
+  it('posts to the feed route and answers the post id', async () => {
+    mocked.mockResolvedValue(json(201, { id: UUID }));
+    expect(await publishShortAction({ videoId: ID, caption: 'oi' })).toEqual({
+      ok: true,
+      id: UUID,
+    });
+    expect(mocked.mock.calls[0]?.[0]).toBe('/v1/feed/posts/youtube');
+  });
+
+  it('answers a closed code and navigates for a 401', async () => {
+    mocked.mockResolvedValueOnce(
+      json(400, { error: { code: 'VALIDATION_FAILED', details: { videos: 'not_found' } } }),
+    );
+    expect(await publishShortAction({ videoId: ID })).toEqual({ ok: false, code: 'not_found' });
+    mocked.mockResolvedValueOnce(json(401, { error: { code: 'UNAUTHORIZED' } }));
+    await expect(publishShortAction({ videoId: ID })).rejects.toThrow('redirect:/entrar');
   });
 });
