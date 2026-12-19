@@ -1,7 +1,16 @@
 import { stopBoss } from '@rede-social/core/server/jobs/boss';
 import { resetFakeVideoInternals } from '@rede-social/core/server/media/video/fake';
 import { moduleFlags } from '@rede-social/core/server/modules/flags-cache';
-import { type LearnLesson, learnLessonSchema } from '@rede-social/module-courses/contracts';
+import {
+  type LearnCourse,
+  type LearnLesson,
+  type LearnLive,
+  type LearnLivesPage,
+  learnCourseSchema,
+  learnLessonSchema,
+  learnLiveSchema,
+  learnLivesPageSchema,
+} from '@rede-social/module-courses/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildLearnFixture,
@@ -34,7 +43,8 @@ import { adminSql, HOSTS, SEED_PASSWORD, signInAs, withModuleEnabled } from './s
 
 type Envelope = { error: { code: string; details?: Record<string, unknown> } };
 
-const PREFIX = `vdc07-${Date.now()}`;
+const PREFIX_ALL = 'vdc07-';
+const PREFIX = `${PREFIX_ALL}${Date.now()}`;
 const DEMO_ADMIN = 'admin@rede-demo.local';
 const DEMO_MEMBER = 'member@rede-demo.local';
 const LAB_MEMBER = 'member@rede-lab.local';
@@ -129,8 +139,20 @@ async function setVideosModule(
   };
 }
 
+/**
+ * Everything this file added, in foreign-key order: the products that link a live (and their grants),
+ * the lives (a hosted replay points at a lesson), the fixture course, then the library videos (their
+ * links cascade with them).
+ */
 async function sweep(): Promise<void> {
-  // Links cascade with their video (composite foreign key, on delete cascade).
+  const like = `${PREFIX_ALL}%`;
+  await adminSql`
+    delete from public.store_entitlements e
+     using public.store_products p
+     where e.product_id = p.id and p.name like ${like}`;
+  await adminSql`delete from public.store_products where name like ${like}`;
+  await adminSql`delete from public.course_lives where title like ${like}`;
+  await removeLearnFixture(PREFIX_ALL);
   await adminSql`delete from public.youtube_videos where video_id like 'p07%'`;
 }
 
@@ -142,7 +164,6 @@ beforeAll(async () => {
     signInAs(LAB_MEMBER, SEED_PASSWORD),
   ]);
   await sweep();
-  await removeLearnFixture('vdc07-');
   restores.push(await withModuleEnabled('demo', 'store'));
   restores.push(await withModuleEnabled('demo', 'courses'));
   restores.push(await setVideosModule('rede-demo', true));
@@ -164,7 +185,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await sweep();
-  await removeLearnFixture('vdc07-');
   for (const restore of restores.reverse()) await restore();
   resetFakeVideoInternals();
   await stopBoss();
@@ -287,5 +307,398 @@ describe('12.12-07 tracer: a lesson serves its YouTube card only through its own
     }
     const on = await get(path, tokens.member);
     expect(learnLessonSchema.parse(await on.json()).youtube?.videoId).toBe(FREE_VID);
+  });
+});
+
+describe('12.12-07 outline label: a lesson that plays a YouTube video is not read as a practice lesson', () => {
+  const lessons = { linked: '', plain: '', lockedLinked: '' };
+
+  async function createLesson(title: string, isFree: boolean): Promise<string> {
+    const res = await learnRequest(
+      'POST',
+      `/v1/courses/modules/${fixture.moduleId}/lessons`,
+      tokens.admin,
+      HOSTS.demo,
+      { title, isFree },
+    );
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  }
+
+  async function courseRead(token = tokens.member): Promise<LearnCourse> {
+    const res = await get(`/v1/courses/learn/courses/${fixture.courseId}`, token);
+    expect(res.status).toBe(200);
+    return learnCourseSchema.parse(await res.json());
+  }
+
+  const lessonRow = (course: LearnCourse, id: string) =>
+    course.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === id);
+
+  it('reads hasVideo true for an open lesson with a YouTube link and no hosted video, false for one with neither', async () => {
+    lessons.linked = await createLesson(`${PREFIX} aula so youtube`, true);
+    lessons.plain = await createLesson(`${PREFIX} aula pratica`, true);
+    lessons.lockedLinked = await createLesson(`${PREFIX} aula paga so youtube`, false);
+    await linkVideo(
+      fixture.tenantId,
+      await insertVideo(fixture.tenantId, vid('Practic1')),
+      'lesson',
+      lessons.linked,
+    );
+    await linkVideo(
+      fixture.tenantId,
+      await insertVideo(fixture.tenantId, vid('Practic2')),
+      'lesson',
+      lessons.lockedLinked,
+    );
+
+    const course = await courseRead();
+    const linked = lessonRow(course, lessons.linked);
+    expect(linked?.lockReason).toBeNull();
+    expect(linked?.hasVideo).toBe(true);
+    // No duration is invented for a YouTube video (D-998).
+    expect(linked?.durationSeconds).toBeNull();
+    expect(lessonRow(course, lessons.plain)?.hasVideo).toBe(false);
+    // The hosted lessons keep their label, locked or not.
+    expect(lessonRow(course, fixture.freeLessonId)?.hasVideo).toBe(true);
+    expect(lessonRow(course, fixture.paidLessonId)?.hasVideo).toBe(true);
+    // A locked lesson's YouTube video is NOT announced: nothing leaves before its own gate passes.
+    const lockedLinked = lessonRow(course, lessons.lockedLinked);
+    expect(lockedLinked?.lockReason).toBe('purchase');
+    expect(lockedLinked?.hasVideo).toBe(false);
+  });
+
+  it('the same label reaches the module’s lesson rows on the lesson page, and the lesson answers its card without a hosted video', async () => {
+    const res = await get(`/v1/courses/learn/lessons/${lessons.linked}`, tokens.member);
+    expect(res.status).toBe(200);
+    const lesson = learnLessonSchema.parse(await res.json());
+    expect(lesson.videoAssetId).toBeNull();
+    expect(lesson.youtube?.videoId).toBe(vid('Practic1'));
+    const rows = new Map(lesson.moduleLessons.map((row) => [row.id, row.hasVideo]));
+    expect(rows.get(lessons.linked)).toBe(true);
+    expect(rows.get(lessons.plain)).toBe(false);
+  });
+
+  it('with the videos module off the label falls back to the hosted video only and the answer is the old one', async () => {
+    const restore = await setVideosModule('rede-demo', false);
+    try {
+      const course = await courseRead();
+      expect(lessonRow(course, lessons.linked)?.hasVideo).toBe(false);
+      expect(lessonRow(course, fixture.freeLessonId)?.hasVideo).toBe(true);
+    } finally {
+      await restore();
+    }
+    expect(lessonRow(await courseRead(), lessons.linked)?.hasVideo).toBe(true);
+  });
+});
+
+// ── The live recording ─────────────────────────────────────────────────────────────────────────────
+
+/** The room link a live carries: distinctive, so a leak is a plain substring search. */
+const roomUrl = (label: string) => `https://meet.example.com/${PREFIX}-${label}`;
+const LIVE_CARD_KEYS = [
+  'id',
+  'title',
+  'coverAssetId',
+  'startsAt',
+  'durationMin',
+  'endsAt',
+  'status',
+  'locked',
+  'hasReplay',
+].sort();
+
+/** A live of rede-demo written by the admin connection, its start at `startsAt` (an exact instant). */
+async function sqlLive(
+  label: string,
+  input: {
+    startsAt: Date;
+    durationMin?: number;
+    cancelled?: boolean;
+    replayLessonId?: string | null;
+  },
+): Promise<string> {
+  const [row] = await adminSql<{ id: string }[]>`
+    insert into public.course_lives
+           (tenant_id, created_by_user_id, title, starts_at, duration_min, external_url,
+            replay_lesson_id, cancelled_at)
+    select m.tenant_id, m.user_id, ${`${PREFIX} live ${label}`}, ${input.startsAt.toISOString()}::timestamptz,
+           ${input.durationMin ?? 60}, ${roomUrl(label)}, ${input.replayLessonId ?? null}::uuid,
+           case when ${input.cancelled ?? false} then now() end
+      from public.memberships m join public.tenants t on t.id = m.tenant_id
+     where t.slug = 'rede-demo' and m.role = 'admin_tenant'
+     order by m.joined_at
+     fetch first 1 rows only
+    returning id::text as id`;
+  if (!row) throw new Error(`could not seed the live ${label}`);
+  return row.id;
+}
+
+/** `minutes` from the real clock, rounded to the second (so two lives can share an exact instant). */
+const inMinutes = (minutes: number): Date => {
+  const at = new Date(Date.now() + minutes * 60_000);
+  at.setMilliseconds(0);
+  return at;
+};
+
+async function agenda(query = '', token = tokens.member): Promise<LearnLivesPage> {
+  const res = await get(`/v1/courses/learn/lives${query}`, token);
+  expect(res.status).toBe(200);
+  const raw = await res.text();
+  expect(raw).not.toContain('meet.example.com');
+  const page = learnLivesPageSchema.parse(JSON.parse(raw));
+  // A card never grows a key: the YouTube card lives on the live page only.
+  for (const card of [...page.upcoming, ...page.recorded]) {
+    expect(Object.keys(card).sort()).toEqual(LIVE_CARD_KEYS);
+  }
+  return page;
+}
+
+async function livePage(
+  liveId: string,
+  token = tokens.member,
+): Promise<{ live: LearnLive; raw: string }> {
+  const res = await get(`/v1/courses/learn/lives/${liveId}`, token);
+  expect(res.status).toBe(200);
+  const raw = await res.text();
+  return { live: learnLiveSchema.parse(JSON.parse(raw)), raw };
+}
+
+async function recordedIds(token = tokens.member): Promise<string[]> {
+  const ids: string[] = [];
+  let query = '';
+  for (let page = 0; page < 5; page += 1) {
+    const result = await agenda(query, token);
+    ids.push(...result.recorded.map((card) => card.id));
+    if (!result.nextCursor) break;
+    query = `?cursor=${encodeURIComponent(result.nextCursor)}`;
+  }
+  return ids;
+}
+
+type ParkedLive = {
+  id: string;
+  starts_at: string;
+  cancelled_at: string | null;
+  replay_lesson_id: string | null;
+};
+
+describe('12.12-07 live recording: window, lock, recorded state and the recorded list', () => {
+  const ids = {
+    youtubeOnly: '',
+    both: '',
+    inWindow: '',
+    before: '',
+    cancelled: '',
+    locked: '',
+  };
+  const titles = { youtubeOnly: `${PREFIX} gravacao A`, both: `${PREFIX} gravacao B` };
+  let parked: ParkedLive[] = [];
+  let lockedProductId = '';
+  const liveVid = (tag: string) => vid(`Live${tag}`);
+  let videoUuids: Record<string, string> = {};
+
+  beforeAll(async () => {
+    // Lives of rede-demo that existed before (other files' residue) leave the agenda, then come back.
+    parked = await adminSql<ParkedLive[]>`
+      select v.id::text as id, v.starts_at::text as starts_at, v.cancelled_at::text as cancelled_at,
+             v.replay_lesson_id::text as replay_lesson_id
+        from public.course_lives v join public.tenants t on t.id = v.tenant_id
+       where t.slug = 'rede-demo'`;
+    if (parked.length > 0) {
+      await adminSql`
+        update public.course_lives
+           set cancelled_at = now() - interval '30 days', starts_at = now() - interval '30 days'
+         where id = any (${parked.map((live) => live.id)}::uuid[])`;
+    }
+  });
+
+  afterAll(async () => {
+    // The outer afterAll sweeps the products, lives and fixture; only the parked lives come back here.
+    for (const live of parked) {
+      await adminSql`
+        update public.course_lives
+           set starts_at = ${live.starts_at}::timestamptz,
+               cancelled_at = ${live.cancelled_at}::timestamptz,
+               replay_lesson_id = ${live.replay_lesson_id}::uuid
+         where id = ${live.id}::uuid`;
+    }
+  });
+
+  it('a live that has ended, linked to YouTube and with no replay lesson, is a recorded live with its card', async () => {
+    videoUuids = {
+      A: await insertVideo(fixture.tenantId, liveVid('A'), { title: titles.youtubeOnly }),
+      B: await insertVideo(fixture.tenantId, liveVid('B'), { title: titles.both }),
+    };
+    ids.youtubeOnly = await sqlLive('A', { startsAt: inMinutes(-180) });
+    await linkVideo(fixture.tenantId, videoUuids.A ?? '', 'live', ids.youtubeOnly);
+
+    const { live, raw } = await livePage(ids.youtubeOnly);
+    expect(live.status).toBe('recorded');
+    expect(live.state).toBe('replay');
+    expect(live.replay).toBeNull();
+    expect(live.hasReplay).toBe(true);
+    expect(live.youtube).toEqual({ videoId: liveVid('A'), title: titles.youtubeOnly });
+    // The room link never leaves after the window, and the library uuid never leaves at all.
+    expect(live.joinUrl).toBeNull();
+    expect(raw).not.toContain('meet.example.com');
+    expect(raw).not.toContain(videoUuids.A ?? 'never');
+    expect(raw).not.toContain(SECRET_DESCRIPTION);
+
+    const page = await agenda();
+    const card = page.recorded.find((entry) => entry.id === ids.youtubeOnly);
+    expect(card?.hasReplay).toBe(true);
+    expect(card?.status).toBe('recorded');
+  });
+
+  it('with a YouTube link AND a replay lesson both are returned: `replay` keeps its meaning', async () => {
+    ids.both = await sqlLive('B', {
+      startsAt: inMinutes(-200),
+      replayLessonId: fixture.freeLessonId,
+    });
+    await linkVideo(fixture.tenantId, videoUuids.B ?? '', 'live', ids.both);
+    const { live } = await livePage(ids.both);
+    expect(live.state).toBe('replay');
+    expect(live.replay?.lessonId).toBe(fixture.freeLessonId);
+    expect(live.youtube?.videoId).toBe(liveVid('B'));
+  });
+
+  it('a live in its window, before it, or cancelled answers no card and is not in the recorded list', async () => {
+    ids.inWindow = await sqlLive('janela', { startsAt: inMinutes(-10) });
+    ids.before = await sqlLive('antes', { startsAt: inMinutes(120) });
+    ids.cancelled = await sqlLive('cancelada', { startsAt: inMinutes(-240), cancelled: true });
+    for (const id of [ids.inWindow, ids.before, ids.cancelled]) {
+      await linkVideo(fixture.tenantId, videoUuids.A ?? '', 'live', id);
+    }
+
+    const inWindow = await livePage(ids.inWindow);
+    expect(inWindow.live.state).toBe('open');
+    expect(inWindow.live.youtube).toBeUndefined();
+    const before = await livePage(ids.before);
+    expect(before.live.state).toBe('before');
+    expect(before.live.youtube).toBeUndefined();
+    const cancelled = await livePage(ids.cancelled);
+    expect(cancelled.live.state).toBe('cancelled');
+    expect(cancelled.live.youtube).toBeUndefined();
+    for (const { raw } of [inWindow, before, cancelled]) {
+      expect(raw).not.toContain(liveVid('A'));
+      expect(raw).not.toContain(titles.youtubeOnly);
+    }
+
+    const listed = await recordedIds();
+    for (const id of [ids.inWindow, ids.before, ids.cancelled]) expect(listed).not.toContain(id);
+    // A live that has not ended and has a link is listed under "upcoming" as before, not as a recording.
+    const first = await agenda();
+    expect(first.upcoming.map((card) => card.id)).toContain(ids.before);
+  });
+
+  it('a locked live answers the locked state, no card and no id; the staff and then a holder read the card', async () => {
+    const videoUuid = await insertVideo(fixture.tenantId, liveVid('L'), {
+      title: `${PREFIX} gravacao paga`,
+    });
+    ids.locked = await sqlLive('bloqueada', { startsAt: inMinutes(-300) });
+    await linkVideo(fixture.tenantId, videoUuid, 'live', ids.locked);
+    const created = await learnRequest('POST', '/v1/store/products', tokens.admin, HOSTS.demo, {
+      name: `${PREFIX} produto live`,
+      priceCents: 990,
+      liveIds: [ids.locked],
+    });
+    expect(created.status).toBe(201);
+    lockedProductId = ((await created.json()) as { id: string }).id;
+
+    const { live, raw } = await livePage(ids.locked);
+    expect(live.state).toBe('locked');
+    expect(live.locked).toBe(true);
+    expect(live.youtube).toBeUndefined();
+    expect(raw).not.toContain(liveVid('L'));
+    expect(raw).not.toContain(`${PREFIX} gravacao paga`);
+    expect(raw).not.toContain(videoUuid);
+    // The list shows the flag exactly as it does for a locked live with a hosted replay (D-992).
+    const card = (await agenda()).recorded.find((entry) => entry.id === ids.locked);
+    expect(card?.locked).toBe(true);
+    expect(card?.hasReplay).toBe(true);
+
+    // Positive control 1: the admin (staff are never locked) reads the card.
+    const staff = await livePage(ids.locked, tokens.admin);
+    expect(staff.live.youtube?.videoId).toBe(liveVid('L'));
+  });
+
+  it('removing the link returns the live to `ended`, and the card and the list follow', async () => {
+    await unlink(fixture.tenantId, 'live', ids.youtubeOnly);
+    const { live } = await livePage(ids.youtubeOnly);
+    expect(live.state).toBe('ended');
+    expect(live.youtube).toBeUndefined();
+    expect(live.hasReplay).toBe(false);
+    expect(await recordedIds()).not.toContain(ids.youtubeOnly);
+    await linkVideo(fixture.tenantId, videoUuids.A ?? '', 'live', ids.youtubeOnly);
+    expect((await livePage(ids.youtubeOnly)).live.state).toBe('replay');
+  });
+
+  it('with the videos module off the live behaves as before the link existed', async () => {
+    const restore = await setVideosModule('rede-demo', false);
+    try {
+      const { live, raw } = await livePage(ids.youtubeOnly);
+      expect(live.state).toBe('ended');
+      expect(live.hasReplay).toBe(false);
+      expect(raw).not.toContain('youtube');
+      expect(raw).not.toContain(liveVid('A'));
+      const listed = await recordedIds();
+      expect(listed).not.toContain(ids.youtubeOnly);
+      // A hosted replay still lists with the module off.
+      expect(listed).toContain(ids.both);
+    } finally {
+      await restore();
+    }
+    expect(await recordedIds()).toContain(ids.youtubeOnly);
+  });
+
+  it('the recorded list pages a YouTube-only and a hosted-replay mix by starts_at desc, id desc, without a repeat or a gap', async () => {
+    // 12 YouTube-only and 12 hosted-replay lives, in pairs that share an exact start (the id breaks the tie).
+    for (let i = 1; i <= 12; i += 1) {
+      const startsAt = inMinutes(-(400 + i * 5));
+      const youtubeOnly = await sqlLive(`yt-${i}`, { startsAt });
+      await linkVideo(fixture.tenantId, videoUuids.A ?? '', 'live', youtubeOnly);
+      await sqlLive(`hosted-${i}`, { startsAt, replayLessonId: fixture.freeLessonId });
+    }
+    const oracle = await adminSql<{ id: string }[]>`
+      select v.id::text as id
+        from public.course_lives v
+       where v.title like ${`${PREFIX_ALL}%`}
+         and v.cancelled_at is null
+         and v.starts_at + make_interval(mins => v.duration_min) <= now()
+         and (v.replay_lesson_id is not null
+              or exists (select 1 from public.youtube_video_links k
+                          where k.tenant_id = v.tenant_id and k.target_kind = 'live'
+                            and k.target_id = v.id))
+       order by v.starts_at desc, v.id desc`;
+    expect(oracle.length).toBeGreaterThan(20);
+
+    const first = await agenda();
+    expect(first.recorded).toHaveLength(20);
+    expect(first.nextCursor).not.toBeNull();
+    const second = await agenda(`?cursor=${encodeURIComponent(first.nextCursor ?? '')}`);
+    expect(second.upcoming).toEqual([]);
+    const paged = [...first.recorded, ...second.recorded].map((card) => card.id);
+    expect(paged).toEqual(oracle.map((row) => row.id));
+    expect(new Set(paged).size).toBe(paged.length);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('a holder of the live’s product reads the locked live’s card (positive control 2)', async () => {
+    const [membership] = await adminSql<{ id: string }[]>`
+      select m.id::text as id
+        from public.memberships m join public.users u on u.id = m.user_id
+       where m.tenant_id = ${fixture.tenantId}::uuid and u.email = ${DEMO_MEMBER}`;
+    if (!membership) throw new Error('the seed member has no membership');
+    const grant = await learnRequest(
+      'POST',
+      `/v1/store/products/${lockedProductId}/grants`,
+      tokens.admin,
+      HOSTS.demo,
+      { membershipId: membership.id },
+    );
+    expect(grant.status).toBe(200);
+    const { live } = await livePage(ids.locked);
+    expect(live.state).toBe('replay');
+    expect(live.youtube?.videoId).toBe(liveVid('L'));
   });
 });

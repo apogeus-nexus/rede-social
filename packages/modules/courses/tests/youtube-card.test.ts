@@ -1,3 +1,4 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import {
   learnLessonSchema,
@@ -6,7 +7,7 @@ import {
   liveDetailSchema,
   youtubeAdminCardSchema,
 } from '../contracts/index';
-import { youtubeOf } from '../server/learn-service';
+import { LIVE_HAS_REPLAY, youtubeOf } from '../server/learn-service';
 
 /**
  * Phase 12.12 plan 07 (VID-22, VID-23; D-992, D-994, D-998): the member card of a lesson or a live
@@ -205,5 +206,23 @@ describe('the admin edit reads carry the card with the library id (read-only)', 
     expect(liveDetailSchema.safeParse(live).success).toBe(true);
     expect(liveDetailSchema.safeParse({ ...live, youtube }).success).toBe(true);
     expect(liveDetailSchema.safeParse({ ...live, youtube, extra: 1 }).success).toBe(false);
+  });
+});
+
+describe('LIVE_HAS_REPLAY (the one truth of the recorded list and the live card)', () => {
+  const render = (videosOn: boolean) => new PgDialect().sqlToQuery(LIVE_HAS_REPLAY(videosOn));
+
+  it('with the videos module off it renders exactly the original column, so the statements are unchanged', () => {
+    const query = render(false);
+    expect(query.sql).toBe('x.has_replay');
+    expect(query.params).toEqual([]);
+  });
+
+  it('with the module on it adds one `exists` over the kernel destination card for the live kind, no parameter', () => {
+    const query = render(true);
+    expect(query.sql).toBe(
+      "(x.has_replay or exists (select 1 from app.youtube_destination_card('live', x.live_id)))",
+    );
+    expect(query.params).toEqual([]);
   });
 });

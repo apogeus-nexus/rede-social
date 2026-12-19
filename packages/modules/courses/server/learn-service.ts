@@ -225,15 +225,55 @@ async function readModuleCovers(
        and deleted_at is null`);
 }
 
-/** One outline row as the contract's lesson: exactly the EP-14 keys, never content. */
-function outlineLesson(row: OutlineRow): LearnOutlineLesson {
+const NO_YOUTUBE_LESSONS: ReadonlySet<string> = new Set();
+
+/** A Postgres `uuid[]` literal from ids the database itself returned. */
+const uuidArray = (ids: readonly string[]) => `{${ids.join(',')}}`;
+
+/**
+ * The ids of the outline's lessons that a YouTube video serves (VID-22, planner decision: the outline
+ * and the module's lesson rows must not label a lesson that plays a YouTube video as a practice lesson).
+ * ONE extra statement in the same tenant transaction, the way `readModuleCovers` is. `app.course_outline`
+ * is NOT altered: it keeps answering `has_video` from the hosted asset only.
+ *
+ * A member holds no read policy on `youtube_video_links` (the card leaves the database through the
+ * lesson's own gate or not at all, D-994), so the ids are asked of the SAME gated function the lesson
+ * read uses, only for lessons that are open for the caller and carry no hosted video. A locked lesson
+ * therefore reads `hasVideo: false` for its YouTube video: nothing about it leaves before its gate
+ * passes. `durationSeconds` stays null for it. With the module off the statement is not run.
+ */
+async function readYoutubeLessonIds(
+  tx: Tx,
+  rows: readonly OutlineRow[],
+  videosOn: boolean,
+): Promise<ReadonlySet<string>> {
+  if (!videosOn) return NO_YOUTUBE_LESSONS;
+  const candidates = rows
+    .filter((row) => !row.has_video && row.lock_reason === null)
+    .map((row) => row.lesson_id);
+  if (candidates.length === 0) return NO_YOUTUBE_LESSONS;
+  const found = await tx.execute<{ lesson_id: string }>(sql`
+    select c.id as lesson_id
+      from unnest(${uuidArray(candidates)}::uuid[]) as c(id)
+     where exists (select 1 from app.course_lesson_youtube(c.id))`);
+  return new Set(found.map((row) => row.lesson_id));
+}
+
+/**
+ * One outline row as the contract's lesson: exactly the EP-14 keys, never content. `youtubeLessons` is
+ * `readYoutubeLessonIds`: a lesson in it reads `hasVideo: true` though it has no hosted video.
+ */
+function outlineLesson(
+  row: OutlineRow,
+  youtubeLessons: ReadonlySet<string> = NO_YOUTUBE_LESSONS,
+): LearnOutlineLesson {
   return {
     id: row.lesson_id,
     title: row.lesson_title,
     position: row.lesson_position,
     number: row.lesson_number,
     durationSeconds: row.duration_seconds,
-    hasVideo: row.has_video,
+    hasVideo: row.has_video || youtubeLessons.has(row.lesson_id),
     isFree: row.is_free,
     requiresPrevious: row.requires_previous,
     lockReason: row.lock_reason,
@@ -251,6 +291,7 @@ function groupModules(
   rows: readonly OutlineRow[],
   courseLocked: boolean,
   covers: readonly ModuleCoverRow[],
+  youtubeLessons: ReadonlySet<string>,
 ): LearnOutlineModule[] {
   const coversById = new Map(covers.map((cover) => [cover.id, cover]));
   const modules: LearnOutlineModule[] = [];
@@ -273,7 +314,7 @@ function groupModules(
       byId.set(row.module_id, module);
       modules.push(module);
     }
-    module.lessons.push(outlineLesson(row));
+    module.lessons.push(outlineLesson(row, youtubeLessons));
   }
   for (const module of modules) {
     const reasons = new Set(module.lessons.map((lesson) => lesson.lockReason));
@@ -310,16 +351,18 @@ function progressOf(rows: readonly OutlineRow[]): LearnProgress {
  * its lock reason and the caller's own progress, and the summary. ONE tenant transaction.
  */
 export async function getLearnCourse(ctx: RequestContext, courseId: string): Promise<LearnCourse> {
+  const videosOn = await videosEnabled(ctx);
   const answer = await withTenantTx(ctx, async (tx) => {
     const course = await readPublishedCourse(tx, ctx, courseId);
     if (!course) return null;
     const rows = await readOutline(tx, course.id);
     const covers = await readModuleCovers(tx, ctx, course.id);
-    return { course, rows, covers };
+    const youtubeLessons = await readYoutubeLessonIds(tx, rows, videosOn);
+    return { course, rows, covers, youtubeLessons };
   });
   if (!answer) throw new ApiError(404, 'NOT_FOUND');
-  const { course, rows, covers } = answer;
-  const modules = groupModules(rows, course.locked, covers);
+  const { course, rows, covers, youtubeLessons } = answer;
+  const modules = groupModules(rows, course.locked, covers, youtubeLessons);
 
   log.info(
     {
@@ -421,10 +464,11 @@ export async function getLearnLesson(ctx: RequestContext, lessonId: string): Pro
         from app.course_lesson_material_list(${lessonId}::uuid) x
        order by x.position, x.material_id`);
     const rows = await readOutline(tx, course.id);
-    return { content, course, materials, rows, youtube };
+    const youtubeLessons = await readYoutubeLessonIds(tx, rows, videosOn);
+    return { content, course, materials, rows, youtube, youtubeLessons };
   });
   if (!answer) throw new ApiError(404, 'NOT_FOUND');
-  const { content, course, materials, rows, youtube } = answer;
+  const { content, course, materials, rows, youtube, youtubeLessons } = answer;
 
   const index = rows.findIndex((row) => row.lesson_id === content.lesson_id);
   const own = rows[index];
@@ -474,7 +518,7 @@ export async function getLearnLesson(ctx: RequestContext, lessonId: string): Pro
       }),
     ),
     progress: { completedAt: own.completed_at, lastPositionSeconds: own.last_position_seconds },
-    moduleLessons: moduleRows.map(outlineLesson),
+    moduleLessons: moduleRows.map((row) => outlineLesson(row, youtubeLessons)),
     moduleProgress: {
       done: moduleRows.filter((row) => row.completed_at !== null).length,
       total: moduleRows.length,
@@ -776,13 +820,31 @@ type LiveCardRow = {
 };
 
 /**
+ * Phase 12.12 (VID-23; D-992): the ONE truth of "this live has a recording to watch". It is the hosted
+ * replay flag of `app.course_live_cards`, or, with the `videos` module on, a YouTube video linked to the
+ * live (`app.youtube_destination_card`, the kernel function that pins the tenant and the live link).
+ * The same fragment feeds the card column AND the "Gravadas" filter, so the list and the card can never
+ * disagree. `app.course_live_cards` is NOT altered. With the module off the fragment is exactly the
+ * original `x.has_replay`, so the statements are the ones that ran before this phase. A locked live shows
+ * the flag exactly as a locked live with a hosted replay does today.
+ */
+export const LIVE_HAS_REPLAY = (videosOn: boolean) =>
+  videosOn
+    ? sql`(x.has_replay or exists (select 1 from app.youtube_destination_card('live', x.live_id)))`
+    : sql`x.has_replay`;
+
+/** The `has_replay` select item: the bare original column with the module off, the aliased fragment with it on. */
+const hasReplayColumn = (videosOn: boolean) =>
+  videosOn ? sql`${LIVE_HAS_REPLAY(true)} as has_replay` : LIVE_HAS_REPLAY(false);
+
+/**
  * The columns of `app.course_live_cards` as the member lane reads them: never `external_url` and
  * never `replay_lesson_id` — the projection does not return them (PR-1). Instants leave as the
  * microsecond ISO the cursor helper accepts.
  */
-const LIVE_CARD_COLUMNS = sql`
+const liveCardColumns = (videosOn: boolean) => sql`
   x.live_id as id, x.title, x.description, x.cover_asset_id, x.duration_min, x.locked,
-  x.has_replay,
+  ${hasReplayColumn(videosOn)},
   to_char(x.starts_at at time zone 'utc', ${ISO_MICROSECONDS}) as starts_at,
   to_char((x.starts_at + make_interval(mins => x.duration_min)) at time zone 'utc',
           ${ISO_MICROSECONDS}) as ends_at,
@@ -838,20 +900,22 @@ export async function listLearnLives(
   const limit = COURSE_PAGE_SIZE;
   const now = new Date();
   const nowIso = now.toISOString();
+  const videosOn = await videosEnabled(ctx);
+  const columns = liveCardColumns(videosOn);
 
   const { upcoming, recorded } = await withTenantTx(ctx, async (tx) => {
     const upcoming = after
       ? []
       : await tx.execute<LiveCardRow>(sql`
-          select ${LIVE_CARD_COLUMNS}
+          select ${columns}
             from app.course_live_cards() x
            where ${LIVE_END_MS} > ${nowIso}::timestamptz
            order by x.starts_at asc, x.live_id asc`);
     const recorded = await tx.execute<LiveCardRow>(sql`
-      select ${LIVE_CARD_COLUMNS}
+      select ${columns}
         from app.course_live_cards() x
        where x.cancelled_at is null
-         and x.has_replay
+         and ${LIVE_HAS_REPLAY(videosOn)}
          and ${LIVE_END_MS} <= ${nowIso}::timestamptz
          and (
            ${afterAt}::timestamptz is null
@@ -920,10 +984,11 @@ type LiveLaneRow = { external_url: string; replay_lesson_id: string | null };
  */
 export async function getLearnLive(ctx: RequestContext, liveId: string): Promise<LearnLive> {
   const now = new Date();
+  const videosOn = await videosEnabled(ctx);
 
   const answer = await withTenantTx(ctx, async (tx) => {
     const [card] = await tx.execute<LiveCardRow>(sql`
-      select ${LIVE_CARD_COLUMNS}
+      select ${liveCardColumns(videosOn)}
         from app.course_live_cards(${liveId}::uuid) x`);
     if (!card) return null;
     const [tenant] = await tx.execute<{ timezone: string }>(sql`
@@ -983,10 +1048,28 @@ export async function getLearnLive(ctx: RequestContext, liveId: string): Promise
         };
       }
     }
-    return { card, timezone: tenant?.timezone ?? 'America/Sao_Paulo', lane, replay };
+
+    // Phase 12.12 (VID-23; D-992, D-994): the recording's YouTube card, asked ONLY under the very conditions
+    // that read the room link and the replay: the caller's live gate passed (the lane row exists, so the
+    // card is neither locked nor cancelled), the live has ended by the SERVER clock, and the module is on.
+    // A live before or during its window, a cancelled live and a locked live ask nothing.
+    let youtube: YoutubeCard | undefined;
+    if (
+      videosOn &&
+      lane !== null &&
+      !card.locked &&
+      card.cancelled_at === null &&
+      liveStatusAt(clockOf(card), now) === 'recorded'
+    ) {
+      const [row] = await tx.execute<YoutubeCardRow>(sql`
+        select x.video_id, x.title, x.unavailable
+          from app.youtube_destination_card('live', ${card.id}::uuid) x`);
+      youtube = youtubeOf(row);
+    }
+    return { card, timezone: tenant?.timezone ?? 'America/Sao_Paulo', lane, replay, youtube };
   });
   if (!answer) throw new ApiError(404, 'NOT_FOUND');
-  const { card, timezone, lane, replay } = answer;
+  const { card, timezone, lane, replay, youtube } = answer;
 
   const window = liveJoinWindowAt(clockOf(card), now);
   // The restrictive gate hid the row from a caller the projection called unlocked: locked.
@@ -996,7 +1079,8 @@ export async function getLearnLive(ctx: RequestContext, liveId: string): Promise
   else if (locked) state = 'locked';
   else if (window.open) state = 'open';
   else if (now < window.opensAt) state = 'before';
-  else if (replay) state = 'replay';
+  // A live with a YouTube recording and no replay lesson is a recorded live (VID-23).
+  else if (replay || youtube) state = 'replay';
   else state = 'ended';
 
   log.info(
@@ -1021,6 +1105,7 @@ export async function getLearnLive(ctx: RequestContext, liveId: string): Promise
     serverNow: now.toISOString(),
     startsToday: localDate(new Date(card.starts_at), timezone) === localDate(now, timezone),
     replay: state === 'replay' ? replay : null,
+    ...(state === 'replay' && youtube ? { youtube } : {}),
   };
 }
 
