@@ -64,6 +64,21 @@ describe('module mounts', () => {
     ).toBe(true);
   });
 
+  it('6. the videos staff routes are mounted under /v1/videos/manage (12.12-04)', () => {
+    const paths = app.routes
+      .filter((route) => route.path.startsWith('/v1/videos') && route.method !== 'ALL')
+      .map((route) => `${route.method} ${route.path}`);
+
+    expect(paths).toContain('POST /v1/videos/manage/youtube/read');
+    expect(paths).toContain('GET /v1/videos/manage');
+    expect(paths).toContain('GET /v1/videos/manage/:id');
+    expect(paths).toContain('PATCH /v1/videos/manage/:id');
+    expect(paths).toContain('DELETE /v1/videos/manage/:id');
+    expect(paths).toContain('POST /v1/videos/manage/:id/recheck');
+    // Never the admin lane: the staff routes are the module's own (D-989).
+    expect(app.routes.some((route) => route.path.startsWith('/v1/admin/videos'))).toBe(false);
+  });
+
   it('5. every registered key equals its manifest key and every job name is namespaced', () => {
     for (const key of keys) {
       expect(MODULE_REGISTRY[key]?.key).toBe(key);

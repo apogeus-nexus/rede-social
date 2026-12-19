@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { app } from '../../src/app';
 import {
   ISOLATION_INVENTORY,
+  MODULE_PGTAP_INVENTORY,
   REALTIME_TOPIC_INVENTORY,
   STORAGE_BUCKET_INVENTORY,
 } from '../isolation-inventory';
@@ -152,6 +153,17 @@ describe('isolation inventory (TENANT-05 gate)', () => {
     for (const [bucket, entry] of Object.entries(STORAGE_BUCKET_INVENTORY)) {
       expect(namesATitle(entry.case, titles), `bucket ${bucket}`).toBe(true);
       expect(existsSync(`${pgtap}${entry.pgtap}`), `pgTAP ${entry.pgtap}`).toBe(true);
+    }
+  });
+
+  it('every module-level entry names an existing pgTAP file (12.12-04)', () => {
+    const pgtap = fileURLToPath(new URL('../../../../supabase/tests/', import.meta.url));
+    expect(Object.keys(MODULE_PGTAP_INVENTORY)).toContain('videos');
+    for (const [moduleKey, entry] of Object.entries(MODULE_PGTAP_INVENTORY)) {
+      expect(
+        existsSync(`${pgtap}${entry.pgtap}`),
+        `module ${moduleKey}: pgTAP ${entry.pgtap}`,
+      ).toBe(true);
     }
   });
 });

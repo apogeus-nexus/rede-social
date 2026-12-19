@@ -609,7 +609,8 @@ export type ToggleableInTests =
   | 'communities'
   | 'stories'
   | 'chat'
-  | 'notifications';
+  | 'notifications'
+  | 'videos';
 
 /**
  * 08.2 / 08.3: turns a module that is OFF by default (`store`, STORE-01; `courses`, COURSE-01) ON

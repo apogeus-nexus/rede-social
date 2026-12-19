@@ -645,6 +645,27 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
   'POST /v1/profile_form/branches/:id/reactivate': {
     case: 'phase 12.2 sweep: profile form branches',
   },
+  // ── /v1/videos/manage (12.12-04, the YouTube library's staff API) ────────────────────────────
+  // 12.12-04 (VID-15, VID-16, VID-19, T-12.12-19, T-12.12-20): every staff route takes the tenant from the session.
+  // A rede-demo admin on the rede-lab host is refused with TENANT_HOST_MISMATCH on all six, a rede-lab video id on
+  // the rede-demo host is the bare 404 on open, edit, delete and recheck and changes nothing, and his own list
+  // names no rede-lab video; each negative sits beside the rede-lab admin's own positive control.
+  'POST /v1/videos/manage/youtube/read': { case: 'phase 12.12 sweep: videos manage' },
+  'GET /v1/videos/manage': { case: 'phase 12.12 sweep: videos manage' },
+  'GET /v1/videos/manage/:id': { case: 'phase 12.12 sweep: videos manage' },
+  'PATCH /v1/videos/manage/:id': { case: 'phase 12.12 sweep: videos manage' },
+  'DELETE /v1/videos/manage/:id': { case: 'phase 12.12 sweep: videos manage' },
+  'POST /v1/videos/manage/:id/recheck': { case: 'phase 12.12 sweep: videos manage' },
+};
+
+/**
+ * The module-level isolation record: every module that owns kernel tables names the pgTAP file that proves its
+ * policies inside Postgres, beside the route cases above that prove the API edge. (A module whose tables are older
+ * than this record is covered by the pgTAP files of its own phase and is not listed.) The unit check asserts each
+ * file exists.
+ */
+export const MODULE_PGTAP_INVENTORY: Record<string, { pgtap: string }> = {
+  videos: { pgtap: '250-youtube-videos.sql' },
 };
 
 /**

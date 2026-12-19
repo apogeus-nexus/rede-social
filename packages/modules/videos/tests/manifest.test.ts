@@ -14,9 +14,9 @@ describe('12.12-01 - the videos manifest (D-989, D-1001)', () => {
     expect(videosModule.defaultRolePermissions).not.toHaveProperty('member');
   });
 
-  it('has no nav entry, no requires and no routes yet', () => {
+  it('has no nav entry and no requires, and carries its routes (12.12-04)', () => {
     expect(videosModule).not.toHaveProperty('nav');
     expect(videosModule.requires).toBeUndefined();
-    expect(videosModule.routes).toBeUndefined();
+    expect(videosModule.routes).toBeTypeOf('function');
   });
 });

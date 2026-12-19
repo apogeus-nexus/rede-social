@@ -15,6 +15,7 @@ import { profileFormRoutes } from '@rede-social/module-profile-form/server';
 import { socialRoutes } from '@rede-social/module-social/server';
 import { storeRoutes } from '@rede-social/module-store/server';
 import { storiesRoutes } from '@rede-social/module-stories/server';
+import { videosRoutes } from '@rede-social/module-videos/server';
 import { logger } from './http/logger';
 import { requestIdMiddleware } from './http/request-id';
 import { adminRoutes } from './routes/admin';
@@ -165,7 +166,12 @@ const routes = app
   // `requireRole('admin_tenant')` on every owner read (packages/modules/dashboard/server/routes.ts),
   // with the admin-only RLS of `dashboard_snapshots` behind it. It has NO ModuleKey (the panel is not
   // a tenant toggle), so no `requireModule` here; each later area route adds the module of its area.
-  .route('/v1/dashboard', dashboardRoutes);
+  .route('/v1/dashboard', dashboardRoutes)
+  // 12.12-04 (D-989, D-1001): the videos module carries its own `requireAuth` + `requireModule('videos')` chain and
+  // `requirePermission('videos.manage')` on EVERY staff route under `/v1/videos/manage/*` (admin only, no nav).
+  // `videos` is ON for every tenant by default (D-1001), so these routes answer from the first day; the member
+  // routes under `/v1/videos/*` arrive with plan 05.
+  .route('/v1/videos', videosRoutes);
 
 export type AppType = typeof routes;
 export { app };

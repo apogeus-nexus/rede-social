@@ -1419,12 +1419,24 @@ importers:
 
   packages/modules/videos:
     dependencies:
+      '@hono/zod-openapi':
+        specifier: 1.6.3
+        version: 1.6.3(hono@4.13.7)(zod@4.6.2)
       '@rede-social/contracts':
         specifier: workspace:*
         version: link:../../contracts
       '@rede-social/core':
         specifier: workspace:*
         version: link:../../core
+      drizzle-orm:
+        specifier: 0.45.2
+        version: 0.45.2(pg@8.23.0)(postgres@3.4.9)
+      hono:
+        specifier: 4.13.7
+        version: 4.13.7
+      zod:
+        specifier: 4.6.2
+        version: 4.6.2
     devDependencies:
       '@rede-social/config':
         specifier: workspace:*

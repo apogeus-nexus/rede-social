@@ -7,8 +7,9 @@ import { VIDEOS_PERMISSIONS } from './contracts/index';
  * **On for every tenant** (D-1001): the module is a toggleable key like the others and the migration of
  * plan 02 backfills it, so a tenant's Vídeos list and the second video source of lessons, lives and events
  * never depend on a per-tenant step. **No `nav`**: the Vídeos list is an existing screen, not a new shell
- * entry. **No `requires`**: a long video in a lesson works whatever other module is on. **No `routes`
- * yet**: plan 04 adds the admin routes (`/v1/videos/manage/*`) and plan 14 the home slots.
+ * entry. **No `requires`**: a long video in a lesson works whatever other module is on. **`routes`** are the
+ * staff API, mounted at `/v1/videos` with the module's own guard chain (`/v1/videos/manage/*`, plan 04); the
+ * member routes of plan 05 join them and plan 14 adds the home slots.
  *
  * **`videos.manage` is admin-only BY CONSTRUCTION** (D-989, the payments and profile_form rule): composed
  * for `admin_tenant` only, since the database authorises the writes by the `admin_tenant` claim. Composing
@@ -17,6 +18,7 @@ import { VIDEOS_PERMISSIONS } from './contracts/index';
  */
 export const videosModule = defineModule({
   key: 'videos',
+  routes: () => import('./server/routes').then((m) => m.videosRoutes),
   defaultRolePermissions: {
     admin_tenant: [VIDEOS_PERMISSIONS.manage],
   },

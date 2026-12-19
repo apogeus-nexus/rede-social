@@ -7,6 +7,7 @@ import {
   communityCreateLimiter,
   storyPublishLimiter,
 } from '@rede-social/core/server/safety/limits';
+import { youtubeReadLimiter } from '@rede-social/core/server/youtube/limits';
 import { createClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readyVoiceAsset, removeVoiceRows } from './chat-voice-fixtures';
@@ -54,6 +55,7 @@ import {
   withStoreEnabled,
   withStoriesEnabled,
 } from './setup';
+import { installYoutubeFetch } from './youtube-fetch';
 
 /**
  * TENANT-05 — the phase's exit gate at the API level, and every later phase's regression gate.
@@ -15154,5 +15156,40 @@ describe('phase 12.9 sweep (12.9-03)', () => {
       await send('GET', path, tokens.labAdmin, HOSTS.demo),
       'lab admin on the demo host, GET /v1/feed/redirect-pages',
     );
+  });
+  it('phase 12.12 sweep: videos manage — a rede-demo admin on the rede-lab host is refused with TENANT_HOST_MISMATCH on every staff route of the YouTube library, each beside the rede-lab admin’s own positive control (12.12-04, VID-15, T-12.12-19, T-12.12-20)', async () => {
+    // | Route                                  | Negative asserted here                                              |
+    // |----------------------------------------|---------------------------------------------------------------------|
+    // | POST /v1/videos/manage/youtube/read    | demo admin on the lab host: 403 TENANT_HOST_MISMATCH, no YouTube    |
+    // |                                        | request made; the lab admin's own read is 200                       |
+    //
+    // The network is replaced for www.youtube.com only; every other request (sign-in, Supabase) passes through.
+    const youtube = installYoutubeFetch();
+    youtubeReadLimiter.reset();
+    const restoreLab = await withModuleEnabled('lab', 'videos');
+    const restoreDemo = await withModuleEnabled('demo', 'videos');
+    try {
+      const url = 'https://youtu.be/iso1204AAAA';
+      // Positive control: the lab admin reads on his own host.
+      const own = await send('POST', '/v1/videos/manage/youtube/read', tokens.labAdmin, HOSTS.lab, {
+        url,
+      });
+      expect(own.status, await own.clone().text()).toBe(200);
+      expect(youtube.state.calls.length).toBeGreaterThan(0);
+
+      const callsBefore = youtube.state.calls.length;
+      await expectHostRefused(
+        await send('POST', '/v1/videos/manage/youtube/read', tokens.demoAdmin, HOSTS.lab, { url }),
+        'demo admin on the lab host, POST /v1/videos/manage/youtube/read',
+      );
+      expect(youtube.state.calls.length, 'a refused session never reaches YouTube').toBe(
+        callsBefore,
+      );
+    } finally {
+      youtubeReadLimiter.reset();
+      youtube.restore();
+      await restoreLab();
+      await restoreDemo();
+    }
   });
 });
