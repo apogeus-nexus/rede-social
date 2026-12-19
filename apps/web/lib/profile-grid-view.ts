@@ -1,6 +1,7 @@
 import type { TenantRole } from '@rede-social/contracts';
 import { mediaPosterUrl } from '@rede-social/contracts/media';
 import { KERNEL_PERMISSIONS } from '@rede-social/contracts/moderation';
+import { youtubeCoverUrl } from '@rede-social/contracts/youtube';
 import type { FeedPost, PostMediaItem } from '@rede-social/module-feed/contracts';
 import { SOCIAL_PERMISSIONS } from '@rede-social/module-social/contracts';
 
@@ -171,6 +172,10 @@ function videoItem(post: FeedPost): PostMediaItem | undefined {
  *   all, which cannot exist but is defended) is `text`.
  */
 export function tileKind(post: FeedPost): TileKindName {
+  // 12.12-10 (VID-25, D-999): a Short that carries its object is a video tile (its cover and the play chip); one
+  // with no object stays what falls through below (a text tile).
+  if (post.mediaKind === 'youtube' && post.youtube) return 'video';
+
   if (post.mediaKind === 'video') {
     const video = videoItem(post);
     if (!video) return 'failed';
@@ -232,7 +237,11 @@ export function gridTileView(post: FeedPost, t: TileTranslator): ProfileGridTile
     name: tileName(post, kind, t),
     kind: renderKind,
     photo: image ? { assetId: image.assetId, variantWidths: image.variantWidths } : null,
-    posterSrc: video ? mediaPosterUrl(video.assetId) : null,
+    posterSrc: video
+      ? mediaPosterUrl(video.assetId)
+      : kind === 'video' && post.youtube
+        ? youtubeCoverUrl(post.youtube.videoId, 'mqdefault')
+        : null,
     excerpt: kind === 'text' || kind === 'link' || kind === 'file' ? tileExcerpt(post.caption) : '',
     // 12.7 (D-919): only when the payload says so; absent (not false) for every other tile.
     ...(post.pinned === true ? { pinned: true as const } : {}),

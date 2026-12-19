@@ -39,6 +39,7 @@ import {
   Link2,
   Link as LinkGlyph,
   Paperclip,
+  Play,
   TriangleAlert,
   Users,
   Video,
@@ -70,6 +71,7 @@ import {
   RedirectLinkField,
   RedirectPageField,
 } from '@/components/redirect-button/RedirectFields';
+import { YouTubeCover } from '@/components/videos/YouTubeCover';
 import type { ComposerDraft } from '@/lib/feed-view';
 import { leaveForm, replaceFormWith, returnAfterSave } from '@/lib/form-exit';
 import {
@@ -294,8 +296,16 @@ export function ComposerForm({
   const t = useTranslations('feed');
   const tm = useTranslations('media');
   const tc = useTranslations('communities');
+  const tv = useTranslations('videos.member');
   const toast = useToast();
   const router = useRouter();
+
+  /**
+   * 12.12-10 (VID-25, D-999, A-10-1): the EDIT of a post that holds a YouTube video (a Short). Its video is not
+   * replaceable here (the API refuses any media key with `youtube_not_replaceable`), so the pickers give way to a
+   * read-only frame and the update body names no media at all. Create and every other edit never read this.
+   */
+  const shortEdit = mode === 'edit' && initial.youtubeVideoId !== undefined;
 
   const [caption, setCaption] = useState(initial.caption);
   const [images, setImages] = useState<PickedImage[]>(() =>
@@ -498,8 +508,13 @@ export function ComposerForm({
   const galleryChosen = images.length > 0;
   const videoChosen = video !== null;
   const trimmedCaption = caption.trim();
+  // A Short's video is its media: its caption may be emptied and the post stays publishable (12.12-06).
   const publishable =
-    trimmedCaption.length > 0 || galleryChosen || videoChosen || attachments.length > 0;
+    trimmedCaption.length > 0 ||
+    galleryChosen ||
+    videoChosen ||
+    attachments.length > 0 ||
+    shortEdit;
 
   /**
    * The button's outcome (D-968): `none` (nothing sent, no error), `complete` (the nested `redirect`) or `invalid`
@@ -758,9 +773,10 @@ export function ComposerForm({
         mode === 'edit'
           ? updatePostSchema.safeParse({
               caption: trimmedCaption,
-              imageAssetIds,
-              videoAssetId: video?.assetId ?? null,
-              attachmentAssetIds,
+              // 12.12-10 (T-12.12-59): a Short names NO media key; absent means unchanged (`updatePostSchema`).
+              ...(shortEdit
+                ? {}
+                : { imageAssetIds, videoAssetId: video?.assetId ?? null, attachmentAssetIds }),
               ...(linkRemoved ? { linkPreviewId: null } : {}),
               // 12.10-09 (D-980, D-981, REDIR-11, REDIR-12): the button is named ONLY when it changed: the whole
               // object when it was edited or added, an explicit null after a removal, absent otherwise.
@@ -1038,266 +1054,284 @@ export function ComposerForm({
           </div>
         )}
 
-        {/* ── Media: two mutually exclusive pickers (D-53) ─────────────────────────────────────── */}
-        <div className="flex flex-col gap-2">
-          <input
-            ref={imageInput}
-            type="file"
-            accept={IMAGE_ACCEPT}
-            multiple
-            className="sr-only"
-            aria-label={t('composer.addPhotos')}
-            onChange={onImageInput}
-          />
-          {videoControl ? (
-            <input
-              ref={videoInput}
-              type="file"
-              accept={VIDEO_ACCEPT}
-              className="sr-only"
-              aria-label={t('composer.addVideo')}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (file) void videoUpload.pick(file);
-              }}
-            />
-          ) : null}
-
-          <div className="flex flex-col gap-2 md:hidden">
-            {pickerRow(
-              Images,
-              t('composer.addPhotos'),
-              () => imageInput.current?.click(),
-              videoChosen || busy || images.length >= imageCap,
-              'composer-add-photos',
-            )}
-            {videoControl
-              ? pickerRow(
-                  Video,
-                  t('composer.addVideo'),
-                  () => videoInput.current?.click(),
-                  galleryChosen || videoChosen || busy,
-                  'composer-add-video',
-                )
-              : null}
+        {/* ── 12.12-10 (VID-25, A-10-1): the Short's video, read-only; the pickers below do not exist ── */}
+        {shortEdit ? (
+          <div data-composer-short className="flex flex-col gap-2">
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
+              <YouTubeCover videoId={initial.youtubeVideoId ?? ''} size="mqdefault" />
+              <span
+                aria-hidden
+                className="absolute top-1/2 left-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55"
+              >
+                <Play size={20} aria-hidden className="fill-white text-white" />
+              </span>
+            </div>
+            <p className="text-xs font-normal text-text-secondary">{tv('shortEdit.note')}</p>
           </div>
+        ) : null}
 
-          {/* Desktop swaps the rows for the shipped drop zones (UI-SPEC §Composer contract, body 2). */}
-          <div
-            className={`hidden gap-4 md:grid ${videoControl ? 'md:grid-cols-2' : 'md:grid-cols-1'}`}
-          >
-            <FileDropZone
-              id="composer-photos-dropzone"
-              icon={Images}
+        {/* ── Media: two mutually exclusive pickers (D-53) ─────────────────────────────────────── */}
+        {shortEdit ? null : (
+          <div className="flex flex-col gap-2">
+            <input
+              ref={imageInput}
+              type="file"
               accept={IMAGE_ACCEPT}
-              // The hook owns the verdict: a dropped phone photo or an over-cap image is re-encoded
-              // in the browser (R-12), so the zone must not refuse it first.
-              screen={false}
-              disabled={videoChosen || images.length >= imageCap}
-              state={imageUpload.state === 'progress' ? 'progress' : 'idle'}
-              progress={imageUpload.progress}
-              onFile={(file) => void imageUpload.pick(file)}
-              labels={{
-                caption: t('composer.addPhotos'),
-                progress: (percent) => tm('progress', { percent }),
-                processing: tm('photo.preparing'),
-              }}
+              multiple
+              className="sr-only"
+              aria-label={t('composer.addPhotos')}
+              onChange={onImageInput}
             />
             {videoControl ? (
-              <FileDropZone
-                id="composer-video-dropzone"
-                icon={Video}
+              <input
+                ref={videoInput}
+                type="file"
                 accept={VIDEO_ACCEPT}
-                disabled={galleryChosen || videoChosen}
-                state={
-                  videoUpload.state === 'progress' || videoUpload.state === 'processing'
-                    ? videoUpload.state
-                    : 'idle'
-                }
-                progress={videoUpload.progress}
-                onFile={(file) => void videoUpload.pick(file)}
-                onReject={(reason) => videoUpload.reject(reason)}
-                labels={{
-                  caption: t('composer.addVideo'),
-                  progress: (percent) => tm('progress', { percent }),
-                  processing: tm('video.processing'),
+                className="sr-only"
+                aria-label={t('composer.addVideo')}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) void videoUpload.pick(file);
                 }}
               />
             ) : null}
-          </div>
 
-          {/* UI-D-504 (d, e): the tenant's limits, as the API will judge them. The video helper
+            <div className="flex flex-col gap-2 md:hidden">
+              {pickerRow(
+                Images,
+                t('composer.addPhotos'),
+                () => imageInput.current?.click(),
+                videoChosen || busy || images.length >= imageCap,
+                'composer-add-photos',
+              )}
+              {videoControl
+                ? pickerRow(
+                    Video,
+                    t('composer.addVideo'),
+                    () => videoInput.current?.click(),
+                    galleryChosen || videoChosen || busy,
+                    'composer-add-video',
+                  )
+                : null}
+            </div>
+
+            {/* Desktop swaps the rows for the shipped drop zones (UI-SPEC §Composer contract, body 2). */}
+            <div
+              className={`hidden gap-4 md:grid ${videoControl ? 'md:grid-cols-2' : 'md:grid-cols-1'}`}
+            >
+              <FileDropZone
+                id="composer-photos-dropzone"
+                icon={Images}
+                accept={IMAGE_ACCEPT}
+                // The hook owns the verdict: a dropped phone photo or an over-cap image is re-encoded
+                // in the browser (R-12), so the zone must not refuse it first.
+                screen={false}
+                disabled={videoChosen || images.length >= imageCap}
+                state={imageUpload.state === 'progress' ? 'progress' : 'idle'}
+                progress={imageUpload.progress}
+                onFile={(file) => void imageUpload.pick(file)}
+                labels={{
+                  caption: t('composer.addPhotos'),
+                  progress: (percent) => tm('progress', { percent }),
+                  processing: tm('photo.preparing'),
+                }}
+              />
+              {videoControl ? (
+                <FileDropZone
+                  id="composer-video-dropzone"
+                  icon={Video}
+                  accept={VIDEO_ACCEPT}
+                  disabled={galleryChosen || videoChosen}
+                  state={
+                    videoUpload.state === 'progress' || videoUpload.state === 'processing'
+                      ? videoUpload.state
+                      : 'idle'
+                  }
+                  progress={videoUpload.progress}
+                  onFile={(file) => void videoUpload.pick(file)}
+                  onReject={(reason) => videoUpload.reject(reason)}
+                  labels={{
+                    caption: t('composer.addVideo'),
+                    progress: (percent) => tm('progress', { percent }),
+                    processing: tm('video.processing'),
+                  }}
+                />
+              ) : null}
+            </div>
+
+            {/* UI-D-504 (d, e): the tenant's limits, as the API will judge them. The video helper
               exists only with the video control; with video off neither is in the DOM. */}
-          {memberLimits ? (
-            <>
-              <p data-composer-member-photos className="text-xs font-normal text-text-secondary">
-                {t('composer.memberPhotoHelper', {
-                  count: memberLimits.photosPerPost,
-                  size: formatMediaLimit(memberLimits.photoMaxBytes),
-                })}
-              </p>
-              {memberLimits.video.enabled ? (
-                <p data-composer-member-video className="text-xs font-normal text-text-secondary">
-                  {t('composer.memberVideoHelper', {
-                    seconds: memberLimits.video.maxDurationSeconds,
-                    size: formatMediaLimit(memberLimits.video.maxBytes),
+            {memberLimits ? (
+              <>
+                <p data-composer-member-photos className="text-xs font-normal text-text-secondary">
+                  {t('composer.memberPhotoHelper', {
+                    count: memberLimits.photosPerPost,
+                    size: formatMediaLimit(memberLimits.photoMaxBytes),
                   })}
                 </p>
-              ) : null}
-            </>
-          ) : null}
+                {memberLimits.video.enabled ? (
+                  <p data-composer-member-video className="text-xs font-normal text-text-secondary">
+                    {t('composer.memberVideoHelper', {
+                      seconds: memberLimits.video.maxDurationSeconds,
+                      size: formatMediaLimit(memberLimits.video.maxBytes),
+                    })}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
 
-          {/* D-53's helper, revealed exactly when one kind has disabled the other. */}
-          {galleryChosen || videoChosen ? (
-            <p data-composer-exclusive className="text-xs font-normal text-text-secondary">
-              {t('composer.mediaHelper')}
-            </p>
-          ) : null}
+            {/* D-53's helper, revealed exactly when one kind has disabled the other. */}
+            {galleryChosen || videoChosen ? (
+              <p data-composer-exclusive className="text-xs font-normal text-text-secondary">
+                {t('composer.mediaHelper')}
+              </p>
+            ) : null}
 
-          {mediaError ? (
-            <p role="alert" className="text-sm font-normal text-danger">
-              {mediaError}
-            </p>
-          ) : null}
+            {mediaError ? (
+              <p role="alert" className="text-sm font-normal text-danger">
+                {mediaError}
+              </p>
+            ) : null}
 
-          {/* Phase 3's refusal copy, verbatim from the `media` namespace — this phase adds none. */}
-          {imageUpload.error ? (
-            <p role="alert" className="text-sm font-normal text-danger">
-              {imageUpload.error}
-            </p>
-          ) : null}
-          {videoUpload.error ? (
-            <p role="alert" className="text-sm font-normal text-danger">
-              {videoUpload.error}
-            </p>
-          ) : null}
+            {/* Phase 3's refusal copy, verbatim from the `media` namespace — this phase adds none. */}
+            {imageUpload.error ? (
+              <p role="alert" className="text-sm font-normal text-danger">
+                {imageUpload.error}
+              </p>
+            ) : null}
+            {videoUpload.error ? (
+              <p role="alert" className="text-sm font-normal text-danger">
+                {videoUpload.error}
+              </p>
+            ) : null}
 
-          {imageUpload.state === 'progress' || imageUpload.state === 'preparing' ? (
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs tabular-nums text-text-tertiary">
-                {tm('progress', { percent: imageUpload.progress })}
-              </span>
-              <Button type="button" variant="ghost" size="sm" onClick={imageUpload.cancel}>
-                {tm('cancel')}
-              </Button>
-            </div>
-          ) : null}
+            {imageUpload.state === 'progress' || imageUpload.state === 'preparing' ? (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs tabular-nums text-text-tertiary">
+                  {tm('progress', { percent: imageUpload.progress })}
+                </span>
+                <Button type="button" variant="ghost" size="sm" onClick={imageUpload.cancel}>
+                  {tm('cancel')}
+                </Button>
+              </div>
+            ) : null}
 
-          {/* E14/zero-one-many: ONE picked photo renders in the same grid as ten — a single image is
+            {/* E14/zero-one-many: ONE picked photo renders in the same grid as ten — a single image is
               never special-cased into a large preview, so the geometry never changes under the
               admin as they add the second one. E14/overflow: the tiles wrap and the page scrolls. */}
-          {images.length > 0 ? (
-            <ul
-              aria-label={t('composer.photosRegion')}
-              data-composer-thumbs
-              className="grid grid-cols-3 gap-2"
-            >
-              {images.map((image, index) => (
-                <li
-                  key={image.assetId}
-                  className="relative aspect-square overflow-hidden rounded-xl bg-bg-tertiary"
-                >
-                  {image.previewUrl ? (
-                    /* A local object URL has no asset route to derive a ladder from, and it is
+            {images.length > 0 ? (
+              <ul
+                aria-label={t('composer.photosRegion')}
+                data-composer-thumbs
+                className="grid grid-cols-3 gap-2"
+              >
+                {images.map((image, index) => (
+                  <li
+                    key={image.assetId}
+                    className="relative aspect-square overflow-hidden rounded-xl bg-bg-tertiary"
+                  >
+                    {image.previewUrl ? (
+                      /* A local object URL has no asset route to derive a ladder from, and it is
                        revoked the moment the tile is removed — `next/image` has nothing to optimise
                        here and would only defer the preview the admin just asked to see. */
-                    // biome-ignore lint/performance/noImgElement: local object URL, see above
-                    <img
-                      src={image.previewUrl}
-                      alt=""
-                      className="h-full w-full object-cover"
-                      decoding="async"
-                    />
-                  ) : (
-                    <MediaImage
-                      assetId={image.assetId}
-                      widths={
-                        image.variantWidths.length > 0 ? image.variantWidths : PURPOSE_WIDTHS.post
-                      }
-                      alt=""
-                      sizes="33vw"
-                      ratio="aspect-square"
-                      className="h-full w-full"
-                    />
-                  )}
-                  <IconButton
-                    icon={X}
-                    size={16}
-                    label={t('composer.removePhoto')}
-                    onClick={() => removeImage(image.assetId)}
-                    className="absolute top-1 right-1 bg-black/45 text-white hover:bg-black/60"
-                  />
-                  {index > 0 ? (
+                      // biome-ignore lint/performance/noImgElement: local object URL, see above
+                      <img
+                        src={image.previewUrl}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        decoding="async"
+                      />
+                    ) : (
+                      <MediaImage
+                        assetId={image.assetId}
+                        widths={
+                          image.variantWidths.length > 0 ? image.variantWidths : PURPOSE_WIDTHS.post
+                        }
+                        alt=""
+                        sizes="33vw"
+                        ratio="aspect-square"
+                        className="h-full w-full"
+                      />
+                    )}
                     <IconButton
-                      icon={ChevronLeft}
+                      icon={X}
                       size={16}
-                      label={t('composer.movePhotoLeft')}
-                      onClick={() => moveImage(index, -1)}
-                      className="absolute bottom-1 left-1 bg-black/45 text-white hover:bg-black/60"
+                      label={t('composer.removePhoto')}
+                      onClick={() => removeImage(image.assetId)}
+                      className="absolute top-1 right-1 bg-black/45 text-white hover:bg-black/60"
                     />
-                  ) : null}
-                  {index < images.length - 1 ? (
-                    <IconButton
-                      icon={ChevronRight}
-                      size={16}
-                      label={t('composer.movePhotoRight')}
-                      onClick={() => moveImage(index, 1)}
-                      className="absolute right-1 bottom-1 bg-black/45 text-white hover:bg-black/60"
-                    />
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+                    {index > 0 ? (
+                      <IconButton
+                        icon={ChevronLeft}
+                        size={16}
+                        label={t('composer.movePhotoLeft')}
+                        onClick={() => moveImage(index, -1)}
+                        className="absolute bottom-1 left-1 bg-black/45 text-white hover:bg-black/60"
+                      />
+                    ) : null}
+                    {index < images.length - 1 ? (
+                      <IconButton
+                        icon={ChevronRight}
+                        size={16}
+                        label={t('composer.movePhotoRight')}
+                        onClick={() => moveImage(index, 1)}
+                        className="absolute right-1 bottom-1 bg-black/45 text-white hover:bg-black/60"
+                      />
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
-          {/* The video preview IS the Phase 3 player, so its `processando` and `falhou` states are
+            {/* The video preview IS the Phase 3 player, so its `processando` and `falhou` states are
               the ones the card will show — never a second rendering of the same two facts. */}
-          {video ? (
-            <div data-composer-video className="flex flex-col gap-2">
-              <VideoPlayer assetId={video.assetId} status={videoStatus ?? video.status} />
-              {videoWaiting ? (
-                <p
-                  role="status"
-                  data-composer-video-wait
-                  className={`text-xs font-normal ${member ? 'text-text-tertiary' : 'text-text-secondary'}`}
-                >
-                  {member
-                    ? t('composer.memberVideoWaiting')
-                    : mode === 'edit'
-                      ? t('composer.videoWaitingEdit')
-                      : t('composer.videoWaiting')}
-                </p>
-              ) : null}
-              {/* UI-D-504 (g): the provider refused the duration. The player already shows the Phase 3
+            {video ? (
+              <div data-composer-video className="flex flex-col gap-2">
+                <VideoPlayer assetId={video.assetId} status={videoStatus ?? video.status} />
+                {videoWaiting ? (
+                  <p
+                    role="status"
+                    data-composer-video-wait
+                    className={`text-xs font-normal ${member ? 'text-text-tertiary' : 'text-text-secondary'}`}
+                  >
+                    {member
+                      ? t('composer.memberVideoWaiting')
+                      : mode === 'edit'
+                        ? t('composer.videoWaitingEdit')
+                        : t('composer.videoWaiting')}
+                  </p>
+                ) : null}
+                {/* UI-D-504 (g): the provider refused the duration. The player already shows the Phase 3
                   `falhou` card; this says why in the tenant's own number. "Remover vídeo" below is the
                   way out, and Publicar stays off until it is used (videoBlocksSubmit). */}
-              {memberLimits && videoStatus === 'rejected' ? (
-                <p
-                  role="alert"
-                  data-composer-video-rejected
-                  className="text-sm font-normal text-danger"
+                {memberLimits && videoStatus === 'rejected' ? (
+                  <p
+                    role="alert"
+                    data-composer-video-rejected
+                    className="text-sm font-normal text-danger"
+                  >
+                    {t('composer.memberVideoTooLong', {
+                      seconds: memberLimits.video.maxDurationSeconds,
+                    })}
+                  </p>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="self-start text-danger"
+                  onClick={() => {
+                    setVideo(null);
+                    clearErrors();
+                  }}
                 >
-                  {t('composer.memberVideoTooLong', {
-                    seconds: memberLimits.video.maxDurationSeconds,
-                  })}
-                </p>
-              ) : null}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="self-start text-danger"
-                onClick={() => {
-                  setVideo(null);
-                  clearErrors();
-                }}
-              >
-                {t('composer.removeVideo')}
-              </Button>
-            </div>
-          ) : null}
-        </div>
+                  {t('composer.removeVideo')}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        )}
 
         {/* ── UI-D-11: inert copy plus a remove control. There is no preview to show yet, and no
             override: an admin may DROP a card, never hand-write one that looks like the site's. ── */}
@@ -1324,7 +1358,7 @@ export function ComposerForm({
         ) : null}
 
         {/* ── Attachments ── absent from the DOM in the member variant (UI-D-504 a, D-473) ───── */}
-        {member ? null : (
+        {member || shortEdit ? null : (
           <div className="flex flex-col gap-2">
             <input
               ref={fileInput}

@@ -10,7 +10,9 @@ import type {
 } from '@rede-social/module-feed/ui';
 import type { getTranslations } from 'next-intl/server';
 import { FeedVideo } from '@/components/media/FeedVideo';
+import { YouTubePlayer } from '@/components/videos/YouTubePlayer';
 import { type AdminIconChoice, adminIconFor } from '@/lib/admin-icon';
+import { tileExcerpt } from '@/lib/profile-grid-view';
 import {
   type InstagramByMember,
   type InstagramLink,
@@ -101,6 +103,9 @@ function formatBytes(bytes: number | null): string | null {
   return `${sizeFormat.format(unit === 0 ? Math.round(value) : value)} ${SIZE_UNITS[unit]}`;
 }
 
+/** The 4:5 frame of a Short in the feed and on the post page (UI-D-1026, UI-D-1027); the column caps its width. */
+const SHORT_FRAME = 'aspect-[4/5] w-full';
+
 /**
  * The post's media band, resolved for the presentational card (04-04): the gallery in `position`
  * order with its per-slide labels already interpolated, the attachment rows with their formatted
@@ -118,11 +123,14 @@ function formatBytes(bytes: number | null): string | null {
 function postMediaView(post: FeedPost, tf: Translator): PostCardMediaView {
   const images = post.media.filter((item) => item.kind === 'image');
   const video = post.media.find((item) => item.kind === 'video');
+  // 12.12-10 (VID-25, D-999, UI-D-1026): a Short is the card's `video` branch with the facade player in place of the
+  // Mux one: a 4:5 frame with the "Short" pill, nothing requested from YouTube before the tap. A `youtube` post
+  // whose object is missing (an older API) keeps the no-media card. Nothing here reads a module flag (VID-37): a
+  // Short already published keeps showing as a post when the module is turned off.
+  const youtube = post.mediaKind === 'youtube' ? post.youtube : undefined;
 
   return {
-    // 12.12-01 (D-999): a `youtube` post (a Short) shows NO media here until plan 10 draws its frame, so it
-    // degrades to a text post instead of throwing on a kind the card's prop type does not know.
-    mediaKind: post.mediaKind === 'youtube' ? 'none' : post.mediaKind,
+    mediaKind: post.mediaKind === 'youtube' ? (youtube ? 'video' : 'none') : post.mediaKind,
     images: images.map(
       (item, index): PostMediaImage => ({
         assetId: item.assetId,
@@ -148,7 +156,18 @@ function postMediaView(post: FeedPost, tf: Translator): PostCardMediaView {
     // Instagram style (2026-10-05): the video at its own proportion, edge to edge, with the vendor's
     // bar (2026-11-18) that handles its own taps on the video; one tap pauses, two like. The stored
     // size is the frame's ratio from the first paint.
-    video: video ? (
+    video: youtube ? (
+      <YouTubePlayer
+        videoId={youtube.videoId}
+        title={tileExcerpt(post.caption)}
+        mode="facade"
+        aspectClassName={SHORT_FRAME}
+        badge="short"
+        unavailable={youtube.unavailable === true}
+        unavailableVariant="pill"
+        coverSize="mqdefault"
+      />
+    ) : video ? (
       <FeedVideo
         assetId={video.assetId}
         status={video.status}
@@ -472,6 +491,12 @@ export type ComposerDraft = {
    * explicit "this post has none". Never invented: a wire post without `redirectDraft` maps to null.
    */
   redirect?: ComposerRedirectDraft | null;
+  /**
+   * 12.12-10 (VID-25, D-999): the 11-character id of the YouTube video of a Short, set ONLY for a `youtube` post that
+   * carries its object. Present means the edit screen shows the video read-only and sends no media key; absent
+   * (every other post and the create screen's empty draft) leaves the form exactly as it was.
+   */
+  youtubeVideoId?: string;
 };
 
 export function composerDraft(post: FeedPost, tf: Translator): ComposerDraft {
@@ -493,6 +518,9 @@ export function composerDraft(post: FeedPost, tf: Translator): ComposerDraft {
         sizeLabel: formatBytes(item.bytes),
       })),
     hasLinkPreview: post.linkPreview !== null,
+    ...(post.mediaKind === 'youtube' && post.youtube
+      ? { youtubeVideoId: post.youtube.videoId }
+      : {}),
     // 12.10-09 (D-980, REDIR-32, REDIR-34): only the admin author's `redirectDraft` pre-fills the block; its absence
     // (a member view, a button-less post, an older API) is "no button", and the reader's `redirect` is never a source.
     redirect: post.redirectDraft
