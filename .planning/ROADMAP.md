@@ -2721,7 +2721,7 @@ Plans:
 
 **Cut order if the timebox forces it** (each is independent of the rest): plan 15 (the Reels stage) first, then plan 13 (the lesson, live and event blocks), then plan 14 (the pills row and the featured card). A cut plan's id leaves plan 16's `depends_on` and its spec is not registered.
 
-**Plans:** 12/16 plans executed
+**Plans:** 13/16 plans executed
 
 Plans:
 
@@ -2763,7 +2763,7 @@ Plans:
 **Wave 9** *(blocked on 12.12-10)*
 
 - [x] 12.12-12-PLAN.md — The admin library list and edit screen, the removal and the three entries (VID-33, VID-19)
-- [ ] 12.12-14-PLAN.md — The pills row under the stories and the featured video card on Início, with the old API tolerated (VID-30, VID-31, VID-38)
+- [x] 12.12-14-PLAN.md — The pills row under the stories and the featured video card on Início, with the old API tolerated (VID-30, VID-31, VID-38)
 - [ ] 12.12-15-PLAN.md — The Short on its Reels page with nothing in front of the YouTube player; opens with a design approval checkpoint and is the first cut candidate (VID-27)
 
 **Wave 10** *(blocked on 12.12-07, 12.12-08, 12.12-09 and 12.12-12)*
@@ -2914,7 +2914,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
 | 12.11. Ajustes de tela (INSERTED) | 8/8 | In Progress|  |
-| 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 12/16 | In Progress|  |
+| 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 13/16 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---
