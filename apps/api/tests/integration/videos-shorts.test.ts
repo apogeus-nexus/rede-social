@@ -1,14 +1,24 @@
 import { youtubeReadKey, youtubeReadLimiter } from '@rede-social/core/server/youtube/limits';
+import { ownerMemberListAnswerSchema } from '@rede-social/module-dashboard/contracts';
 import type { FeedPage, FeedPost } from '@rede-social/module-feed/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  insertLikeAt,
+  insertMembershipAt,
+  rebuildDashboard,
+  removeDashboardFixtures,
+} from './dashboard-fixture';
+import {
   adminSql,
   api,
+  createSharedIdentity,
   HOSTS,
+  removeIdentitiesByPrefix,
   SEED_PASSWORD,
   signInAs,
   withCommunitiesEnabled,
   withModuleEnabled,
+  withStoreEnabled,
 } from './setup';
 import { insertLibraryVideo } from './videos-fixtures';
 import { installYoutubeFetch } from './youtube-fetch';
@@ -32,6 +42,8 @@ const DEMO_ADMIN = 'admin@rede-demo.local';
 const HELENA = 'helena.kuster@rede-lab.local';
 
 const CAPTION = 'Teste shorts ';
+/** The prefix of the throwaway identities (buyer, reader, dashboard member) this file creates. */
+const IDENTITY_PREFIX = 'shorts06';
 
 /** An 11-character YouTube id of this file: `v06` plus eight characters. */
 const vid = (tag: string) => `v06${tag.padEnd(8, '0').slice(0, 8)}`;
@@ -106,8 +118,16 @@ async function sweep(): Promise<void> {
     delete from public.youtube_video_links
      where video_uuid in (select id from public.youtube_videos where video_id like 'v06%')`;
   await adminSql`delete from public.youtube_videos where video_id like 'v06%'`;
+  await adminSql`
+    delete from public.store_entitlements
+     where product_id in (select id from public.store_products where name like ${`${CAPTION}%`})`;
+  await adminSql`
+    delete from public.store_orders
+     where product_id in (select id from public.store_products where name like ${`${CAPTION}%`})`;
+  await adminSql`delete from public.store_products where name like ${`${CAPTION}%`}`;
   await adminSql`delete from public.communities where name like ${`${CAPTION}%`}`;
   await adminSql`delete from public.media_assets where filename = 'shorts-reel.mp4'`;
+  await removeIdentitiesByPrefix(IDENTITY_PREFIX);
 }
 
 beforeAll(async () => {
@@ -330,5 +350,400 @@ describe('POST /v1/feed/posts/youtube: the tracer (VID-14, VID-25; D-989, D-999)
     }
     expect(await libraryRows(vid('bad1'))).toBe(0);
     expect(youtube.state.calls.length).toBe(0);
+  });
+});
+
+/* ── Task 2: Reels, the edit refusal, the delete cascade, the dashboard label ──────────────────── */
+
+/** A ready Mux video asset owned by the lab admin (`fake` provider, the reels.test posture). */
+async function readyVideoAsset(): Promise<string> {
+  const [asset] = await adminSql<{ id: string }[]>`
+    insert into public.media_assets
+      (tenant_id, owner_user_id, kind, purpose, status, provider, provider_asset_id, playback_id,
+       mime, bytes, width, height, duration_seconds, aspect_ratio, filename, ready_at)
+    select ${tenantIds.lab}::uuid, u.id, 'video', 'post', 'ready', 'fake',
+           ${`fake-${crypto.randomUUID()}`}, ${`pb-${crypto.randomUUID()}`},
+           'video/mp4', 1048576, 1080, 1920, 15, '9:16', 'shorts-reel.mp4', now()
+      from public.users u where u.email = ${LAB_ADMIN}
+    returning id::text as id`;
+  if (!asset) throw new Error('could not seed a video asset for the lab admin');
+  return asset.id;
+}
+
+/** A Mux video post through the real plain create. */
+async function muxPost(label: string): Promise<FeedPost> {
+  const res = await call('POST', '/v1/feed/posts', tokens.labAdmin, {
+    caption: `${CAPTION}${label}`,
+    videoAssetId: await readyVideoAsset(),
+  });
+  expect(res.status, `mux post ${label} -> ${await res.clone().text()}`).toBe(201);
+  return (await res.json()) as FeedPost;
+}
+
+const setCreatedAt = (postId: string, minutes: number) =>
+  adminSql`
+    update public.feed_posts
+       set created_at = date_trunc('minute', now()) + interval '2 days' + make_interval(mins => ${minutes}::int)
+     where id = ${postId}::uuid`;
+
+/** Walk a feed read to its end, `limit` items at a time, in the server's own order. */
+async function walk(query: string, token: string, host: string = HOSTS.lab): Promise<FeedPost[]> {
+  const seen: FeedPost[] = [];
+  let cursor: string | null = null;
+  for (let guard = 0; guard < 500; guard += 1) {
+    const path: string = cursor
+      ? `${query}${query.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(cursor)}`
+      : query;
+    const res = await call('GET', path, token, undefined, host);
+    expect(res.status, `GET ${path} -> ${res.status}`).toBe(200);
+    const body = (await res.json()) as FeedPage;
+    seen.push(...body.items);
+    cursor = body.nextCursor;
+    if (cursor === null) return seen;
+  }
+  throw new Error(`walk(${query}) did not reach the end`);
+}
+
+describe('Reels reads Shorts and Mux videos in one order (VID-26; D-999, D-1000)', () => {
+  it('11. media=video returns a Mux video and a Short newest first, and the order follows created_at', async () => {
+    const mux = await muxPost('ordem mux');
+    const short = await published(vid('ord1'), { caption: `${CAPTION}ordem short` });
+    // The Short was published LAST; pin both instants so the clock cannot decide the order.
+    await setCreatedAt(mux.id, 1);
+    await setCreatedAt(short.id, 2);
+    const ours = new Set([mux.id, short.id]);
+    const first = (await walk('/v1/feed?media=video&limit=10', tokens.labMember))
+      .map((item) => item.id)
+      .filter((id) => ours.has(id));
+    expect(first).toEqual([short.id, mux.id]);
+
+    // Swap the two instants and the order swaps.
+    await setCreatedAt(mux.id, 3);
+    const swapped = (await walk('/v1/feed?media=video&limit=10', tokens.labMember))
+      .map((item) => item.id)
+      .filter((id) => ours.has(id));
+    expect(swapped).toEqual([mux.id, short.id]);
+
+    // The Short carries its youtube object in the Reels page too, the Mux video its media.
+    const items = await walk('/v1/feed?media=video&limit=10', tokens.labMember);
+    expect(items.find((item) => item.id === short.id)?.youtube).toEqual({ videoId: vid('ord1') });
+    expect(items.find((item) => item.id === mux.id)?.media.length).toBe(1);
+  });
+
+  it('12. a limit of 1 pages three mixed rows with no repeat and no gap, equal instants included', async () => {
+    const m1 = await muxPost('pagina m1');
+    const s1 = await published(vid('pag1'), { caption: `${CAPTION}pagina s1` });
+    const m2 = await muxPost('pagina m2');
+    await setCreatedAt(m1.id, 10);
+    await setCreatedAt(s1.id, 20);
+    await setCreatedAt(m2.id, 30);
+    const pageOne = await call('GET', '/v1/feed?media=video&limit=1', tokens.labMember);
+    expect(pageOne.status).toBe(200);
+    const one = (await pageOne.json()) as FeedPage;
+    // The newest rows of the tenant are the file's own (instants two days ahead), so the first page is m2.
+    expect(one.items.map((item) => item.id)).toEqual([m2.id]);
+    expect(one.nextCursor).not.toBeNull();
+    const two = (await (
+      await call(
+        'GET',
+        `/v1/feed?media=video&limit=1&cursor=${encodeURIComponent(one.nextCursor ?? '')}`,
+        tokens.labMember,
+      )
+    ).json()) as FeedPage;
+    expect(two.items.map((item) => item.id)).toEqual([s1.id]);
+    const three = (await (
+      await call(
+        'GET',
+        `/v1/feed?media=video&limit=1&cursor=${encodeURIComponent(two.nextCursor ?? '')}`,
+        tokens.labMember,
+      )
+    ).json()) as FeedPage;
+    expect(three.items.map((item) => item.id)).toEqual([m1.id]);
+
+    // Equal instants: the order is `id desc` and every row is seen exactly once.
+    await setCreatedAt(m1.id, 40);
+    await setCreatedAt(s1.id, 40);
+    await setCreatedAt(m2.id, 40);
+    const ours = new Set([m1.id, s1.id, m2.id]);
+    const walked = (await walk('/v1/feed?media=video&limit=1', tokens.labMember))
+      .map((item) => item.id)
+      .filter((id) => ours.has(id));
+    expect(walked).toHaveLength(3);
+    expect(new Set(walked).size).toBe(3);
+    expect(walked).toEqual([...ours].sort().reverse());
+  });
+
+  it('13. the Reels page costs one statement against the feed tables and joins the library inside it', async () => {
+    await adminSql`select pg_stat_statements_reset()`;
+    const res = await call('GET', '/v1/feed?media=video&limit=10', tokens.labMember);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as FeedPage;
+    expect(body.items.some((item) => item.mediaKind === 'youtube')).toBe(true);
+    const [feed] = await adminSql<{ calls: number }[]>`
+      select coalesce(sum(calls), 0)::int as calls from pg_stat_statements
+       where query ~ 'feed_(posts|post_media|comments|likes|link_previews)'`;
+    const [library] = await adminSql<{ calls: number }[]>`
+      select coalesce(sum(calls), 0)::int as calls from pg_stat_statements
+       where query ~ 'youtube_videos'`;
+    const [both] = await adminSql<{ calls: number }[]>`
+      select coalesce(sum(calls), 0)::int as calls from pg_stat_statements
+       where query ~ 'youtube_videos' and query ~ 'feed_posts'`;
+    expect(feed?.calls ?? 0).toBeGreaterThan(0);
+    expect(feed?.calls ?? 0).toBeLessThanOrEqual(1);
+    expect(library?.calls ?? 0).toBeLessThanOrEqual(1);
+    // The join is INSIDE the statement that reads the posts, not beside it.
+    expect(both?.calls ?? 0).toBe(library?.calls ?? 0);
+  });
+
+  it('14. the lanes read counts a community whose only video is a Short, and its community page lists it', async () => {
+    const created = await call('POST', '/v1/communities', tokens.labAdmin, {
+      name: `${CAPTION}lane`,
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    const communityId = ((await created.json()) as { id: string }).id;
+    const empty = await call('GET', '/v1/feed/video-communities', tokens.labMember);
+    expect(
+      ((await empty.json()) as { items: { id: string }[] }).items.map((i) => i.id),
+    ).not.toContain(communityId);
+
+    const short = await published(vid('lane1'), { communityId, caption: `${CAPTION}na lane` });
+    expect(short.communityId).toBe(communityId);
+    expect(short.community?.id).toBe(communityId);
+    const lanes = await call('GET', '/v1/feed/video-communities', tokens.labMember);
+    expect(lanes.status).toBe(200);
+    expect(((await lanes.json()) as { items: { id: string }[] }).items.map((i) => i.id)).toContain(
+      communityId,
+    );
+    const page = await walk(
+      `/v1/feed?communityId=${communityId}&media=video&limit=10`,
+      tokens.labMember,
+    );
+    expect(page.map((item) => item.id)).toEqual([short.id]);
+    expect(page[0]?.youtube).toEqual({ videoId: vid('lane1') });
+  });
+
+  it('15. the author grid and the plain list include the Short (a Short is not an unfinished video)', async () => {
+    const post = await published(vid('grid1'), { caption: `${CAPTION}na grade` });
+    const plain = await walk('/v1/feed?limit=25', tokens.labMember);
+    expect(plain.some((item) => item.id === post.id)).toBe(true);
+    const grid = await call(
+      'GET',
+      `/v1/feed?authorId=${post.author.membershipId}&limit=24`,
+      tokens.labAdmin,
+    );
+    expect(grid.status, await grid.clone().text()).toBe(200);
+    const items = ((await grid.json()) as FeedPage).items;
+    const tile = items.find((item) => item.id === post.id);
+    expect(tile?.youtube).toEqual({ videoId: vid('grid1') });
+    expect(tile?.mediaKind).toBe('youtube');
+  });
+});
+
+describe('a Short in a community locked for the caller (08.2 gate, VID-26)', () => {
+  it('16. the reader (no product) loses it from Reels and the lanes, the buyer and the admin keep it', async () => {
+    const restoreStore = await withStoreEnabled('demo');
+    try {
+      const reader = await createSharedIdentity({
+        prefix: IDENTITY_PREFIX,
+        memberships: [{ host: 'demo' }],
+      });
+      const buyer = await createSharedIdentity({
+        prefix: IDENTITY_PREFIX,
+        memberships: [{ host: 'demo' }],
+      });
+      const readerToken = await signInAs(reader.email, reader.password);
+      const buyerToken = await signInAs(buyer.email, buyer.password);
+
+      const community = await call(
+        'POST',
+        '/v1/communities',
+        tokens.demoAdmin,
+        { name: `${CAPTION}trancada` },
+        HOSTS.demo,
+      );
+      expect(community.status, await community.clone().text()).toBe(201);
+      const communityId = ((await community.json()) as { id: string }).id;
+      const older = await publish(
+        tokens.demoAdmin,
+        { videoId: vid('lock1'), communityId },
+        HOSTS.demo,
+      );
+      const newest = await publish(
+        tokens.demoAdmin,
+        { videoId: vid('lock2'), communityId },
+        HOSTS.demo,
+      );
+      expect(older.status, await older.clone().text()).toBe(201);
+      expect(newest.status, await newest.clone().text()).toBe(201);
+      const olderId = ((await older.json()) as FeedPost).id;
+      const newestId = ((await newest.json()) as FeedPost).id;
+      const lanesOf = async (token: string) =>
+        (
+          (await (
+            await call('GET', '/v1/feed/video-communities', token, undefined, HOSTS.demo)
+          ).json()) as { items: { id: string }[] }
+        ).items.map((lane) => lane.id);
+      // Positive control: before the product exists nobody is locked out.
+      expect(await lanesOf(readerToken)).toContain(communityId);
+
+      const product = await call(
+        'POST',
+        '/v1/store/products',
+        tokens.demoAdmin,
+        { name: `${CAPTION}produto`, priceCents: 1990, communityIds: [communityId] },
+        HOSTS.demo,
+      );
+      expect(product.status, await product.clone().text()).toBe(201);
+      const productId = ((await product.json()) as { id: string }).id;
+      await adminSql`
+        insert into public.store_entitlements (tenant_id, user_id, product_id, source, granted_by_user_id)
+        select ${tenantIds.demo}::uuid, ${buyer.userId}::uuid, ${productId}::uuid, 'grant', m.user_id
+          from public.memberships m
+         where m.tenant_id = ${tenantIds.demo}::uuid and m.role = 'admin_tenant'
+         order by m.joined_at
+         limit 1`;
+
+      const reels = async (token: string) =>
+        (await walk('/v1/feed?media=video&limit=25', token, HOSTS.demo)).map((item) => item.id);
+      const readerReels = await reels(readerToken);
+      expect(readerReels).not.toContain(newestId);
+      expect(readerReels).not.toContain(olderId);
+      expect(await lanesOf(readerToken)).not.toContain(communityId);
+
+      const buyerReels = await reels(buyerToken);
+      expect(buyerReels).toContain(newestId);
+      expect(buyerReels).toContain(olderId);
+      expect(await lanesOf(buyerToken)).toContain(communityId);
+
+      const adminReels = await reels(tokens.demoAdmin);
+      expect(adminReels).toContain(newestId);
+      expect(adminReels).toContain(olderId);
+    } finally {
+      await restoreStore();
+    }
+  });
+});
+
+describe('editing and deleting a Short (VID-25 write paths; D-999)', () => {
+  it('17. a media key is refused with youtube_not_replaceable, a caption edit keeps the Short, clearing it is allowed', async () => {
+    const post = await published(vid('edit1'), { caption: `${CAPTION}edit` });
+    for (const body of [
+      { imageAssetIds: [] },
+      { videoAssetId: crypto.randomUUID() },
+      { attachmentAssetIds: [] },
+      { caption: 'novo', imageAssetIds: [crypto.randomUUID()] },
+    ]) {
+      const res = await call('PATCH', `/v1/feed/posts/${post.id}`, tokens.labAdmin, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      const error = await envelope(res);
+      expect(error.code).toBe('VALIDATION_FAILED');
+      expect(error.details).toEqual({ media: 'youtube_not_replaceable' });
+    }
+    // Nothing moved: the post still shows the Short and the caption it had.
+    const still = await call('GET', `/v1/feed/posts/${post.id}`, tokens.labAdmin);
+    expect(((await still.json()) as FeedPost).caption).toBe(`${CAPTION}edit`);
+
+    const edited = await call('PATCH', `/v1/feed/posts/${post.id}`, tokens.labAdmin, {
+      caption: `${CAPTION}editada`,
+    });
+    expect(edited.status, await edited.clone().text()).toBe(200);
+    const body = (await edited.json()) as FeedPost;
+    expect(body.mediaKind).toBe('youtube');
+    expect(body.youtube).toEqual({ videoId: vid('edit1') });
+    expect(body.editedAt).not.toBeNull();
+
+    const cleared = await call('PATCH', `/v1/feed/posts/${post.id}`, tokens.labAdmin, {
+      caption: '',
+    });
+    expect(cleared.status, await cleared.clone().text()).toBe(200);
+    const clearedBody = (await cleared.json()) as FeedPost;
+    expect(clearedBody.caption).toBe('');
+    expect(clearedBody.mediaKind).toBe('youtube');
+    const [row] = await adminSql<{ media_kind: string }[]>`
+      select media_kind from public.feed_posts where id = ${post.id}::uuid`;
+    expect(row?.media_kind).toBe('youtube');
+  });
+
+  it('18. deleting a Short soft-deletes the post and the library row, frees the id, and a second delete is the bare 404', async () => {
+    const post = await published(vid('del01'), { caption: `${CAPTION}apagar` });
+    const del = await call('DELETE', `/v1/feed/posts/${post.id}`, tokens.labAdmin);
+    expect(del.status, await del.clone().text()).toBe(200);
+    const [state] = await adminSql<{ post_deleted: boolean; library_deleted: boolean }[]>`
+      select p.deleted_at is not null as post_deleted, v.deleted_at is not null as library_deleted
+        from public.feed_posts p
+        join public.youtube_videos v on v.id = p.youtube_video_id
+       where p.id = ${post.id}::uuid`;
+    expect(state).toEqual({ post_deleted: true, library_deleted: true });
+
+    const again = await call('DELETE', `/v1/feed/posts/${post.id}`, tokens.labAdmin);
+    expect(again.status).toBe(404);
+    expect(((await again.json()) as Envelope).error.details).toBeUndefined();
+
+    // The id can be published again: a NEW library row and a NEW post.
+    const reposted = await published(vid('del01'));
+    expect(reposted.id).not.toBe(post.id);
+    expect(await libraryRows(vid('del01'))).toBe(2);
+    expect(await livePosts(vid('del01'))).toBe(1);
+    const [live] = await adminSql<{ n: string }[]>`
+      select count(*)::text as n from public.youtube_videos
+       where tenant_id = ${tenantIds.lab}::uuid and video_id = ${vid('del01')} and deleted_at is null`;
+    expect(live?.n).toBe('1');
+  });
+
+  it('19. a delete racing an edit never leaves the library row alive', async () => {
+    const post = await published(vid('race2'), { caption: `${CAPTION}corrida` });
+    const [edit, del] = await Promise.all([
+      call('PATCH', `/v1/feed/posts/${post.id}`, tokens.labAdmin, { caption: `${CAPTION}outra` }),
+      call('DELETE', `/v1/feed/posts/${post.id}`, tokens.labAdmin),
+    ]);
+    expect(del.status).toBe(200);
+    expect([200, 404]).toContain(edit.status);
+    const [state] = await adminSql<{ post_deleted: boolean; library_deleted: boolean }[]>`
+      select p.deleted_at is not null as post_deleted, v.deleted_at is not null as library_deleted
+        from public.feed_posts p
+        join public.youtube_videos v on v.id = p.youtube_video_id
+       where p.id = ${post.id}::uuid`;
+    expect(state).toEqual({ post_deleted: true, library_deleted: true });
+  });
+});
+
+describe('the owner dashboard counts a Short as a video (member-lists, D-999)', () => {
+  it('20. the likes list of a member names a liked Short as kind video, with no cover', async () => {
+    const prefix = `${IDENTITY_PREFIX}-dash`;
+    try {
+      const post = await publish(
+        tokens.demoAdmin,
+        { videoId: vid('dash1'), caption: `${CAPTION}painel` },
+        HOSTS.demo,
+      );
+      expect(post.status, await post.clone().text()).toBe(201);
+      const postId = ((await post.json()) as FeedPost).id;
+      const liker = await insertMembershipAt({
+        prefix,
+        host: 'demo',
+        daysAgo: 100,
+        localTime: '10:00',
+      });
+      await insertLikeAt({ tenantId: tenantIds.demo, userId: liker.userId, postId, k: 1 });
+      expect(await rebuildDashboard(tenantIds.demo)).toBe('built');
+      const res = await call(
+        'GET',
+        `/v1/dashboard/owner/members/${liker.membershipId}/lists/likes`,
+        tokens.demoAdmin,
+        undefined,
+        HOSTS.demo,
+      );
+      expect(res.status, await res.clone().text()).toBe(200);
+      const body = ownerMemberListAnswerSchema.parse(await res.json());
+      if (body.state !== 'ready' || body.list !== 'likes') throw new Error('expected a likes list');
+      const row = body.rows.find((item) => item.post?.id === postId);
+      expect(row?.post?.kind).toBe('video');
+      expect(row?.post?.coverAssetId ?? null).toBeNull();
+    } finally {
+      await adminSql`
+        delete from public.feed_likes
+         where user_id in (select id from auth.users where email like ${`${prefix}-%`})`;
+      await removeDashboardFixtures(prefix);
+    }
   });
 });
