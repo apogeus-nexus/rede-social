@@ -106,6 +106,28 @@ export function gatedKinds(state: DestinationsState): DestinationKind[] {
   );
 }
 
+/** "dd/mm/aaaa" for a stamp, in the viewer's own time zone; an unreadable stamp draws nothing. */
+function dayOf(stamp: string | undefined): string | null {
+  if (!stamp) return null;
+  const date = new Date(stamp);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date);
+}
+
+/** The one-line label of a row: "Curso › Aula" for a lesson, "Título · data" for a live or an event. */
+export function targetLabel(
+  kind: DestinationKind,
+  item: { title: string; context?: string; startsAt?: string },
+): string {
+  if (kind === 'lesson') return item.context ? `${item.context} › ${item.title}` : item.title;
+  const day = dayOf(item.startsAt);
+  return day ? `${item.title} · ${day}` : item.title;
+}
+
 /** What the API answers for a video's destinations (`GET`/`PUT /v1/videos/manage/{id}/destinations`). */
 export interface DestinationsViewInput {
   section: boolean;
@@ -120,7 +142,24 @@ export interface DestinationsViewInput {
   }>;
 }
 
-/** RED-PHASE STUB (plan 12): inert, replaced in full by the GREEN commit. */
-export function destinationsStateFromView(_view: DestinationsViewInput): DestinationsState {
-  return emptyDestinations(false);
+/**
+ * The state the edit screen starts from, and returns to after every save: the server's own labelled answer, in the
+ * API's order. A kind is switched on exactly when it has rows; the Section flag is the server's. The same helpers as
+ * the import screen then drive it, so the two screens cannot drift.
+ */
+export function destinationsStateFromView(view: DestinationsViewInput): DestinationsState {
+  let state = emptyDestinations(view.section);
+  for (const item of view.items) {
+    state = setKindEnabled(state, item.kind, true);
+    state = addTarget(state, item.kind, {
+      id: item.id,
+      title: item.title,
+      ...(item.context !== undefined ? { context: item.context } : {}),
+      ...(item.startsAt !== undefined ? { startsAt: item.startsAt } : {}),
+      gated: item.gated,
+      ...(item.hasVideo ? { hasVideo: true as const } : {}),
+      label: targetLabel(item.kind, item),
+    });
+  }
+  return state;
 }

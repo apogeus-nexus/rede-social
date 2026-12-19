@@ -61,7 +61,7 @@ const INPUT = {
 /** Answers the PUT then the PATCH like a healthy API. */
 function healthy() {
   mocked.mockReset();
-  mocked.mockImplementation(async (path: string, init?: RequestInit) => {
+  mocked.mockImplementation(async (_path: string, init?: RequestInit) => {
     if (init?.method === 'PUT') return json(200, VIEW);
     if (init?.method === 'PATCH') return json(200, DETAIL);
     return json(500, { error: { code: 'BOOM' } });

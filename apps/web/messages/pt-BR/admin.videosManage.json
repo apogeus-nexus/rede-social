@@ -14,7 +14,8 @@
       },
       "errors": {
         "list": "Não foi possível carregar os vídeos. Tente novamente.",
-        "loadMore": "Não foi possível carregar mais vídeos."
+        "loadMore": "Não foi possível carregar mais vídeos.",
+        "edit": "Não foi possível abrir este vídeo. Tente novamente."
       },
       "row": {
         "metaLong": "Vídeo longo",
@@ -30,6 +31,30 @@
         "featured": "Em destaque",
         "unavailable": "Indisponível no YouTube",
         "withCount": "{label} ×{n}"
+      },
+      "edit": {
+        "openYoutube": "Abrir no YouTube",
+        "opensNewTab": "(abre em uma nova aba)",
+        "alert": "Este vídeo está indisponível no YouTube. Os membros veem um aviso no lugar do player.",
+        "recheck": "Verificar de novo",
+        "rechecking": "Verificando…",
+        "cards": {
+          "details": "Detalhes",
+          "destinations": "Onde aparece",
+          "featured": "Destaque"
+        },
+        "featured": {
+          "label": "Destacar no topo do Início",
+          "helper": "Só um vídeo fica em destaque. Ao destacar este, o que estava em destaque sai do topo do Início."
+        },
+        "save": "Salvar alterações"
+      },
+      "toast": {
+        "saved": "Vídeo salvo.",
+        "saveFailed": "Não foi possível salvar o vídeo. Tente novamente.",
+        "recheckOk": "Tudo certo: o vídeo voltou a funcionar.",
+        "recheckStill": "O vídeo continua indisponível no YouTube.",
+        "recheckFailed": "Não foi possível verificar agora. Tente novamente."
       }
     }
   }

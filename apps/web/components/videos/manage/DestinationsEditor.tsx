@@ -15,6 +15,7 @@ import {
   removeTarget,
   setKindEnabled,
   setSection,
+  targetLabel,
 } from './destinations-state';
 import { GatedNotice } from './GatedNotice';
 import { type PickerLoadResult, VideoTargetPickerSheet } from './VideoTargetPickerSheet';
@@ -73,25 +74,6 @@ const KIND_KEYS = {
   },
 } as const;
 
-/** "dd/mm/aaaa" for a stamp, in the viewer's own time zone; an unreadable stamp draws nothing. */
-function dayOf(stamp: string | undefined): string | null {
-  if (!stamp) return null;
-  const date = new Date(stamp);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date);
-}
-
-/** The one-line label of a row: "Curso › Aula" for a lesson, "Título · data" for a live or an event. */
-function labelOf(kind: DestinationKind, item: TargetItem): string {
-  if (kind === 'lesson') return item.context ? `${item.context} › ${item.title}` : item.title;
-  const day = dayOf(item.startsAt);
-  return day ? `${item.title} · ${day}` : item.title;
-}
-
 const toTarget = (kind: DestinationKind, item: TargetItem): DestinationTarget => ({
   id: item.id,
   title: item.title,
@@ -99,7 +81,7 @@ const toTarget = (kind: DestinationKind, item: TargetItem): DestinationTarget =>
   ...(item.startsAt !== undefined ? { startsAt: item.startsAt } : {}),
   gated: item.gated,
   ...(item.hasVideo ? { hasVideo: true as const } : {}),
-  label: labelOf(kind, item),
+  label: targetLabel(kind, item),
 });
 
 export function DestinationsEditor({

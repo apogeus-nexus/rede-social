@@ -8,6 +8,7 @@ import {
   manageVideoListSchema,
   type PatchVideoBody,
   type RecheckResult,
+  recheckResultSchema,
   type SetDestinationsBody,
   type TargetOptions,
   targetOptionsSchema,
@@ -208,7 +209,7 @@ export async function loadManageVideosPage(
   return page;
 }
 
-// ── Plan 12 Task 2: the edit screen's requests (RED-PHASE STUBS: inert, replaced in full by the GREEN commit) ──────
+// ── Plan 12: the edit screen's requests (VID-33; D-990, D-992, D-1000) ──────────────────────────────────────────
 
 export type ManageVideoLoad = { status: 'ok'; video: ManageVideoDetail } | { status: 'not_found' };
 export type DestinationsLoad = { status: 'ok'; view: DestinationsView } | { status: 'not_found' };
@@ -222,32 +223,122 @@ export type RecheckVideoResult =
   | { ok: true; status: RecheckResult['status'] }
   | { ok: false; code: VideoRefusal };
 
-export async function getManageVideo(_id: string): Promise<ManageVideoLoad> {
-  return { status: 'not_found' };
+const manageUrl = (id: string, tail = '') => `/v1/videos/manage/${encodeURIComponent(id)}${tail}`;
+
+const writeJson = (path: string, method: 'PUT' | 'PATCH', body: unknown) =>
+  apiFetch(path, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+/** The answer's JSON, or `null` for a body that is not JSON (parsed afterwards with `safeParse`). */
+async function bodyOf(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
 }
-export async function getManageDestinations(_id: string): Promise<DestinationsLoad> {
-  return { status: 'not_found' };
+
+/**
+ * The closed result of a write that was not 2xx: a 404 is the bare "not there" of an unknown, a foreign or a removed
+ * id; the rest is the shared mapping (a 401 or a blocked membership throws for the caller to navigate).
+ */
+async function writeRefusal(
+  res: Response,
+  label: string,
+): Promise<{ ok: false; code: VideoRefusal }> {
+  if (res.status === 404) return { ok: false, code: 'not_found' };
+  return { ok: false, code: await refusalOf(res, label) };
 }
-export async function loadManageVideo(_id: string): Promise<ManageVideoLoad> {
-  return { status: 'not_found' };
+
+/** `GET /v1/videos/manage/{id}`: one video with its description and link rows; a 404 is `not_found`. */
+export async function getManageVideo(id: string): Promise<ManageVideoLoad> {
+  const res = await apiFetch(manageUrl(id));
+  if (res.status === 404) return { status: 'not_found' };
+  if (!res.ok) throw await apiErrorOf(res);
+  return { status: 'ok', video: manageVideoDetailSchema.parse(await res.json()) };
 }
-export async function loadManageDestinations(_id: string): Promise<DestinationsLoad> {
-  return { status: 'not_found' };
+
+/** `GET /v1/videos/manage/{id}/destinations`: where the video appears, labelled; a 404 is `not_found`. */
+export async function getManageDestinations(id: string): Promise<DestinationsLoad> {
+  const res = await apiFetch(manageUrl(id, '/destinations'));
+  if (res.status === 404) return { status: 'not_found' };
+  if (!res.ok) throw await apiErrorOf(res);
+  return { status: 'ok', view: destinationsViewSchema.parse(await res.json()) };
 }
+
+/**
+ * Runs one read for a page: a refusal the shell knows becomes a navigation OUTSIDE the try block (Next 16:
+ * `redirect()` throws); any other failure is logged (status and code only, never an id) and RETHROWN so the segment's
+ * `error.tsx` draws the retry card.
+ */
+async function loadForPage<T>(run: () => Promise<T>): Promise<T> {
+  let path: string | null = null;
+  let failure: unknown = null;
+  let result: T | null = null;
+  try {
+    result = await run();
+  } catch (error) {
+    if (error instanceof ApiClientError) path = bootstrapRedirectPath(error);
+    if (!path) {
+      console.error('videos.manage.read_failed', {
+        error: error instanceof Error ? error.name : 'unknown',
+        ...(error instanceof ApiClientError ? { status: error.status, code: error.code } : {}),
+      });
+      failure = error;
+    }
+  }
+  if (path) redirect(path);
+  if (failure !== null || result === null) throw failure ?? new Error('videos.manage.read_failed');
+  return result;
+}
+
+export const loadManageVideo = (id: string): Promise<ManageVideoLoad> =>
+  loadForPage(() => getManageVideo(id));
+export const loadManageDestinations = (id: string): Promise<DestinationsLoad> =>
+  loadForPage(() => getManageDestinations(id));
+
+/**
+ * `PUT /v1/videos/manage/{id}/destinations`: the whole destination set and the featured flag replaced at once. A 200
+ * answers the server's own labelled view, which the screen re-reads instead of trusting its own state.
+ */
 export async function putDestinationsRequest(
-  _id: string,
-  _body: SetDestinationsBody,
+  id: string,
+  body: SetDestinationsBody,
 ): Promise<SaveDestinationsResult> {
-  return { ok: false, code: 'generic' };
+  const res = await writeJson(manageUrl(id, '/destinations'), 'PUT', body);
+  if (res.ok) {
+    const parsed = destinationsViewSchema.safeParse(await bodyOf(res));
+    return parsed.success ? { ok: true, view: parsed.data } : { ok: false, code: 'generic' };
+  }
+  return writeRefusal(res, 'videos.manage.put_destinations_failed');
 }
+
+/** `PATCH /v1/videos/manage/{id}`: title and description only (the contract's body is strict). */
 export async function patchVideoRequest(
-  _id: string,
-  _body: PatchVideoBody,
+  id: string,
+  body: PatchVideoBody,
 ): Promise<PatchVideoResult> {
-  return { ok: false, code: 'generic' };
+  const res = await writeJson(manageUrl(id), 'PATCH', body);
+  if (res.ok) {
+    const parsed = manageVideoDetailSchema.safeParse(await bodyOf(res));
+    return parsed.success ? { ok: true, video: parsed.data } : { ok: false, code: 'generic' };
+  }
+  return writeRefusal(res, 'videos.manage.patch_failed');
 }
-export async function recheckVideoRequest(_id: string): Promise<RecheckVideoResult> {
-  return { ok: false, code: 'generic' };
+
+/** `POST /v1/videos/manage/{id}/recheck`: no body, no verdict from the client; the server re-reads YouTube. */
+export async function recheckVideoRequest(id: string): Promise<RecheckVideoResult> {
+  const res = await apiFetch(manageUrl(id, '/recheck'), { method: 'POST' });
+  if (res.ok) {
+    const parsed = recheckResultSchema.safeParse(await bodyOf(res));
+    return parsed.success
+      ? { ok: true, status: parsed.data.status }
+      : { ok: false, code: 'generic' };
+  }
+  return writeRefusal(res, 'videos.manage.recheck_failed');
 }
 
 /**
