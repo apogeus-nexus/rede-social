@@ -760,12 +760,12 @@ Added by Phase 12.11 planning (2026-12-17). The screen items of the owner's chan
 
 Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin, imports ONE public YouTube video by pasting its link: the app reads the id from the link, the title from YouTube's open oEmbed endpoint and the kind (Short or long video) from the link or one address probe, and the admin confirms the kind (D-988, D-989, D-990). No Google key, no channel reading and no account connection exist. A **long video** enters the library and the admin chooses where it shows: the "Vídeos" Section (a page of its own, `/videos`, with a pills row on Início and one featured card) and, independently, a course lesson, a live's recording or an event (D-992, D-995..D-997); a lesson is concluded only by the member's own button, never by watching (D-993). A **Short** is a feed post of a new kind (`media_kind = 'youtube'`) that plays in the feed and in Reels (D-999, D-1002); Reels uses one iframe at a time with nothing drawn in front of the YouTube player. A video gone from YouTube shows "Vídeo indisponível no YouTube", decided from the server's own oEmbed answer with no scheduled job (D-1000). A destination that is paid, locked or ticketed shows the video to whoever the destination admits, and the link itself is public: the admin is told to use an unlisted video (D-994, accepted risk). The module `videos` is on for every tenant by backfill and the super administrator can switch it off per tenant (D-1001). Decisions D-988..D-1002, UI-D-1006..UI-D-1052. The ids VID-01..VID-40 are the ones the Phase 12.12 research proposed, with the routes finalised under `/v1/videos/manage/*` at planning (the research drafted `/v1/admin/videos`, which the route-mount test does not allow).
 
-- [ ] **VID-01**: a kernel table `youtube_videos` stores one row per imported video (tenant, 11-character id, kind `long` or `short`, title, description, Section flag, featured flag, availability stamps, soft delete) with the id bound by a CHECK to `^[A-Za-z0-9_-]{11}$` and unique per tenant among live rows *(D-988, D-998)*
-- [ ] **VID-02**: a kernel table `youtube_video_links` stores which lesson, live or event a library video serves (the target without a foreign key, the video through a composite tenant key), at most one video per target and any number of targets per video *(D-992)*
-- [ ] **VID-03**: `feed_posts` gains a nullable `youtube_video_id` and `feed_posts_media_kind_chk` admits `'youtube'`, bound by a CHECK so a post is `youtube` exactly when the column is set, and a `youtube` post holds no `feed_post_media` row *(D-999)*
-- [ ] **VID-04**: the module key `videos` is appended LAST to `TOGGLEABLE_MODULES` and added to `REAL_TENANT_DEFAULT_MODULES`, and ONE migration widens `tenant_modules_key_chk` and backfills the module enabled for every existing tenant in each tenant project *(D-1001)*
-- [ ] **VID-05**: RLS on both new tables isolates tenants, lets only staff write and lets a member read only what the Section, a Short post or a gated destination shows, and the pgTAP file `250-youtube-videos.sql` proves a positive control and a cross-tenant negative for every policy *(D-994, D-997, D-998, D-999, D-1000)*
-- [ ] **VID-06**: the migrations are expand-only (no table rewrite, the previous API keeps working on the migrated database) and reach every tenant project through the ledgered fan-out *(D-989, D-999)*
+- [x] **VID-01**: a kernel table `youtube_videos` stores one row per imported video (tenant, 11-character id, kind `long` or `short`, title, description, Section flag, featured flag, availability stamps, soft delete) with the id bound by a CHECK to `^[A-Za-z0-9_-]{11}$` and unique per tenant among live rows *(D-988, D-998)*
+- [x] **VID-02**: a kernel table `youtube_video_links` stores which lesson, live or event a library video serves (the target without a foreign key, the video through a composite tenant key), at most one video per target and any number of targets per video *(D-992)*
+- [x] **VID-03**: `feed_posts` gains a nullable `youtube_video_id` and `feed_posts_media_kind_chk` admits `'youtube'`, bound by a CHECK so a post is `youtube` exactly when the column is set, and a `youtube` post holds no `feed_post_media` row *(D-999)*
+- [x] **VID-04**: the module key `videos` is appended LAST to `TOGGLEABLE_MODULES` and added to `REAL_TENANT_DEFAULT_MODULES`, and ONE migration widens `tenant_modules_key_chk` and backfills the module enabled for every existing tenant in each tenant project *(D-1001)*
+- [x] **VID-05**: RLS on both new tables isolates tenants, lets only staff write and lets a member read only what the Section, a Short post or a gated destination shows, and the pgTAP file `250-youtube-videos.sql` proves a positive control and a cross-tenant negative for every policy *(D-994, D-997, D-998, D-999, D-1000)*
+- [x] **VID-06**: the migrations are expand-only (no table rewrite, the previous API keeps working on the migrated database) and reach every tenant project through the ledgered fan-out *(D-989, D-999)*
 - [x] **VID-07**: a kernel contract `@rede-social/contracts/youtube` exports the id pattern, `parseYouTubeVideoId` (re-exported by `login-background`), the member and admin card schemas, the kind and refusal vocabularies and the length caps (title 100, description 1000) *(D-988, D-998)*
 - [x] **VID-08**: the feed contract's `mediaKind` accepts `'youtube'` and a post carries an optional `youtube` object (`videoId`, optional `unavailable: true`); no new key is required and a post without it reads as today *(D-999)*
 - [ ] **VID-09**: `POST /v1/videos/manage/youtube/read` validates the id with `parseYouTubeVideoId` before any request and before the limiter, builds the oEmbed URL itself on a constant host, and answers the title, the channel name, the suggested kind with its certainty, "already imported" and a closed refusal reason *(D-988, D-990)*
@@ -1741,12 +1741,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AJU-16 | Phase 12.11 (plan 05) | Complete |
 | AJU-17 | Phase 12.11 (plan 06) | Complete |
 | AJU-18 | Phase 12.11 (plans 01, 02, 03, 04, 05, 06, 07, 08) | Complete |
-| VID-01 | Phase 12.12 (plan 02) | Pending |
-| VID-02 | Phase 12.12 (plan 02) | Pending |
-| VID-03 | Phase 12.12 (plan 02) | Pending |
-| VID-04 | Phase 12.12 (plans 01, 02) | Pending |
-| VID-05 | Phase 12.12 (plan 02) | Pending |
-| VID-06 | Phase 12.12 (plan 02) | Pending |
+| VID-01 | Phase 12.12 (plan 02) | Complete |
+| VID-02 | Phase 12.12 (plan 02) | Complete |
+| VID-03 | Phase 12.12 (plan 02) | Complete |
+| VID-04 | Phase 12.12 (plans 01, 02) | Complete |
+| VID-05 | Phase 12.12 (plan 02) | Complete |
+| VID-06 | Phase 12.12 (plan 02) | Complete |
 | VID-07 | Phase 12.12 (plan 01) | Complete |
 | VID-08 | Phase 12.12 (plan 01) | Complete |
 | VID-09 | Phase 12.12 (plans 03, 04) | Pending |
