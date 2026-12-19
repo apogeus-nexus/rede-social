@@ -15,3 +15,4 @@ export * from './legal';
 export * from './modules';
 export * from './platform';
 export * from './projects';
+export * from './youtube';
