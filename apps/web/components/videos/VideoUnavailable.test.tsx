@@ -11,9 +11,9 @@ vi.mock('next-intl', async (importActual) => {
   const { loadMessages } = await import('@/i18n/messages');
   const t = actual.createTranslator({
     locale: 'pt-BR',
-    messages: loadMessages() as never,
+    messages: loadMessages(),
     namespace: 'videos.player',
-  });
+  }) as unknown as (key: string, values?: Record<string, unknown>) => string;
   return { ...actual, useTranslations: () => t };
 });
 

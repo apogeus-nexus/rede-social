@@ -8,9 +8,9 @@ vi.mock('next-intl', async (importActual) => {
   const { loadMessages } = await import('@/i18n/messages');
   const t = actual.createTranslator({
     locale: 'pt-BR',
-    messages: loadMessages() as never,
+    messages: loadMessages(),
     namespace: 'videos.player',
-  });
+  }) as unknown as (key: string, values?: Record<string, unknown>) => string;
   return { ...actual, useTranslations: () => t };
 });
 
@@ -27,7 +27,8 @@ import { resetYouTubeApi } from './youtube-api';
  */
 const ID = 'abcDEF123_-';
 
-type Win = Window & { YT?: unknown; onYouTubeIframeAPIReady?: () => void };
+/** The window as the loader sees it, typed loosely so a case can plant any stand-in on it. */
+type Win = { YT?: unknown; onYouTubeIframeAPIReady?: () => void };
 const w = window as unknown as Win;
 
 /** The fake `YT`: every `new YT.Player(iframe, { events })` is recorded so a case can fire its events. */

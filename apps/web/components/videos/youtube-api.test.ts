@@ -14,10 +14,8 @@ import {
  * attachment. The script is never really fetched: `document.head.appendChild` is spied so the test owns
  * the element and fires its `error` event or the global ready callback by hand.
  */
-type Win = Window & {
-  YT?: unknown;
-  onYouTubeIframeAPIReady?: () => void;
-};
+/** The window as the loader sees it, typed loosely so a case can plant any stand-in on it. */
+type Win = { YT?: unknown; onYouTubeIframeAPIReady?: () => void };
 const w = window as unknown as Win;
 
 let appended: HTMLScriptElement[] = [];
