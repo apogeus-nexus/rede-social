@@ -50,8 +50,12 @@ screens:
   - padroes-a-confirmar
 winner: null
 tags: [phase-12.12, design-review, D-33, UI-04, youtube-videos, reels, import, feed, member-area, admin]
-status: pending
-approved: false
+status: approved
+approved: true
+approved_by: Igor (recorded by Claude on Igor's instruction)
+approved_at: 2026-12-18
+approval_kind: provisional
+changes_requested: []
 ---
 
 # Sketch 032: telas novas dos vídeos do YouTube (Fase 12.12)
@@ -117,14 +121,17 @@ O último quadro (`padroes-a-confirmar`) traz **A-UI-1 a A-UI-14** e **O-2 a O-6
 
 ## Registro da aprovação
 
-**Nenhuma aprovação foi gravada.** O front matter diz `status: pending` e `approved: false`, e `winner` fica vazio. Só o Igor escreve a aprovação: o UI-SPEC diz que um executor nunca grava `approved: true`. Para aprovar, troque o front matter por estas linhas (ou diga “faz você” e eu gravo, anotando que foi por instrução dele):
+A linha `approved: true` foi gravada pelo Claude em 2026-12-18 por instrução do Igor, não pelo Igor. Depois de o sketch ser entregue, com os achados D-1 a D-6 nomeados e a pergunta se aprovava como está, escolhia variantes ou queria mais exploração, ele respondeu “aprovado pode atulizar o arquivo voe mesmo e continuar”. É uma aprovação **provisória**, e isto é o que ela **não** diz:
 
-```
-status: approved
-approved: true
-approved_by: Igor
-approved_at: <AAAA-MM-DD>
-approval_kind: provisional
-```
+- O Igor não respondeu um a um os achados D-1 a D-6 nem as A-UI-1 a A-UI-14 e O-2 a O-6 do último quadro. Vale como “manter tudo como está desenhado”: a versão do contrato em cada ponto, nenhuma alternativa escolhida.
+- **D-3 mantido como está:** o “Em destaque” da linha de gestão fica no tom da marca (UI-D-1037). Isso deixa o Azul claro (4,27:1), o Amarelo claro (1,55:1) e o Marinho escuro (2,86:1) abaixo de 4,5:1. A pílula preenchida com o par do botão (mínimo 4,88:1) não foi escolhida; se ele a quiser, é uma mudança de classe de uma linha.
+- **D-5 mantido como está:** o campo do link fica ao lado de “Buscar vídeo” (157 px a 360 px, exemplo cortado), não com o botão embaixo.
+- **D-6 mantido como está:** a pílula “Indisponível no YouTube” fica na linha do título no cartão em destaque, e a 360 px o título é cortado.
+- **D-4 mantido como está:** a caixa “indisponível” com “Tentar de novo” cresce 13 px além de 16:9 a 288 px; o plano decide se isso é aceito ou se o botão passa a caber.
+- **D-1 e D-2 mantidos como estão:** lista de 960 px com 3 colunas no desktop e a borda do contrato (`border`), não a do protótipo.
+- **O-4 / A-UI-6 mantido como está:** o Reels usa a versão A (camada transparente sobre o player). A versão B (controles do YouTube) continua desenhada como reserva, e a pesquisa ainda precisa ler a política atual do YouTube antes do plano do Reels; se a política não aceitar a camada, a escolha volta ao Igor.
+- Os acréscimos que o desenho mediu valem como parte da aprovação, porque os planos web partem deles: a folga de 72 px à direita do bloco “indisponível” no Reels (item 8 dos achados).
+- Esta aprovação não cobre nada que o sketch não prova (a seção acima): celular de verdade, leitor de tela, Safari e Firefox, a fonte Manrope, nenhum iframe real do YouTube e a política do O-4. Isso é do ledger de provas manuais da fase.
+- A revisão da equipe de design continua sendo um passo seguinte (D-33), como nas fases anteriores.
 
-Enquanto isso, o portão do sketch da 12.12 (UI-SPEC, “Sketch gate”) continua pendente do dono (O-1) e os planos de tela da fase esperam; os planos de migração, API, contratos e leitura do YouTube nunca esperam por ele. A revisão da equipe de design continua sendo um passo seguinte (D-33), como nas fases anteriores.
+O portão do sketch da 12.12 (UI-SPEC, “Sketch gate”, O-1) está aberto com esta aprovação provisória, e os planos de tela da fase podem seguir.
