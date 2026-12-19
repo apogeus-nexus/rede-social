@@ -1,3 +1,4 @@
+import { moduleFlags } from '@rede-social/core/server/modules/flags-cache';
 import { youtubeReadKey, youtubeReadLimiter } from '@rede-social/core/server/youtube/limits';
 import { ownerMemberListAnswerSchema } from '@rede-social/module-dashboard/contracts';
 import type { FeedPage, FeedPost } from '@rede-social/module-feed/contracts';
@@ -18,6 +19,7 @@ import {
   signInAs,
   withCommunitiesEnabled,
   withModuleEnabled,
+  withSocialEnabled,
   withStoreEnabled,
 } from './setup';
 import { insertLibraryVideo } from './videos-fixtures';
@@ -745,5 +747,188 @@ describe('the owner dashboard counts a Short as a video (member-lists, D-999)', 
          where user_id in (select id from auth.users where email like ${`${prefix}-%`})`;
       await removeDashboardFixtures(prefix);
     }
+  });
+});
+
+/** Every string and number found anywhere in a JSON value, so a uuid can be searched for in a whole answer. */
+function scalars(value: unknown, out: unknown[] = []): unknown[] {
+  if (Array.isArray(value)) for (const item of value) scalars(item, out);
+  else if (value !== null && typeof value === 'object')
+    for (const item of Object.values(value)) scalars(item, out);
+  else out.push(value);
+  return out;
+}
+
+/** Runs `fn` with `moduleKey` of the lab tenant switched OFF, then puts the previous row back. */
+async function withLabModuleOff<T>(moduleKey: string, fn: () => Promise<T>): Promise<T> {
+  const tenantId = tenantIds.lab;
+  const [previous] = await adminSql<{ enabled: boolean }[]>`
+    select enabled from public.tenant_modules
+     where tenant_id = ${tenantId}::uuid and module_key = ${moduleKey}`;
+  await adminSql`
+    insert into public.tenant_modules (tenant_id, module_key, enabled)
+    values (${tenantId}::uuid, ${moduleKey}, false)
+    on conflict (tenant_id, module_key) do update set enabled = false, updated_at = now()`;
+  moduleFlags.invalidate(tenantId);
+  try {
+    return await fn();
+  } finally {
+    if (previous) {
+      await adminSql`
+        update public.tenant_modules set enabled = ${previous.enabled}, updated_at = now()
+         where tenant_id = ${tenantId}::uuid and module_key = ${moduleKey}`;
+    } else {
+      await adminSql`
+        delete from public.tenant_modules
+         where tenant_id = ${tenantId}::uuid and module_key = ${moduleKey}`;
+    }
+    moduleFlags.invalidate(tenantId);
+  }
+}
+
+describe('a Short on every other read of a post (VID-25; D-989, D-999)', () => {
+  it('21. the caption search, the pin, the author grid and the community feed all carry the Short, and none shows the library uuid', async () => {
+    const term = `${CAPTION}procura zq${Date.now().toString(36)}`;
+    const created = await call('POST', '/v1/communities', tokens.labAdmin, {
+      name: `${CAPTION}todas`,
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    const communityId = ((await created.json()) as { id: string }).id;
+    const short = await published(vid('all1'), { caption: term });
+    const inCommunity = await published(vid('all2'), {
+      caption: `${CAPTION}na comunidade`,
+      communityId,
+    });
+    const [library] = await adminSql<{ id: string }[]>`
+      select id::text as id from public.youtube_videos
+       where tenant_id = ${tenantIds.lab}::uuid and video_id = ${vid('all1')}`;
+    const libraryIds = (
+      await adminSql<{ id: string }[]>`
+        select id::text as id from public.youtube_videos
+         where tenant_id = ${tenantIds.lab}::uuid and video_id like 'v06%'`
+    ).map((row) => row.id);
+    expect(library?.id).toBeTruthy();
+
+    const answers: unknown[] = [short, inCommunity];
+
+    // The search finds the Short by its caption, as every role that sees the feed.
+    for (const token of [tokens.labMember, tokens.labAdmin]) {
+      const res = await call('GET', `/v1/feed?q=${encodeURIComponent(term)}`, token);
+      expect(res.status, await res.clone().text()).toBe(200);
+      const page = (await res.json()) as FeedPage;
+      answers.push(page);
+      const hit = page.items.find((item) => item.id === short.id);
+      expect(hit?.mediaKind).toBe('youtube');
+      expect(hit?.youtube).toEqual({ videoId: vid('all1') });
+    }
+
+    // The by-id read.
+    const byId = await call('GET', `/v1/feed/posts/${short.id}`, tokens.labMember);
+    expect(byId.status).toBe(200);
+    const byIdBody = (await byId.json()) as FeedPost;
+    answers.push(byIdBody);
+    expect(byIdBody.youtube).toEqual({ videoId: vid('all1') });
+
+    // The author pins it: it heads page 1 of the author's own grid with pinned true and the youtube object.
+    const pin = await call('PUT', `/v1/feed/posts/${short.id}/pin`, tokens.labAdmin);
+    expect(pin.status, await pin.clone().text()).toBe(200);
+    const grid = await call(
+      'GET',
+      `/v1/feed?authorId=${short.author.membershipId}&limit=24`,
+      tokens.labAdmin,
+    );
+    expect(grid.status, await grid.clone().text()).toBe(200);
+    const gridPage = (await grid.json()) as FeedPage;
+    answers.push(gridPage);
+    expect(gridPage.items[0]?.id).toBe(short.id);
+    expect(gridPage.items[0]?.pinned).toBe(true);
+    expect(gridPage.items[0]?.youtube).toEqual({ videoId: vid('all1') });
+    expect(gridPage.items.find((item) => item.id === inCommunity.id)?.pinned).toBeUndefined();
+    const unpin = await call('DELETE', `/v1/feed/posts/${short.id}/pin`, tokens.labAdmin);
+    expect(unpin.status, await unpin.clone().text()).toBe(200);
+
+    // The community's own feed.
+    const community = await call('GET', `/v1/feed?communityId=${communityId}`, tokens.labMember);
+    expect(community.status).toBe(200);
+    const communityPage = (await community.json()) as FeedPage;
+    answers.push(communityPage);
+    expect(communityPage.items.map((item) => item.id)).toEqual([inCommunity.id]);
+    expect(communityPage.items[0]?.youtube).toEqual({ videoId: vid('all2') });
+
+    // Explorar lists the member posts of the people the caller follows: a Short is an organization post, never there.
+    const restoreSocial = await withSocialEnabled('lab');
+    try {
+      const explorar = await call('GET', '/v1/feed?scope=explorar&limit=25', tokens.labAdmin);
+      expect(explorar.status, await explorar.clone().text()).toBe(200);
+      const explorarPage = (await explorar.json()) as FeedPage;
+      answers.push(explorarPage);
+      expect(explorarPage.items.some((item) => item.id === short.id)).toBe(false);
+    } finally {
+      await restoreSocial();
+    }
+
+    // No answer of any read carries the library row's uuid (the video id is the only public handle).
+    const seen = new Set(answers.flatMap((answer) => scalars(answer)));
+    for (const id of libraryIds) expect(seen.has(id), `library id ${id} leaked`).toBe(false);
+  });
+
+  it('22. a Short already published stays readable as a post while the videos module is off', async () => {
+    const short = await published(vid('off1'), { caption: `${CAPTION}continua` });
+    await withLabModuleOff('videos', async () => {
+      const res = await call('GET', `/v1/feed/posts/${short.id}`, tokens.labMember);
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect(((await res.json()) as FeedPost).youtube).toEqual({ videoId: vid('off1') });
+      const list = await walk('/v1/feed?limit=25', tokens.labMember);
+      expect(list.some((item) => item.id === short.id)).toBe(true);
+    });
+  });
+});
+
+describe('POST /v1/feed/posts/youtube: the guards (VID-14, VID-25; D-989)', () => {
+  it('23. no token is 401, a member and a support user are 403 even with an invalid body', async () => {
+    const before = await adminSql<{ n: string }[]>`
+      select count(*)::text as n from public.feed_posts where media_kind = 'youtube'`;
+    expect((await publish(null, { videoId: vid('g1') })).status).toBe(401);
+    for (const token of [tokens.labMember, tokens.labSupport]) {
+      const refused = await publish(token, { videoId: 'not-an-id', mediaKind: 'video' });
+      expect(refused.status, await refused.clone().text()).toBe(403);
+      const valid = await publish(token, { videoId: vid('g1') });
+      expect(valid.status).toBe(403);
+    }
+    expect(youtube.state.calls.length).toBe(0);
+    expect(await libraryRows(vid('g1'))).toBe(0);
+    const [after] = await adminSql<{ n: string }[]>`
+      select count(*)::text as n from public.feed_posts where media_kind = 'youtube'`;
+    expect(after?.n).toBe(before[0]?.n);
+  });
+
+  it('24. the admin of a tenant with videos off gets 404 MODULE_DISABLED and nothing is written', async () => {
+    await withLabModuleOff('videos', async () => {
+      const res = await publish(tokens.labAdmin, { videoId: vid('g2') });
+      expect(res.status).toBe(404);
+      expect((await envelope(res)).code).toBe('MODULE_DISABLED');
+    });
+    expect(youtube.state.calls.length).toBe(0);
+    expect(await libraryRows(vid('g2'))).toBe(0);
+    expect((await publish(tokens.labAdmin, { videoId: vid('g2') })).status).toBe(201);
+  });
+
+  it('25. with the feed module off the route is 404 MODULE_DISABLED too', async () => {
+    await withLabModuleOff('feed', async () => {
+      const res = await publish(tokens.labAdmin, { videoId: vid('g3') });
+      expect(res.status).toBe(404);
+      expect((await envelope(res)).code).toBe('MODULE_DISABLED');
+    });
+    expect(await libraryRows(vid('g3'))).toBe(0);
+  });
+
+  it('26. the demo admin on the lab host is TENANT_HOST_MISMATCH, beside the lab admin 201', async () => {
+    const mismatch = await publish(tokens.demoAdmin, { videoId: vid('g4') }, HOSTS.lab);
+    expect(mismatch.status).toBe(403);
+    expect((await envelope(mismatch)).code).toBe('TENANT_HOST_MISMATCH');
+    expect(await libraryRows(vid('g4'))).toBe(0);
+    expect(await libraryRows(vid('g4'), 'demo')).toBe(0);
+    const control = await publish(tokens.labAdmin, { videoId: vid('g4') });
+    expect(control.status, await control.clone().text()).toBe(201);
   });
 });
