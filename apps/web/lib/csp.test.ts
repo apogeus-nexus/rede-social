@@ -149,7 +149,7 @@ describe('cspFor — the host project origin (09.2-17)', () => {
     expect(policy).not.toContain('127.0.0.1');
     expect(policy).not.toContain('supabase');
     expect(directive(policy, 'img-src')).toBe(
-      "img-src 'self' data: blob: https://*.mux.com https://*.litix.io",
+      "img-src 'self' data: blob: https://*.mux.com https://*.litix.io https://i.ytimg.com",
     );
   });
 
@@ -164,6 +164,46 @@ describe('cspFor — the host project origin (09.2-17)', () => {
     expect(() =>
       cspFor('n', { https: true, mode: 'enforce', supabaseOrigin: 'https://a.com; script-src *' }),
     ).toThrow();
+  });
+});
+
+/**
+ * 12.12-09 (VID-12, UI-D-1052, T-12.12-50): the cover host is the exact token, last in `img-src`, and
+ * nowhere else.
+ */
+describe('cspFor — the YouTube cover host (12.12-09)', () => {
+  const tokens = (policy: string, name: string) => (directive(policy, name) ?? '').split(' ');
+  const policy = cspFor('n', { https: true, mode: 'enforce' });
+
+  it('lists https://i.ytimg.com in img-src after the Mux hosts, once, and with no wildcard', () => {
+    const img = tokens(policy, 'img-src');
+    expect(img.filter((token) => token === 'https://i.ytimg.com')).toHaveLength(1);
+    expect(img.indexOf('https://i.ytimg.com')).toBeGreaterThan(img.indexOf('https://*.mux.com'));
+    expect(img.indexOf('https://i.ytimg.com')).toBeGreaterThan(img.indexOf('https://*.litix.io'));
+    expect(img.at(-1)).toBe('https://i.ytimg.com');
+    expect(policy).not.toMatch(/\*\.ytimg/);
+  });
+
+  it('keeps look-alike hosts and wildcards out', () => {
+    const img = tokens(policy, 'img-src');
+    for (const bad of [
+      'https://i.ytimg.com.example',
+      'https://i.ytimg.co',
+      'https://*.ytimg.com',
+      'https://*',
+    ]) {
+      expect(img).not.toContain(bad);
+    }
+  });
+
+  it('changes no other directive', () => {
+    for (const name of ['default-src', 'script-src', 'media-src', 'connect-src', 'frame-src']) {
+      expect(directive(policy, name) ?? '').not.toContain('ytimg');
+    }
+  });
+
+  it('is byte-identical across two calls with the same input', () => {
+    expect(cspFor('n', { https: true, mode: 'enforce' })).toBe(policy);
   });
 });
 

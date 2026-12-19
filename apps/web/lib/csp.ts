@@ -22,6 +22,10 @@ import { getSupabaseCoordinates } from '@/lib/supabase-coordinates';
  *   event page's keyless Google Maps embed (`EventLocationMap`, the 2026-10-06 reversal of D-203):
  *   its `maps.google.com/maps?…&output=embed` answers a 301 to `www.google.com/maps/embed`, and a
  *   frame's redirect hop is checked against `frame-src` too, so both are named, each on its path.
+ * - `img-src` also names the exact YouTube cover host `https://i.ytimg.com` (Phase 12.12 plan 09, VID-12,
+ *   UI-D-1052): no wildcard, nothing else of YouTube's. The privacy-host frame is already in `frame-src`,
+ *   and the lazy IFrame API helper script is admitted by `'strict-dynamic'` because a nonced module
+ *   creates it.
  * - The tenant's title font (`look.titleFont`, `lib/title-font.ts`) is one Google Fonts stylesheet
  *   (`style-src`) whose files come from Google's font host (`font-src`); nothing else of Google's.
  *   Both hosts are in `connect-src` too: this same header is the service worker's own policy, and
@@ -95,7 +99,7 @@ export function cspFor(
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'unsafe-inline' ${GOOGLE_FONTS_CSS}`,
-    `img-src ${sources("'self'", 'data:', 'blob:', supabaseHttp, 'https://*.mux.com', 'https://*.litix.io')}`,
+    `img-src ${sources("'self'", 'data:', 'blob:', supabaseHttp, 'https://*.mux.com', 'https://*.litix.io', 'https://i.ytimg.com')}`,
     `media-src ${sources("'self'", 'blob:', supabaseHttp, 'https://*.mux.com')}`,
     `connect-src ${sources("'self'", supabaseHttp, supabaseWs, 'https://*.mux.com', 'https://*.litix.io', 'https://storage.googleapis.com', GOOGLE_FONTS_CSS, GOOGLE_FONTS_FILES)}`,
     "worker-src 'self' blob:",

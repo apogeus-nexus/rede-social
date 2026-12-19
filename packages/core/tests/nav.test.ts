@@ -4,6 +4,7 @@ import {
   GraduationCap,
   LayoutGrid,
   Megaphone,
+  MonitorPlay,
   PackageCheck,
   Radio,
   Route,
@@ -755,6 +756,9 @@ describe('iconFor (serialisable icon names → lucide components)', () => {
     // The host's Ferramentas tab: its own glyph, never the neutral fallback.
     expect(iconFor('wrench')).toBe(Wrench);
     expect(iconFor('wrench')).not.toBe(LayoutGrid);
+    // 12.12-09 (UI-D-1008): the Vídeos module's glyph, never the neutral fallback.
+    expect(iconFor('monitor-play')).toBe(MonitorPlay);
+    expect(iconFor('monitor-play')).not.toBe(iconFor('unknown-name'));
     expect(iconFor('unknown-icon')).toBe(LayoutGrid);
     expect(iconFor('nope')).toBe(LayoutGrid);
     expect(() => iconFor('')).not.toThrow();

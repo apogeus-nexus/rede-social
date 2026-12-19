@@ -1,0 +1,25 @@
+{
+  "videos": {
+    "player": {
+      "unavailable": {
+        "title": "Vídeo indisponível no YouTube",
+        "body": "Ele foi removido, ficou privado ou não pode ser exibido aqui.",
+        "retry": "Tentar de novo"
+      },
+      "pill": {
+        "unavailable": "Indisponível no YouTube"
+      },
+      "offline": {
+        "title": "Sem conexão",
+        "retry": "Tentar de novo"
+      },
+      "facade": {
+        "play": "Reproduzir {title}",
+        "playShort": "Reproduzir Short"
+      },
+      "badge": {
+        "short": "Short"
+      }
+    }
+  }
+}

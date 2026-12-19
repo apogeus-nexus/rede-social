@@ -23,6 +23,7 @@ import {
   Megaphone,
   Menu,
   MessageCircle,
+  MonitorPlay,
   Moon,
   PackageCheck,
   Palette,
@@ -662,6 +663,8 @@ const ICONS: Record<string, LucideIcon> = {
   'package-check': PackageCheck,
   // The host's Ferramentas tab.
   wrench: Wrench,
+  // 12.12-09 (UI-D-1008): the Vídeos module's glyph, for a manifest entry or a settings row.
+  'monitor-play': MonitorPlay,
 };
 
 export function iconFor(name: string): LucideIcon {
