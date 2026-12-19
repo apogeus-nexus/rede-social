@@ -8,6 +8,7 @@ import {
   readOembed,
 } from '../server/youtube/oembed';
 import { readYouTubeLink } from '../server/youtube/reader';
+import { probeShort, suggestKind } from '../server/youtube/shorts';
 
 /**
  * 12.12-03 task 1 (VID-09, VID-11 status mapping; D-988, D-1000): the pasted link becomes a read answer through ONE
@@ -23,8 +24,21 @@ const TENANT_B = '22222222-2222-4222-8222-222222222222';
 const answer = (status: number, body?: unknown): Response =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
 
-const okFetch = (body: unknown = { title: 'Aula 1', author_name: 'Canal' }) =>
-  vi.fn(async () => answer(200, body));
+/**
+ * The network of one read: the oEmbed GET answers `body`; the Short probe (a HEAD) answers `probe`, by default a 429, which
+ * is the "no signal" answer, so a case that is not about the suggestion sees `long` with no certainty.
+ */
+const okFetch = (
+  body: unknown = { title: 'Aula 1', author_name: 'Canal' },
+  probe: () => Response | Promise<Response> = () => answer(429),
+) =>
+  vi.fn(async (_url: string | URL | Request, init?: RequestInit) =>
+    init?.method === 'HEAD' ? probe() : answer(200, body),
+  );
+
+/** The calls that went to the oEmbed host (the probe is a separate request to another path). */
+const oembedCalls = (fetchImpl: { mock: { calls: unknown[][] } }) =>
+  fetchImpl.mock.calls.filter((call) => String(call[0]).startsWith(OEMBED_ENDPOINT));
 
 /** A fresh limiter with a frozen clock, so one tick is one tick. */
 const freshLimiter = () => createAttemptLimiter({ max: 30, windowMs: 600_000, now: () => 1 });
@@ -82,8 +96,8 @@ describe('one valid link, one request on the constant host', () => {
     const fetchImpl = okFetch();
     // The pasted text carries extra parameters and a timestamp: none of it may reach the request.
     await read(`  https://youtu.be/${ID}?si=TRACKING&t=42  `, fetchImpl as unknown as typeof fetch);
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(oembedCalls(fetchImpl)).toHaveLength(1);
+    const [url, init] = oembedCalls(fetchImpl)[0] as unknown as [string, RequestInit];
     expect(url.startsWith(`${OEMBED_ENDPOINT}?`)).toBe(true);
     const parsed = new URL(url);
     expect(parsed.origin + parsed.pathname).toBe(OEMBED_ENDPOINT);
@@ -147,14 +161,14 @@ describe('the status mapping (D-1000, VID-11)', () => {
   });
 
   it.each([403, 429, 500, 301])('a %i answer is a normal answer with no title', async (status) => {
-    const fetchImpl = vi.fn(async () => answer(status));
+    const fetchImpl = vi.fn(async (_url: string) => answer(status));
     const result = await read(WATCH, fetchImpl as unknown as typeof fetch);
     expect(result.titleUnavailable).toBe(true);
     expect(result.title).toBeUndefined();
     expect(result.channelName).toBeUndefined();
     expect(result.videoId).toBe(ID);
     // Nothing is followed: a redirect is one request, not two.
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(oembedCalls(fetchImpl)).toHaveLength(1);
   });
 
   it('a rejected fetch and a timeout answer the could-not-read shape', async () => {
@@ -263,7 +277,7 @@ describe('the outbound read limiter (VID-09, EDGE-VID-09 concurrency)', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(429);
     expect(error.code).toBe('RATE_LIMITED');
-    expect(fetchImpl).toHaveBeenCalledTimes(30);
+    expect(oembedCalls(fetchImpl)).toHaveLength(30);
   });
 
   it('a second tenant has its own bucket', async () => {
@@ -274,5 +288,174 @@ describe('the outbound read limiter (VID-09, EDGE-VID-09 concurrency)', () => {
     await refusal(readYouTubeLink({ tenantId: TENANT_A }, WATCH, deps));
     const other = await readYouTubeLink({ tenantId: TENANT_B }, WATCH, deps);
     expect(other.videoId).toBe(ID);
+  });
+});
+
+/**
+ * 12.12-03 task 2 (VID-10; D-990): the suggested kind follows three rules in order: (a) a pasted `/shorts/` path,
+ * certainty `url`; (b) ONE `HEAD` on `/shorts/{id}` that is never followed, 200 is a Short and a 3xx to `/watch?v=` is a
+ * long video, certainty `probe`; (c) anything else is `long` with certainty `none` (a consent page, a 429, a timeout, a
+ * missing header). The admin always confirms the kind; the probe is advisory upstream behaviour (EDGE-VID-10).
+ */
+const SHORTS_URL = `https://www.youtube.com/shorts/${ID}`;
+const probeCalls = (fetchImpl: { mock: { calls: unknown[][] } }) =>
+  fetchImpl.mock.calls.filter((call) => (call[1] as RequestInit | undefined)?.method === 'HEAD');
+
+const redirect = (status: number, location?: string): Response =>
+  new Response(null, { status, ...(location ? { headers: { location } } : {}) });
+
+describe('the Short suggestion, rule (a): the pasted path', () => {
+  it('a pasted /shorts/ link answers short with certainty url and makes no probe request', async () => {
+    const fetchImpl = okFetch();
+    const result = await read(SHORTS_URL, fetchImpl as unknown as typeof fetch);
+    expect(result.suggestedKind).toBe('short');
+    expect(result.certainty).toBe('url');
+    expect(probeCalls(fetchImpl)).toHaveLength(0);
+    expect(oembedCalls(fetchImpl)).toHaveLength(1);
+  });
+});
+
+describe('the Short suggestion, rule (b): one HEAD that is never followed', () => {
+  it('a probe answering 200 means short, certainty probe', async () => {
+    const fetchImpl = okFetch(undefined, () => answer(200));
+    const result = await read(WATCH, fetchImpl as unknown as typeof fetch);
+    expect(result.suggestedKind).toBe('short');
+    expect(result.certainty).toBe('probe');
+  });
+
+  it('a probe answering 303 with a Location holding /watch?v= means long, certainty probe', async () => {
+    const fetchImpl = okFetch(undefined, () => redirect(303, WATCH));
+    const result = await read(WATCH, fetchImpl as unknown as typeof fetch);
+    expect(result.suggestedKind).toBe('long');
+    expect(result.certainty).toBe('probe');
+  });
+
+  it('the probe URL is always /shorts/{id} of the validated id, whatever form was pasted', async () => {
+    for (const pasted of [
+      WATCH,
+      `https://youtu.be/${ID}?t=9`,
+      `https://www.youtube.com/embed/${ID}`,
+    ]) {
+      const fetchImpl = okFetch(undefined, () => redirect(303, WATCH));
+      await read(pasted, fetchImpl as unknown as typeof fetch);
+      const probes = probeCalls(fetchImpl);
+      expect(probes).toHaveLength(1);
+      expect(probes[0]?.[0]).toBe(SHORTS_URL);
+    }
+  });
+
+  it('the probe is a HEAD with redirect manual, a signal, on the constant host, and the Location is never fetched', async () => {
+    const fetchImpl = okFetch(undefined, () =>
+      redirect(303, 'https://evil.example/watch?v=AAAAAAAAAAA'),
+    );
+    const result = await read(WATCH, fetchImpl as unknown as typeof fetch);
+    const [url, init] = probeCalls(fetchImpl)[0] as unknown as [string, RequestInit];
+    expect(init.method).toBe('HEAD');
+    expect(init.redirect).toBe('manual');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(url).toBe(SHORTS_URL);
+    // Two requests in all, both to the constant host; the Location value was only read as a string.
+    expect(fetchImpl.mock.calls).toHaveLength(2);
+    for (const call of fetchImpl.mock.calls) {
+      expect(String(call[0]).startsWith('https://www.youtube.com/')).toBe(true);
+    }
+    expect(result.suggestedKind).toBe('long');
+  });
+
+  it('the probe consumes no second limiter attempt: a read is one attempt', async () => {
+    const limiter = freshLimiter();
+    const consume = vi.spyOn(limiter, 'consume');
+    await readYouTubeLink({ tenantId: TENANT_A }, WATCH, {
+      fetchImpl: okFetch(undefined, () => answer(200)) as unknown as typeof fetch,
+      limiter,
+    });
+    expect(consume).toHaveBeenCalledTimes(1);
+  });
+
+  it('neither request fails the other', async () => {
+    const probeRejects = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'HEAD') throw new TypeError('fetch failed');
+      return answer(200, { title: 'Aula 1', author_name: 'Canal' });
+    });
+    const withTitle = await read(WATCH, probeRejects as unknown as typeof fetch);
+    expect(withTitle.title).toBe('Aula 1');
+    expect(withTitle.suggestedKind).toBe('long');
+    expect(withTitle.certainty).toBe('none');
+
+    const oembedRejects = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'HEAD') throw new TypeError('fetch failed');
+      return answer(200);
+    });
+    const withShort = await read(WATCH, oembedRejects as unknown as typeof fetch);
+    expect(withShort.titleUnavailable).toBe(true);
+    expect(withShort.suggestedKind).toBe('short');
+    expect(withShort.certainty).toBe('probe');
+  });
+});
+
+describe('the Short suggestion, rule (c): anything else is long with no certainty', () => {
+  const unexpected: Array<[string, () => Response | Promise<Response>]> = [
+    ['a 429', () => answer(429)],
+    ['a 500', () => answer(500)],
+    [
+      'a 302 to a consent page',
+      () =>
+        redirect(
+          302,
+          'https://consent.youtube.com/m?continue=https%3A%2F%2Fwww.youtube.com%2Fshorts%2F',
+        ),
+    ],
+    ['a 303 with no Location header', () => redirect(303)],
+    ['a 404', () => answer(404)],
+    [
+      'a timeout',
+      () => {
+        throw new DOMException('The operation timed out', 'TimeoutError');
+      },
+    ],
+    [
+      'a network error',
+      () => {
+        throw new TypeError('fetch failed');
+      },
+    ],
+  ];
+
+  it.each(unexpected)('%s answers long, certainty none', async (_label, probe) => {
+    const fetchImpl = okFetch(undefined, probe);
+    const result = await read(WATCH, fetchImpl as unknown as typeof fetch);
+    expect(result.suggestedKind).toBe('long');
+    expect(result.certainty).toBe('none');
+  });
+});
+
+describe('suggestKind and probeShort on their own', () => {
+  it('the three rules in order', () => {
+    expect(suggestKind({ pathIsShorts: true, probe: { kind: 'long' } })).toEqual({
+      kind: 'short',
+      certainty: 'url',
+    });
+    expect(suggestKind({ pathIsShorts: false, probe: { kind: 'short' } })).toEqual({
+      kind: 'short',
+      certainty: 'probe',
+    });
+    expect(suggestKind({ pathIsShorts: false, probe: { kind: 'long' } })).toEqual({
+      kind: 'long',
+      certainty: 'probe',
+    });
+    expect(suggestKind({ pathIsShorts: false, probe: { kind: 'unknown' } })).toEqual({
+      kind: 'long',
+      certainty: 'none',
+    });
+  });
+
+  it('probeShort re-checks the id and makes no request for a bad one', async () => {
+    const fetchImpl = vi.fn();
+    for (const bad of ['', 'short', 'dQw4w9WgXc/', `${ID}x`]) {
+      expect(await probeShort(bad, fetchImpl as unknown as typeof fetch)).toEqual({
+        kind: 'unknown',
+      });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
