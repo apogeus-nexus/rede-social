@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "12.12"
 current_phase_name: Vídeos do canal do YouTube do cliente
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 12.12-01-PLAN.md
-last_updated: "2026-12-19T11:26:09.462Z"
+stopped_at: Completed 12.12-09-PLAN.md
+last_updated: "2026-12-19T11:39:20.275Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 12.12 execution started
-state_head: 8be17a7ee0f3fb800e39948494d1a454ca4af5c0
+state_head: 4391af712df92c916e5e7a98b83d48f4854f8c24
 progress:
   total_phases: 43
   completed_phases: 0
   total_plans: 618
-  completed_plans: 575
+  completed_plans: 576
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.12 (Vídeos do canal do YouTube do cliente) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 16
-Plan: 2 of 16
+Plan: 3 of 16
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 12.12 execution started
 
@@ -474,6 +474,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.11 P07 | 6 min | 3 tasks | 16 files |
 | Phase 12.11 P08 | 5 min | 3 tasks | 11 files |
 | Phase 12.12 P01 | 9 min | 3 tasks | 29 files |
+| Phase 12.12 P09 | 10 min | 3 tasks | 20 files |
 
 ## Accumulated Context
 
@@ -1342,6 +1343,7 @@ Recent decisions affecting current work:
 - [Phase 12.11]: Plan 07: the event form compares the featured switch with the stored value it tracks, so a retry after a failed ticket write can send featured false.
 - [Phase 12.11]: 12.11-08: the featured carousel tells keyboard focus from a tap with :focus-visible and reads reduced motion with useSyncExternalStore; pill and tag are shared through EventCoverMarks
 - [Phase 12.12]: 12.12-01: videos stays out of REAL_TENANT_DEFAULT_MODULES until plan 02's migration widens tenant_modules_key_chk; read body key is url; a youtube post degrades to no media in the web until plan 10
+- [Phase 12.12]: 12.12-09: embed-mode YouTubePlayer stays outside the one-frame registry (only facades claim the slot); the viewer's Tentar de novo is offered once in total — two embeds on one page must both attach; plan test 8 reads one retry
 
 ### Pending Todos
 
@@ -1500,6 +1502,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-19T11:26:09.050Z
-Stopped at: Completed 12.12-01-PLAN.md
+Last session: 2026-12-19T11:39:19.859Z
+Stopped at: Completed 12.12-09-PLAN.md
 Resume file: None

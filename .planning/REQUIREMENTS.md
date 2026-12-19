@@ -771,7 +771,7 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [ ] **VID-09**: `POST /v1/videos/manage/youtube/read` validates the id with `parseYouTubeVideoId` before any request and before the limiter, builds the oEmbed URL itself on a constant host, and answers the title, the channel name, the suggested kind with its certainty, "already imported" and a closed refusal reason *(D-988, D-990)*
 - [ ] **VID-10**: the suggested kind is `short` when the pasted path is `/shorts/`, else `short` when a no-redirect `HEAD` of `/shorts/{id}` answers 200, else `long`; any other answer yields `long` with no certainty and the admin always confirms *(D-990)*
 - [ ] **VID-11**: a video's availability is re-read from oEmbed at import, at every edit save, on "Verificar de novo" and on a member's player error (`POST /v1/videos/recheck` with an id, a 5-minute cooldown), and the stored flag changes only from the server's own oEmbed answer *(D-1000)*
-- [ ] **VID-12**: every cover URL is built from the stored id on `i.ytimg.com`, and `img-src` in `apps/web/lib/csp.ts` lists exactly that host *(D-1000, UI-D-1052)*
+- [x] **VID-12**: every cover URL is built from the stored id on `i.ytimg.com`, and `img-src` in `apps/web/lib/csp.ts` lists exactly that host *(D-1000, UI-D-1052)*
 - [ ] **VID-13**: `POST /v1/videos/manage` imports a long video with title, description and destinations, and refuses a second live row of the same video with `already_imported` *(D-992, D-998)*
 - [ ] **VID-14**: `POST /v1/feed/posts/youtube` creates a Short, in one transaction, as the library row and a `feed_posts` row (`media_kind = 'youtube'`, caption, optional community, `visibility = 'tenant'`) through the feed service *(D-999)*
 - [ ] **VID-15**: a member (even with `social` effective) and a support user get 403 on every import, edit, destination, recheck-as-admin and remove route *(D-989)*
@@ -787,8 +787,8 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [ ] **VID-25**: a Short renders without error wherever a video post renders (feed card, post page, Reels, search, the profile grid tile, pins, the notification, the share, the admin edit and delete), and an unknown `mediaKind` degrades to a post without media instead of crashing *(D-999)*
 - [ ] **VID-26**: `GET /v1/feed?media=video` returns ready hosted videos and Shorts in one newest-first keyset order, served by an index proven by an EXPLAIN assertion in pgTAP *(D-999)*
 - [ ] **VID-27**: Reels plays a Short in an iframe with nothing drawn in front of the YouTube player, starting muted, looping, with one iframe mounted at a time, and the page's own bar, rail and gestures kept outside the player *(D-999, D-1002)*
-- [ ] **VID-28**: `YouTubePlayer` builds the iframe address only from an id that passed the pattern, on `youtube-nocookie.com`, mounts on tap in feed cards and event blocks, loads the IFrame API lazily and maps `onError` 2, 5, 100, 101 and 150 as specified *(D-1000, UI-D-1019..UI-D-1026)*
-- [ ] **VID-29**: one `VideoUnavailable` component renders "Vídeo indisponível no YouTube" in three sizes and never shows a raw YouTube message *(D-1000, UI-D-1022)*
+- [x] **VID-28**: `YouTubePlayer` builds the iframe address only from an id that passed the pattern, on `youtube-nocookie.com`, mounts on tap in feed cards and event blocks, loads the IFrame API lazily and maps `onError` 2, 5, 100, 101 and 150 as specified *(D-1000, UI-D-1019..UI-D-1026)*
+- [x] **VID-29**: one `VideoUnavailable` component renders "Vídeo indisponível no YouTube" in three sizes and never shows a raw YouTube message *(D-1000, UI-D-1022)*
 - [ ] **VID-30**: the pills row (Tudo, Cursos, Vídeos, Eventos, Lives) renders on `/inicio` only, per module flag and permission, is absent when only Tudo remains, and does not shift the first post *(D-996, UI-D-1006..UI-D-1010)*
 - [ ] **VID-31**: the featured video card renders the one featured long video, with the unavailable variant, and takes no space when none is featured *(D-997, UI-D-1011..UI-D-1013)*
 - [ ] **VID-32**: `/videos` and `/videos/{id}` render the Section with loading, empty, error and offline states and answer not-found while the module is off *(D-995, UI-D-1014..UI-D-1021)*
@@ -1752,7 +1752,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-09 | Phase 12.12 (plans 03, 04) | Pending |
 | VID-10 | Phase 12.12 (plan 03) | Pending |
 | VID-11 | Phase 12.12 (plans 03, 04) | Pending |
-| VID-12 | Phase 12.12 (plan 09) | Pending |
+| VID-12 | Phase 12.12 (plan 09) | Complete |
 | VID-13 | Phase 12.12 (plan 05) | Pending |
 | VID-14 | Phase 12.12 (plan 06) | Pending |
 | VID-15 | Phase 12.12 (plan 04) | Pending |
@@ -1768,8 +1768,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-25 | Phase 12.12 (plans 06, 10) | Pending |
 | VID-26 | Phase 12.12 (plan 06) | Pending |
 | VID-27 | Phase 12.12 (plan 15) | Pending |
-| VID-28 | Phase 12.12 (plan 09) | Pending |
-| VID-29 | Phase 12.12 (plan 09) | Pending |
+| VID-28 | Phase 12.12 (plan 09) | Complete |
+| VID-29 | Phase 12.12 (plan 09) | Complete |
 | VID-30 | Phase 12.12 (plan 14) | Pending |
 | VID-31 | Phase 12.12 (plan 14) | Pending |
 | VID-32 | Phase 12.12 (plan 10) | Pending |
