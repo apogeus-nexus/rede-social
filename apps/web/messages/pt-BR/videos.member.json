@@ -1,0 +1,33 @@
+{
+  "videos": {
+    "member": {
+      "title": "Vídeos",
+      "back": "Voltar",
+      "region": "Vídeos de {tenant}",
+      "card": {
+        "nameUnavailable": "{title}, indisponível no YouTube"
+      },
+      "empty": {
+        "title": "Nenhum vídeo por aqui ainda",
+        "bodyMember": "Os vídeos de {tenant} vão aparecer aqui.",
+        "bodyAdmin": "Cole o link de um vídeo do canal do YouTube da sua comunidade para mostrá-lo aos membros.",
+        "cta": "Importar do YouTube"
+      },
+      "errors": {
+        "list": "Não foi possível carregar os vídeos. Tente novamente.",
+        "offline": "Sem conexão. Conecte-se para ver os vídeos.",
+        "loadMore": "Não foi possível carregar mais vídeos.",
+        "retry": "Tentar novamente"
+      },
+      "page": {
+        "error": "Não foi possível carregar o vídeo. Tente novamente.",
+        "loading": "Carregando o vídeo",
+        "more": "Ver mais",
+        "less": "Ver menos"
+      },
+      "shortEdit": {
+        "note": "O vídeo do YouTube não pode ser trocado aqui. Para usar outro, publique de novo."
+      }
+    }
+  }
+}
