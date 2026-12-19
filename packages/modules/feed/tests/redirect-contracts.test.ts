@@ -221,6 +221,8 @@ describe('feedPostSchema.redirect (REDIR-16, REDIR-31, REDIR-32; D-982)', () => 
         'redirectDraft',
         'removal',
         'viewerLiked',
+        // 12.12-01 (D-999): the optional YouTube object of a `youtube` post.
+        'youtube',
       ].sort(),
     );
   });
