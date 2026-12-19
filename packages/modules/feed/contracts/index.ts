@@ -2,6 +2,7 @@ import { POST_ACCESS } from '@rede-social/contracts/access';
 import { MEDIA_STATUSES } from '@rede-social/contracts/media';
 import { commentRemovalSchema } from '@rede-social/contracts/moderation';
 import { redirectPostInputSchema } from '@rede-social/contracts/redirect-button';
+import { YOUTUBE_VIDEO_ID_RE } from '@rede-social/contracts/youtube';
 import {
   LINK_URL_PATTERN,
   LINK_URL_TRAILING_PUNCTUATION,
@@ -207,7 +208,7 @@ export type FeedAuthorCount = z.infer<typeof feedAuthorCountSchema>;
 export const feedPinResultSchema = z.object({ pinned: z.boolean() }).strict();
 export type FeedPinResult = z.infer<typeof feedPinResultSchema>;
 
-/* ── Media on a post (FEED-01, D-53) ───────────────────────────────────────────────────────────── */
+/* ── Media on a post (FEED-01, D-53; a post carries a gallery, a video or one YouTube video, D-999) ── */
 
 /**
  * Per-post counts. They are NOT in `MEDIA_LIMITS` (which caps a single upload's bytes and mime);
@@ -775,9 +776,24 @@ export const feedPostSchema = z
     /**
      * D-53's discriminator — what `PostMedia` BRANCHES on. It is the parent's own column, not a
      * count over `media`, so a post with three attachments and no photos is still `'none'` and
-     * renders no media frame at all.
+     * renders no media frame at all. A post carries a gallery, a video or one YouTube video (D-53
+     * extended by D-999, Phase 12.12): `'youtube'` is a Short published as a post.
      */
-    mediaKind: z.enum(['none', 'gallery', 'video']),
+    mediaKind: z.enum(['none', 'gallery', 'video', 'youtube']),
+    /**
+     * 12.12-01 (D-999, VID-08): the YouTube video of a `'youtube'` post, only its id (a frame is built
+     * by our code from an id that passed the shared rule, never from admin text) and `unavailable: true`
+     * once the video can no longer be played. OPTIONAL ON PURPOSE (the 08.2 Pitfall 10 rule): the schema
+     * is `.strict()` and the web parses with it, so no key becomes required; a web that ships before the
+     * API, or an API older than the web, simply never meets it.
+     */
+    youtube: z
+      .object({
+        videoId: z.string().regex(YOUTUBE_VIDEO_ID_RE),
+        unavailable: z.literal(true).optional(),
+      })
+      .strict()
+      .optional(),
     /** Images/video first in `position` order, then the attachments in their own `position` order. */
     media: z.array(postMediaSchema),
     /**

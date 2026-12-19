@@ -120,7 +120,9 @@ function postMediaView(post: FeedPost, tf: Translator): PostCardMediaView {
   const video = post.media.find((item) => item.kind === 'video');
 
   return {
-    mediaKind: post.mediaKind,
+    // 12.12-01 (D-999): a `youtube` post (a Short) shows NO media here until plan 10 draws its frame, so it
+    // degrades to a text post instead of throwing on a kind the card's prop type does not know.
+    mediaKind: post.mediaKind === 'youtube' ? 'none' : post.mediaKind,
     images: images.map(
       (item, index): PostMediaImage => ({
         assetId: item.assetId,
