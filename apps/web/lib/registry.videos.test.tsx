@@ -1,5 +1,6 @@
 import type { Bootstrap } from '@rede-social/contracts';
 import { isValidElement, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 /**
@@ -272,5 +273,55 @@ describe('the Início featured video slot (D-997, UI-D-1011, UI-D-1012)', () => 
       ['videos:1', 8],
     ]);
     expect(isValidElement(mine[1]?.node)).toBe(true);
+  });
+});
+
+describe('ordering, one request and the next render (EDGE-VID-38)', () => {
+  it('15. through the real HomeSlots the row comes first under the stories, then the card, then the feed', async () => {
+    const { HomeSlots } = await import('@rede-social/core/ui');
+    facts({ hasVisible: true, featured: FEATURED });
+    const stories = { key: 'stories', home: [{ order: 5 }] };
+    const slots = await homeSlotsFor(bootstrapWith([VIDEOS_MODULE, EVENTS_MODULE, stories], []));
+    const feed = { key: 'feed:0', order: 10, node: <div data-slot="feed">feed</div> };
+
+    const html = renderToStaticMarkup(
+      <HomeSlots slots={[feed, ...[...slots].reverse()]} empty={null} />,
+    );
+    const rowAt = html.indexOf('<nav');
+    const cardAt = html.indexOf('data-featured-photo');
+    const feedAt = html.indexOf('data-slot="feed"');
+    expect(rowAt).toBeGreaterThan(-1);
+    expect(cardAt).toBeGreaterThan(rowAt);
+    expect(feedAt).toBeGreaterThan(cardAt);
+  });
+
+  it('16. both slots of one homeSlotsFor call make ONE request, and a new render makes a new one', async () => {
+    facts({ hasVisible: true, featured: FEATURED });
+    await homeSlotsFor(bootstrapWith([VIDEOS_MODULE, COURSES_MODULE]));
+    expect(homeCalls()).toHaveLength(1);
+
+    newRender();
+    await homeSlotsFor(bootstrapWith([VIDEOS_MODULE, COURSES_MODULE]));
+    expect(homeCalls()).toHaveLength(2);
+  });
+
+  it('17. a video un-featured between two page loads gives the next page no card and nothing is carried over', async () => {
+    facts({ hasVisible: true, featured: FEATURED });
+    const first = await homeSlotsFor(bootstrapWith([VIDEOS_MODULE]));
+    expect(first.find((slot) => slot.key === 'videos:1')?.node).not.toBeNull();
+
+    newRender();
+    facts({ hasVisible: true });
+    const second = await homeSlotsFor(bootstrapWith([VIDEOS_MODULE]));
+    expect(second.find((slot) => slot.key === 'videos:1')?.node).toBeNull();
+    // The Vídeos pill still opens the list, so the row stays.
+    expect(second.find((slot) => slot.key === 'videos:0')?.node).not.toBeNull();
+  });
+
+  it('18. with the module absent neither slot renders and the Videos routes are never asked', async () => {
+    facts({ hasVisible: true, featured: FEATURED });
+    const slots = await homeSlotsFor(bootstrapWith([COURSES_MODULE, EVENTS_MODULE]));
+    expect(slots.some((slot) => slot.key.startsWith('videos:'))).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
