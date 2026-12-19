@@ -1,10 +1,12 @@
+import { FEED_PERMISSIONS } from '@rede-social/module-feed/contracts';
 import { VIDEOS_PERMISSIONS } from '@rede-social/module-videos/contracts';
 import { PageHeader } from '@rede-social/ui';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { requireBootstrap } from '@/lib/bootstrap';
+import { listAllCommunities } from '@/lib/communities';
 import { getHostTenant } from '@/lib/tenant-host';
-import { importLongVideoAction, readYouTubeLinkAction } from './actions';
+import { importLongVideoAction, publishShortAction, readYouTubeLinkAction } from './actions';
 import { ImportForm } from './ImportForm';
 
 /**
@@ -25,6 +27,25 @@ export default async function ImportVideoPage() {
   if (!bootstrap.modules.some((module) => module.key === 'videos')) notFound();
   if (!bootstrap.permissions.includes(VIDEOS_PERMISSIONS.manage)) notFound();
 
+  // D-990: the Short option exists only for a viewer who may publish posts (`feed.post.create`, composed), and the
+  // community row only while the `communities` module is on AND the viewer may post in at least one community,
+  // filtered by `viewer.actions.post` exactly as the compose page does (the API re-validates the destination).
+  const canShort = bootstrap.permissions.includes(FEED_PERMISSIONS.create);
+  const communitiesOn = bootstrap.modules.some((module) => module.key === 'communities');
+  const postable =
+    canShort && communitiesOn
+      ? (await listAllCommunities()).filter((item) => item.viewer.actions.post)
+      : [];
+  const communities =
+    postable.length > 0
+      ? postable.map((item) => ({
+          id: item.id,
+          name: item.name,
+          coverAssetId: item.coverAssetId,
+          coverVariantWidths: item.coverVariantWidths,
+        }))
+      : null;
+
   const [t, ta] = await Promise.all([
     getTranslations('admin.videosImport'),
     getTranslations('admin'),
@@ -38,7 +59,13 @@ export default async function ImportVideoPage() {
         backLabel={ta('back')}
         className="md:static md:px-0"
       />
-      <ImportForm readAction={readYouTubeLinkAction} importAction={importLongVideoAction} />
+      <ImportForm
+        readAction={readYouTubeLinkAction}
+        importAction={importLongVideoAction}
+        publishAction={publishShortAction}
+        canShort={canShort}
+        communities={communities}
+      />
     </div>
   );
 }

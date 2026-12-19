@@ -43,7 +43,8 @@
         "imported": "Vídeo importado."
       },
       "errors": {
-        "import": "Não foi possível importar o vídeo. Tente novamente."
+        "import": "Não foi possível importar o vídeo. Tente novamente.",
+        "load": "Não foi possível abrir esta tela. Tente novamente."
       }
     }
   }

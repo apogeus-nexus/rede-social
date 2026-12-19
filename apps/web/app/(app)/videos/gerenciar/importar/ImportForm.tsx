@@ -1,20 +1,53 @@
 'use client';
 
 import { parseYouTubeVideoId } from '@rede-social/contracts/youtube';
-import { Button, Card, cn, Input, SectionTitle, Skeleton, useToast } from '@rede-social/ui';
+import { type CommunityPickerRow, CommunityPickerSheet } from '@rede-social/module-communities/ui';
+import { FEED_MAX_CAPTION } from '@rede-social/module-feed/contracts';
+import {
+  Button,
+  Card,
+  Input,
+  SectionTitle,
+  SegmentedControl,
+  Skeleton,
+  StatusPill,
+  useToast,
+} from '@rede-social/ui';
+import { Check, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOffline } from 'next/offline';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, useTransition } from 'react';
+import { PickerDefaultRow } from '@/components/communities/PickerDefaultRow';
+import {
+  descriptionState,
+  titleState,
+  VideoDetailsFields,
+} from '@/components/videos/manage/VideoDetailsFields';
 import { YouTubeCover } from '@/components/videos/YouTubeCover';
 import type { VideoRefusal } from '@/lib/videos-manage';
-import type { importLongVideoAction, readYouTubeLinkAction } from './actions';
+import type { importLongVideoAction, publishShortAction, readYouTubeLinkAction } from './actions';
+
+/** One community the admin may publish a Short in (the page filters by `viewer.actions.post`). */
+export type ImportCommunity = {
+  id: string;
+  name: string;
+  coverAssetId: string | null;
+  coverVariantWidths: readonly number[];
+};
 
 export interface ImportFormProps {
   readAction: typeof readYouTubeLinkAction;
   importAction: typeof importLongVideoAction;
+  publishAction: typeof publishShortAction;
+  /** The viewer holds `feed.post.create`: without it the Short option is not drawn at all. */
+  canShort: boolean;
+  /** The tenant's communities for a Short, or `null` when the `communities` module is off (no row at all). */
+  communities: readonly ImportCommunity[] | null;
 }
+
+type Kind = 'long' | 'short';
 
 /** What one read of a link left on the screen. */
 type Preview = {
@@ -22,7 +55,9 @@ type Preview = {
   title: string | null;
   channelName: string | null;
   couldNotRead: boolean;
-  duplicate: { id: string; kind: 'long' | 'short'; postId?: string } | null;
+  suggestedKind: Kind;
+  certainty: 'url' | 'probe' | 'none';
+  duplicate: { id: string; kind: Kind; postId?: string } | null;
 };
 
 /** The refusals that stop at the link card and show their own line (UI-D-1040). */
@@ -36,26 +71,32 @@ const LINK_LINES: ReadonlySet<VideoRefusal> = new Set<VideoRefusal>([
 const LINK_ID = 'video-import-link';
 const LINK_HELPER_ID = 'video-import-link-helper';
 const LINK_LINE_ID = 'video-import-link-line';
-const TITLE_ID = 'video-import-title';
-
-/** Characters of a string the way the API counts them: Unicode code points. */
-const codePoints = (value: string): number => [...value].length;
-const TITLE_MAX = 100;
+const KIND_HEADING_ID = 'video-import-kind-heading';
 
 const DESTINATIONS_SECTION_ONLY = { section: true, lessons: [], lives: [], events: [] };
 
 /**
- * The import screen (Phase 12.12 plan 11, VID-33; D-988, D-989, UI-D-1039, UI-D-1040): ONE progressive screen whose
- * cards appear only when the card above is complete. NOTHING is written until "Importar vídeo".
+ * The import screen (Phase 12.12 plan 11, VID-33; D-988, D-989, D-990, UI-D-1039 to UI-D-1042, UI-D-1045, UI-D-1038):
+ * ONE progressive screen whose cards appear only when the card above is complete. NOTHING is written until
+ * "Importar vídeo".
  *
  * Step 1 reads the link: it is checked with the shared `parseYouTubeVideoId` BEFORE any request, and the server action
- * checks it again. The preview is built only from the id the read answers (never from the typed text). A read that
- * failed for a reason that is not the video does not block: the cover from the id, the notice and an empty required
- * title. A failed write keeps every typed value.
+ * checks it again. The preview is built only from the id the read answers (or, when the read failed for a reason that
+ * is not the video, the id the SAME parser took from the link just typed); a new lookup or any edit of the link drops
+ * the previous read, so a stale id is never kept. Step 2 is the kind (the server's suggestion preselected; the Short
+ * option exists only for a viewer who may publish posts). Step 3 is the shared details fields. A failed write keeps
+ * every typed value and toasts; a duplicate raced in between is re-read to learn where "Abrir" goes.
  */
-export function ImportForm({ readAction, importAction }: ImportFormProps) {
+export function ImportForm({
+  readAction,
+  importAction,
+  publishAction,
+  canShort,
+  communities,
+}: ImportFormProps) {
   const t = useTranslations('admin.videosImport');
   const tf = useTranslations('admin.videosForm');
+  const tc = useTranslations('communities');
   const ta = useTranslations('admin.errors');
   const toast = useToast();
   const router = useRouter();
@@ -64,26 +105,41 @@ export function ImportForm({ readAction, importAction }: ImportFormProps) {
   const [link, setLink] = useState('');
   const [line, setLine] = useState<LinkLine | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [kind, setKind] = useState<Kind>('long');
   const [title, setTitle] = useState('');
   const [titleTouched, setTitleTouched] = useState(false);
+  const [description, setDescription] = useState('');
+  const [caption, setCaption] = useState('');
+  const [communityId, setCommunityId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [reading, startReading] = useTransition();
   const [submitting, startSubmit] = useTransition();
   // A new lookup, or a typed change of the link, makes every older answer stale.
   const sequence = useRef(0);
 
-  const titleCount = codePoints(title.trim());
-  const titleRequired = titleCount === 0;
-  const titleTooLong = titleCount > TITLE_MAX;
-  const titleValid = !titleRequired && !titleTooLong;
-  const canSubmit = preview !== null && preview.duplicate === null && titleValid && !offline;
+  const titleInfo = titleState(title);
+  const descriptionInfo = descriptionState(description);
+  const detailsValid =
+    kind === 'long'
+      ? titleInfo.valid && !descriptionInfo.tooLong
+      : caption.trim().length <= FEED_MAX_CAPTION;
+  const canSubmit = preview !== null && preview.duplicate === null && detailsValid && !offline;
+
+  const reset = () => {
+    setPreview(null);
+    setTitle('');
+    setTitleTouched(false);
+    setDescription('');
+    setCaption('');
+    setCommunityId(null);
+    setKind('long');
+  };
 
   const changeLink = (value: string) => {
     sequence.current += 1;
     setLink(value);
     setLine(null);
-    setPreview(null);
-    setTitle('');
-    setTitleTouched(false);
+    reset();
   };
 
   const search = () => {
@@ -91,7 +147,7 @@ export function ImportForm({ readAction, importAction }: ImportFormProps) {
     const videoId = parseYouTubeVideoId(link);
     sequence.current += 1;
     const mine = sequence.current;
-    setPreview(null);
+    reset();
     if (videoId === null) {
       setLine('invalid_link');
       return;
@@ -108,9 +164,12 @@ export function ImportForm({ readAction, importAction }: ImportFormProps) {
           title: readTitle,
           channelName: read.channelName ?? null,
           couldNotRead: readTitle === null,
+          suggestedKind: read.suggestedKind,
+          certainty: read.certainty,
           duplicate: read.duplicate ?? null,
         });
         setTitle(readTitle ?? '');
+        setKind(canShort && read.suggestedKind === 'short' ? 'short' : 'long');
         return;
       }
       if (LINK_LINES.has(res.code)) {
@@ -125,31 +184,53 @@ export function ImportForm({ readAction, importAction }: ImportFormProps) {
           title: null,
           channelName: null,
           couldNotRead: true,
+          suggestedKind: 'long',
+          certainty: 'none',
           duplicate: null,
         });
-        setTitle('');
       }
     });
   };
 
-  const submit = () => {
-    if (!canSubmit || submitting || preview === null) return;
-    startSubmit(async () => {
-      const res = await importAction({
-        videoId: preview.videoId,
-        title: title.trim(),
-        destinations: DESTINATIONS_SECTION_ONLY,
-      });
-      if (res.ok) {
-        toast.show({ tone: 'success', message: t('toast.imported') });
-        router.push(`/videos/gerenciar/${res.id}`);
+  /** A write that answered a refusal: every typed value stays; a duplicate is re-read to learn where it lives. */
+  const refused = async (code: VideoRefusal, current: Preview) => {
+    if (code === 'forbidden') {
+      toast.show({ tone: 'error', message: ta('forbidden') });
+      return;
+    }
+    if (code === 'already_imported') {
+      const again = await readAction(link);
+      if (again.ok && again.read.duplicate) {
+        setPreview({ ...current, duplicate: again.read.duplicate });
         return;
       }
-      if (res.code === 'forbidden') {
-        toast.show({ tone: 'error', message: ta('forbidden') });
-      } else {
-        toast.show({ tone: 'error', message: t('errors.import') });
+    }
+    toast.show({ tone: 'error', message: t('errors.import') });
+  };
+
+  const submit = () => {
+    if (!canSubmit || submitting || preview === null) return;
+    const current = preview;
+    startSubmit(async () => {
+      const res =
+        kind === 'long'
+          ? await importAction({
+              videoId: current.videoId,
+              title: title.trim(),
+              ...(description.trim() ? { description: description.trim() } : {}),
+              destinations: DESTINATIONS_SECTION_ONLY,
+            })
+          : await publishAction({
+              videoId: current.videoId,
+              ...(caption.trim() ? { caption: caption.trim() } : {}),
+              ...(communityId ? { communityId } : {}),
+            });
+      if (!res.ok) {
+        await refused(res.code, current);
+        return;
       }
+      toast.show({ tone: 'success', message: t('toast.imported') });
+      router.push(kind === 'long' ? `/videos/gerenciar/${res.id}` : `/post/${res.id}`);
     });
   };
 
@@ -162,6 +243,16 @@ export function ImportForm({ readAction, importAction }: ImportFormProps) {
             : 'refusal.embeddingOff',
       )
     : null;
+
+  const pickerRows: CommunityPickerRow[] = (communities ?? []).map((item) => ({
+    id: item.id,
+    name: item.name,
+    coverAssetId: item.coverAssetId,
+    coverVariantWidths: item.coverVariantWidths,
+    coverAlt: tc('picker.cover', { community: item.name }),
+  }));
+  const chosenCommunity = pickerRows.find((row) => row.id === communityId);
+  const showSuggested = canShort && preview !== null && preview.certainty !== 'none';
 
   return (
     <form
@@ -266,36 +357,114 @@ export function ImportForm({ readAction, importAction }: ImportFormProps) {
 
       {preview && !preview.duplicate ? (
         <Card className="flex flex-col gap-3 p-4 md:p-6">
+          <SectionTitle as="h2" variant="group" id={KIND_HEADING_ID}>
+            {t('cards.kind')}
+          </SectionTitle>
+          {canShort ? (
+            <>
+              <SegmentedControl
+                labelId={KIND_HEADING_ID}
+                options={[
+                  { value: 'long', label: t('kind.long') },
+                  { value: 'short', label: t('kind.short') },
+                ]}
+                value={kind}
+                onChange={(value) => setKind(value === 'short' ? 'short' : 'long')}
+              />
+              {showSuggested ? (
+                <div aria-hidden className="grid grid-cols-2 gap-1 px-1">
+                  <div className="flex justify-center">
+                    {preview.suggestedKind === 'long' ? (
+                      <StatusPill tone="brand">{t('kind.suggested')}</StatusPill>
+                    ) : null}
+                  </div>
+                  <div className="flex justify-center">
+                    {preview.suggestedKind === 'short' ? (
+                      <StatusPill tone="brand">{t('kind.suggested')}</StatusPill>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+              <p className="text-xs font-normal text-text-secondary">
+                {t(kind === 'long' ? 'kind.helperLong' : 'kind.helperShort')}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm font-normal text-text-secondary">{t('kind.longOnly')}</p>
+          )}
+        </Card>
+      ) : null}
+
+      {preview && !preview.duplicate ? (
+        <Card className="flex flex-col gap-3 p-4 md:p-6">
           <SectionTitle as="h2" variant="group">
             {t('cards.details')}
           </SectionTitle>
-          <div className="flex flex-col gap-2">
-            <Input
-              id={TITLE_ID}
-              label={tf('title.label')}
-              value={title}
-              maxLength={TITLE_MAX}
-              error={
-                titleTooLong
-                  ? tf('title.tooLong')
-                  : titleTouched && titleRequired
-                    ? tf('title.required')
-                    : undefined
-              }
-              onBlur={() => setTitleTouched(true)}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-            <p
-              aria-live="off"
-              className={cn(
-                'text-right text-xs font-normal tabular-nums text-text-tertiary',
-                titleCount >= TITLE_MAX && 'text-danger',
-              )}
-            >
-              {tf('title.counter', { n: titleCount, max: TITLE_MAX })}
-            </p>
-          </div>
+          <VideoDetailsFields
+            kind={kind}
+            idPrefix="video-import"
+            title={title}
+            onTitleChange={setTitle}
+            onTitleBlur={() => setTitleTouched(true)}
+            titleTouched={titleTouched}
+            description={description}
+            onDescriptionChange={setDescription}
+            caption={caption}
+            onCaptionChange={setCaption}
+            disabled={submitting}
+          >
+            {communities !== null ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-normal text-text-secondary">
+                  {tf('community.label')}
+                </span>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label={tf('community.open')}
+                  disabled={submitting}
+                  onClick={() => setPickerOpen(true)}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border bg-bg-input px-4 py-2 text-left text-base text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  <span className="min-w-0 truncate">
+                    {chosenCommunity?.name ?? tf('community.none')}
+                  </span>
+                  <ChevronDown aria-hidden size={18} className="shrink-0 text-text-tertiary" />
+                </button>
+              </div>
+            ) : null}
+          </VideoDetailsFields>
         </Card>
+      ) : null}
+
+      {kind === 'short' && communities !== null ? (
+        <CommunityPickerSheet
+          open={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          title={tf('community.sheetTitle')}
+          rows={pickerRows}
+          rowLabel={(row) => tf('community.row', { name: row.name })}
+          trailing={(row) =>
+            row.id === communityId ? (
+              <Check aria-label={tc('picker.selected')} size={20} className="text-brand" />
+            ) : null
+          }
+          onSelect={(row) => {
+            setCommunityId(row.id);
+            setPickerOpen(false);
+          }}
+          leadingRow={
+            <PickerDefaultRow
+              label={tf('community.none')}
+              selected={communityId === null}
+              selectedLabel={tc('picker.selected')}
+              onSelect={() => {
+                setCommunityId(null);
+                setPickerOpen(false);
+              }}
+            />
+          }
+        />
       ) : null}
 
       {preview && !preview.duplicate ? (

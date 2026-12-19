@@ -1,11 +1,13 @@
 'use server';
 
 import { parseYouTubeVideoId } from '@rede-social/contracts/youtube';
+import { createYoutubePostSchema } from '@rede-social/module-feed/contracts';
 import { importVideoBodySchema } from '@rede-social/module-videos/contracts';
 import {
   callStaff,
   type ImportResult,
   importLongVideoRequest,
+  publishShortRequest,
   type ReadLinkResult,
   readYouTubeLinkRequest,
 } from '@/lib/videos-manage';
@@ -49,7 +51,23 @@ export async function importLongVideoAction(input: unknown): Promise<ImportLongV
   );
 }
 
-/** RED-PHASE STUB (12.12-11 task 2): inert on purpose, replaced in full by the GREEN commit. */
-export async function publishShortAction(_input: unknown): Promise<ImportLongVideoResult> {
-  return { ok: false, code: 'generic' };
+/**
+ * `POST /v1/feed/posts/youtube` (plan 06): a Short published as a feed post. Validated by the feed contract's strict
+ * body first (an extra key, a bad id or a caption over the cap never leaves the server tier). An empty caption and an
+ * absent community are OMITTED from the request, so the body is exactly what the contract allows.
+ */
+export async function publishShortAction(input: unknown): Promise<ImportLongVideoResult> {
+  const body = createYoutubePostSchema.safeParse(input);
+  if (!body.success) return { ok: false, code: 'generic' };
+  const { videoId, caption, communityId } = body.data;
+  return callStaff<ImportLongVideoResult>(
+    'videos.import.publish_short_failed',
+    () =>
+      publishShortRequest({
+        videoId,
+        ...(caption ? { caption } : {}),
+        ...(communityId ? { communityId } : {}),
+      }),
+    { ok: false, code: 'generic' },
+  );
 }

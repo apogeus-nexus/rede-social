@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
+
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -9,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * Task 1 (tracer): only the link card first; a read draws the preview, the details and the action row; with the
  * title cleared the submit is disabled; a submit calls the action once and navigates to the new video.
  */
+
+MotionGlobalConfig.skipAnimations = true;
 
 const { catalogs, toast, router, net } = await vi.hoisted(async () => {
   const { readFileSync } = await import('node:fs');
@@ -96,7 +100,7 @@ function setup(
   const readAction = options.read ?? vi.fn().mockResolvedValue(readOf());
   const importAction = options.importAction ?? vi.fn().mockResolvedValue({ ok: true, id: UUID });
   const publishAction = options.publish ?? vi.fn().mockResolvedValue({ ok: true, id: UUID });
-  const element = (
+  const element = () => (
     <ImportForm
       readAction={readAction as never}
       importAction={importAction as never}
@@ -105,8 +109,8 @@ function setup(
       communities={options.communities === undefined ? COMMUNITIES : options.communities}
     />
   );
-  const view = render(element);
-  return { readAction, importAction, publishAction, rerender: () => view.rerender(element) };
+  const view = render(element());
+  return { readAction, importAction, publishAction, rerender: () => view.rerender(element()) };
 }
 
 const typeLink = (value = LINK) =>
