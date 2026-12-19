@@ -1136,8 +1136,14 @@ export type LiveZoneView =
   | { state: 'open'; href: string; label: string; helper: string }
   | {
       state: 'replay';
-      lessonId: string;
+      /** Null only for a YouTube recording with no replay lesson (12.12-13): no materials, no completion. */
+      lessonId: string | null;
       label: string;
+      /**
+       * The recording's YouTube card (Phase 12.12 plan 13, VID-23; D-992, D-994). It replaces a hosted video
+       * (A-UI-9): `video` is then null. Added only when present, so a live with no card keeps today's zone.
+       */
+      youtube?: { videoId: string; title?: string; unavailable?: true };
       /** Null when the replay lesson has no video: the zone then says the recording is missing. */
       video: {
         assetId: string;
@@ -1277,28 +1283,34 @@ export function livePageView(
     }
     case 'replay': {
       const replay = live.replay;
-      if (!replay) {
+      const youtube = live.youtube;
+      // A YouTube recording makes a replay zone even with no replay lesson (12.12-13): no lesson id, no
+      // materials, no completion. With neither, the shipped "ended" zone stays.
+      if (!replay && !youtube) {
         zone = { state: 'ended', text: t('courses.member.live.noReplay') };
         break;
       }
-      const hasVideo = replay.videoAssetId !== null && replay.videoStatus !== 'none';
+      // The YouTube card wins over a hosted file (A-UI-9): the hosted video is not read at all.
+      const hosted = youtube === undefined ? replay : null;
+      const materials = replay?.materials ?? [];
       zone = {
         state: 'replay',
-        lessonId: replay.lessonId,
+        lessonId: replay?.lessonId ?? null,
         label: t('courses.member.live.watchReplay'),
+        ...(youtube === undefined ? {} : { youtube }),
         video:
-          hasVideo && replay.videoAssetId !== null && replay.videoStatus !== 'none'
+          hosted && hosted.videoAssetId !== null && hosted.videoStatus !== 'none'
             ? {
-                assetId: replay.videoAssetId,
-                status: replay.videoStatus,
-                startTime: replay.progress.lastPositionSeconds,
+                assetId: hosted.videoAssetId,
+                status: hosted.videoStatus,
+                startTime: hosted.progress.lastPositionSeconds,
               }
             : null,
         noVideoText: t('courses.member.live.noReplay'),
-        completed: replay.progress.completedAt !== null,
-        materials: memberMaterialViews(replay.materials, t),
+        completed: replay !== null && replay.progress.completedAt !== null,
+        materials: memberMaterialViews(materials, t),
         materialsTitle: t('courses.member.live.replayMaterials'),
-        materialsCount: t('courses.member.player.materialsCount', { n: replay.materials.length }),
+        materialsCount: t('courses.member.player.materialsCount', { n: materials.length }),
       };
       break;
     }

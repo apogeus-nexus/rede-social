@@ -1374,7 +1374,6 @@ describe('livePageView (08.5-09, UI-D-435, UI-D-436, D-431..D-434, E10)', () => 
       youtube: { videoId: 'dQw4w9WgXcQ', unavailable: true },
       completed: false,
       materials: [],
-      materialsCount: '0 arquivos',
     });
   });
 

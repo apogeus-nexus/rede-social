@@ -69,18 +69,25 @@ export function LiveStateZone({ zone, locked, reminder = null }: LiveStateZonePr
   }
 
   if (zone.state === 'replay') {
+    // 12.12-13 (UI-D-1033, D-1000): a YouTube recording draws the replay button; a FLAGGED one draws neither the
+    // button nor the "no recording" sentence (the live has a recording, it is only unavailable); a zone with
+    // neither a hosted video nor a card keeps the shipped sentence.
+    const canWatch = zone.youtube ? zone.youtube.unavailable !== true : zone.video !== null;
+    const flagged = zone.youtube?.unavailable === true;
     return (
       <>
-        <div data-testid="live-state-zone" data-state="replay" className="px-4 pt-4">
-          {zone.video ? (
-            <LiveReplayButton label={zone.label} />
-          ) : (
-            <Card className={cn(MEMBER_CARD, NOTICE, 'p-4')}>
-              <p className="text-sm font-normal text-text-secondary">{zone.noVideoText}</p>
-            </Card>
-          )}
-        </div>
-        {zone.materials.length > 0 ? (
+        {flagged ? null : (
+          <div data-testid="live-state-zone" data-state="replay" className="px-4 pt-4">
+            {canWatch ? (
+              <LiveReplayButton label={zone.label} />
+            ) : (
+              <Card className={cn(MEMBER_CARD, NOTICE, 'p-4')}>
+                <p className="text-sm font-normal text-text-secondary">{zone.noVideoText}</p>
+              </Card>
+            )}
+          </div>
+        )}
+        {zone.lessonId !== null && zone.materials.length > 0 ? (
           <div data-testid="live-replay-materials" className="pt-6">
             <MemberMaterials
               lessonId={zone.lessonId}

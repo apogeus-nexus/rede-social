@@ -14,7 +14,7 @@ import type { CoursesTranslator } from '@/lib/courses-view';
 import { memberScreenHref } from '@/lib/member-area';
 import { getLiveAccess } from '@/lib/store';
 import { lockedLiveView } from '@/lib/store-view';
-import { LiveReplayMedia, LiveReplayProvider } from './LiveReplay';
+import { LiveReplayMedia, LiveReplayProvider, LiveYouTubeMedia } from './LiveReplay';
 import { LiveStateZone } from './LiveStateZone';
 import { WindowRefresh } from './useWindowRefresh';
 
@@ -210,7 +210,11 @@ export async function MemberLivePage({
 
         <div className="md:px-4 md:pt-1">
           <div className="ms-hero overflow-hidden bg-black md:rounded-3xl md:shadow-lg">
-            {zone.state === 'replay' && zone.video ? (
+            {zone.state === 'replay' && zone.youtube ? (
+              // 12.12-13 (VID-23, A-UI-9): a YouTube recording takes the cover's own box; a hosted file on the
+              // same live is not read. A flagged recording shows its unavailable state in that box at once.
+              <LiveYouTubeMedia cover={cover} youtube={zone.youtube} fallbackTitle={view.title} />
+            ) : zone.state === 'replay' && zone.video && zone.lessonId !== null ? (
               <LiveReplayMedia cover={cover} lessonId={zone.lessonId} video={zone.video} />
             ) : (
               cover

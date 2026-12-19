@@ -34,6 +34,7 @@ import { EventLocationMap } from './EventLocationMap';
 import { EventPhotos } from './EventPhotos';
 import { EventRefresh } from './EventRefresh';
 import { EventSchedule } from './EventSchedule';
+import { EventVideo } from './EventVideo';
 import { isOverLimit } from './participantes/OverLimitNotice';
 import { ReactivateEventControl } from './ReactivateEventControl';
 
@@ -234,6 +235,12 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
           ) : null}
 
           {view.engaged && hasGoodToKnow(view.extras) ? <GoodToKnow view={view} t={t} /> : null}
+
+          {/* 12.12-13 (VID-24, UI-D-1034): the video the API gave this viewer, after the schedule and the good-to-know
+              block and before the photos (the description lives in the hero card above, so this is the first free spot). */}
+          {result.event.youtube ? (
+            <EventVideo card={result.event.youtube} eventTitle={view.title} />
+          ) : null}
 
           {canManage ? (
             <EventPhotos

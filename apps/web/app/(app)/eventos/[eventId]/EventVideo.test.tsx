@@ -75,10 +75,10 @@ describe('EventVideo (VID-24, UI-D-1034)', () => {
     expect(title.className).toContain('font-bold');
   });
 
-  it('3. a card with no title names the frame and the line under it after the event', async () => {
+  it('3. a card with no title names the frame after the event and draws no caption under it', async () => {
     await draw({ videoId: 'dQw4w9WgXcQ' }, 'Encontro anual');
     expect(props().title).toBe('Encontro anual');
-    expect(screen.getAllByText('Encontro anual').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Encontro anual')).toBeNull();
   });
 
   it('4. a flagged video draws the player with its unavailable flag and the title; nothing else is removed', async () => {
