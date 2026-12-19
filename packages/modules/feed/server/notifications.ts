@@ -77,7 +77,7 @@ type PostFactsRow = {
   caption: string;
   community_id: string | null;
   community_name: string | null;
-  media_kind: 'none' | 'gallery' | 'video';
+  media_kind: 'none' | 'gallery' | 'video' | 'youtube';
   author_name: string | null;
   preview_asset_id: string | null;
   /**
@@ -98,7 +98,10 @@ export type FeedPostKind =
   | typeof FEED_NOTIFICATION_KINDS.reel;
 
 export function feedPostKind(row: Pick<PostFactsRow, 'media_kind' | 'community_id'>): FeedPostKind {
-  if (row.media_kind === 'video') return FEED_NOTIFICATION_KINDS.reel;
+  // 12.12-06 (D-999, VID-25): a Short is a reel, so it reuses the existing kind: no new kind, no new copy.
+  if (row.media_kind === 'video' || row.media_kind === 'youtube') {
+    return FEED_NOTIFICATION_KINDS.reel;
+  }
   if (row.community_id !== null) return FEED_NOTIFICATION_KINDS.communityPost;
   return FEED_NOTIFICATION_KINDS.post;
 }

@@ -15621,4 +15621,95 @@ describe('phase 12.9 sweep (12.9-03)', () => {
       await restoreDemo();
     }
   });
+  it('phase 12.12 sweep: videos feed — a rede-demo admin on the rede-lab host is refused TENANT_HOST_MISMATCH and writes nothing, a lab community id sent by the demo admin on the demo host is the bare 404 and leaves no library row and no post in either tenant, and a demo Short is never in the lab member’s feed, each beside the lab admin’s positive control (12.12-06, VID-14, VID-25, T-12.12-32, T-12.12-33)', async () => {
+    // | Route                          | Negative asserted here                                                      |
+    // |--------------------------------|-----------------------------------------------------------------------------|
+    // | POST /v1/feed/posts/youtube    | demo admin on the lab host: 403 TENANT_HOST_MISMATCH, no YouTube request,    |
+    // |                                | no library row, no post; a lab community id on the demo host: the bare 404,  |
+    // |                                | no library row and no post in either tenant; the demo Short is absent from   |
+    // |                                | the lab member's feed while the lab Short is in it                           |
+    const youtube = installYoutubeFetch();
+    youtubeReadLimiter.reset();
+    const restoreLab = await withModuleEnabled('lab', 'videos');
+    const restoreDemo = await withModuleEnabled('demo', 'videos');
+    const rowsOf = async (videoId: string) =>
+      (
+        await adminSql<{ n: string }[]>`
+          select count(*)::text as n from public.youtube_videos where video_id = ${videoId}`
+      )[0]?.n;
+    const postsOf = async (videoId: string) =>
+      (
+        await adminSql<{ n: string }[]>`
+          select count(*)::text as n from public.feed_posts p
+            join public.youtube_videos v on v.id = p.youtube_video_id and v.tenant_id = p.tenant_id
+           where v.video_id = ${videoId}`
+      )[0]?.n;
+    try {
+      // Positive control: the lab admin publishes on his own host.
+      const own = await send('POST', '/v1/feed/posts/youtube', tokens.labAdmin, HOSTS.lab, {
+        videoId: 'iso1207LAB1',
+        caption: 'Short do lab iso1207',
+      });
+      expect(own.status, await own.clone().text()).toBe(201);
+      const labPost = (await own.json()) as { id: string; youtube?: { videoId: string } };
+      expect(labPost.youtube?.videoId).toBe('iso1207LAB1');
+
+      // The refused session: no request to YouTube, no row, no post.
+      const callsBefore = youtube.state.calls.length;
+      await expectHostRefused(
+        await send('POST', '/v1/feed/posts/youtube', tokens.demoAdmin, HOSTS.lab, {
+          videoId: 'iso1207NOP1',
+        }),
+        'demo admin on the lab host, POST /v1/feed/posts/youtube',
+      );
+      expect(youtube.state.calls.length, 'a refused session never reaches YouTube').toBe(
+        callsBefore,
+      );
+      expect(await rowsOf('iso1207NOP1')).toBe('0');
+
+      // A lab community id sent by the demo admin on the demo host: the bare 404, nothing written in either tenant.
+      const [labCommunity] = await adminSql<{ id: string }[]>`
+        select id::text as id from public.communities
+         where tenant_id = ${tenantIds.lab}::uuid and deleted_at is null limit 1`;
+      expect(labCommunity, 'the seed holds a lab community').toBeDefined();
+      await expectBareNotFound(
+        await send('POST', '/v1/feed/posts/youtube', tokens.demoAdmin, HOSTS.demo, {
+          videoId: 'iso1207NOP2',
+          communityId: labCommunity?.id,
+        }),
+        'a lab community id from the demo admin on the demo host, POST /v1/feed/posts/youtube',
+      );
+      expect(await rowsOf('iso1207NOP2')).toBe('0');
+      expect(await postsOf('iso1207NOP2')).toBe('0');
+
+      // Positive control on the demo host, then the cross-read: the demo Short never reaches the lab member.
+      const demoOwn = await send('POST', '/v1/feed/posts/youtube', tokens.demoAdmin, HOSTS.demo, {
+        videoId: 'iso1207DEM1',
+        caption: 'Short do demo iso1207',
+      });
+      expect(demoOwn.status, await demoOwn.clone().text()).toBe(201);
+      const demoPost = (await demoOwn.json()) as { id: string };
+      const labFeed = await send('GET', '/v1/feed?limit=25', tokens.labMember, HOSTS.lab);
+      expect(labFeed.status).toBe(200);
+      const labFeedText = await labFeed.text();
+      expect(labFeedText).toContain(labPost.id);
+      expect(labFeedText).toContain('iso1207LAB1');
+      expect(labFeedText).not.toContain(demoPost.id);
+      expect(labFeedText).not.toContain('iso1207DEM1');
+      // And the lab member cannot open the demo post by id on the lab host.
+      await expectBareNotFound(
+        await send('GET', `/v1/feed/posts/${demoPost.id}`, tokens.labMember, HOSTS.lab),
+        'a demo Short opened by the lab member on the lab host',
+      );
+    } finally {
+      await adminSql`
+        delete from public.feed_posts
+         where youtube_video_id in (select id from public.youtube_videos where video_id like 'iso1207%')`;
+      await adminSql`delete from public.youtube_videos where video_id like 'iso1207%'`;
+      youtubeReadLimiter.reset();
+      youtube.restore();
+      await restoreLab();
+      await restoreDemo();
+    }
+  });
 });

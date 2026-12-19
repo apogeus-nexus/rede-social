@@ -670,6 +670,12 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
   'GET /v1/videos/home': { case: 'phase 12.12 sweep: videos member' },
   'GET /v1/videos/:id': { case: 'phase 12.12 sweep: videos member' },
   'POST /v1/videos/recheck': { case: 'phase 12.12 sweep: videos member' },
+  // 12.12-06 (VID-14, VID-25, T-12.12-32, T-12.12-33): an admin publishes a Short as a feed post. The demo admin on the
+  // lab host is refused TENANT_HOST_MISMATCH with no YouTube request, no library row and no post; a lab community id sent
+  // by the demo admin on the demo host is the bare 404 and leaves no library row and no post in either tenant; and the
+  // library row of a demo Short is never visible to the lab member (his feed names neither the post nor the video id),
+  // each beside the lab admin's own positive control.
+  'POST /v1/feed/posts/youtube': { case: 'phase 12.12 sweep: videos feed' },
 };
 
 /**

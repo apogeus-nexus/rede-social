@@ -235,11 +235,14 @@ export async function tenantMember(
   return row ? { userId: row.user_id, timezone: row.timezone } : null;
 }
 
-/** The post columns a list row names, from `p` (a live post) and its first image or video. */
+/**
+ * The post columns a list row names, from `p` (a live post) and its first image or video. 12.12-06 (D-999): a YouTube
+ * Short (`media_kind = 'youtube'`) counts as a `video` here, with no cover (it holds no media row).
+ */
 const postColumns = sql`
   p.id::text as post_id_live,
   case when p.id is null then null
-       when p.media_kind = 'video' then 'video'
+       when p.media_kind in ('video','youtube') then 'video'
        when p.media_kind = 'gallery' then 'gallery'
        when p.link_preview_id is not null then 'link'
        else 'text' end as post_kind,

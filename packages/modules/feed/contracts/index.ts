@@ -442,6 +442,26 @@ export type CreatePost = z.infer<typeof createPostSchema>;
  */
 export type CreatePostInput = z.input<typeof createPostSchema>;
 
+/**
+ * 12.12-06 (D-989, D-999, VID-14): `POST /v1/feed/posts/youtube`, an administrator publishing a YouTube Short as a feed
+ * post. A SEPARATE body from `createPostSchema` on purpose: the plain create has no `videoId` and no `mediaKind` key, and
+ * this one has no media array, no link, no redirect button and no audience, so neither body can name what only the other
+ * may. `.strict()`: a `mediaKind`, an asset id or any other key is a 400. The id passes the ONE shared rule
+ * (`YOUTUBE_VIDEO_ID_RE`, never a second copy). The caption is optional (the video is the post's one media, so an
+ * empty caption is a publishable post, exactly as an image-only post is) and follows the plain create's trim and cap.
+ * `communityId` is the destination, validated by the service against this tenant's own rows (a bare 404 for an unknown,
+ * foreign or removed community, `archived` for an archived one), exactly as the plain create does.
+ */
+export const createYoutubePostSchema = z
+  .object({
+    videoId: z.string().regex(YOUTUBE_VIDEO_ID_RE),
+    caption: z.string().trim().max(FEED_MAX_CAPTION).default(''),
+    communityId: z.uuid().optional(),
+  })
+  .strict();
+export type CreateYoutubePost = z.infer<typeof createYoutubePostSchema>;
+export type CreateYoutubePostInput = z.input<typeof createYoutubePostSchema>;
+
 /* ── Link previews (MEDIA-04, UI-D-11 / UI-D-12 / UI-D-13) ─────────────────────────────────────── */
 
 /**

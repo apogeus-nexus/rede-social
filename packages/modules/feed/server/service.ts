@@ -28,11 +28,16 @@ import {
   memberCommunityPostLimiter,
   safetyLimiterKey,
 } from '@rede-social/core/server/safety/limits';
+import { applyAvailabilityInTx } from '@rede-social/core/server/youtube/availability';
+import { youtubeReadKey, youtubeReadLimiter } from '@rede-social/core/server/youtube/limits';
+import { type OembedOutcome, readOembed } from '@rede-social/core/server/youtube/oembed';
+import { registerYouTubeVideo } from '@rede-social/core/server/youtube/register';
 import { sql } from 'drizzle-orm';
 import type {
   CommentsQuery,
   CreateComment,
   CreatePost,
+  CreateYoutubePost,
   FeedAuthorCount,
   FeedComment,
   FeedCommentPage,
@@ -88,7 +93,10 @@ const log = moduleLogger('module-feed');
  * returns the driver's own row objects — NOT Drizzle's column-mapped ones — so the timestamps arrive
  * as text and are formatted by the statement itself (see `ISO_MICROSECONDS`).
  */
-type FeedRow = {
+/** The post media kinds (D-53), widened by 12.12-06 (D-999) with the Short: one YouTube video as the post's one media. */
+type PostMediaKind = 'none' | 'gallery' | 'video' | 'youtube';
+
+export type FeedRow = {
   id: string;
   created_at: string;
   edited_at: string | null;
@@ -118,7 +126,17 @@ type FeedRow = {
   avatar_asset_id: string | null;
   /** 13-14 (D-616): the author's role on this tenant, for `canBlock` (a member only). Never sent as is. */
   author_role: string;
-  media_kind: 'none' | 'gallery' | 'video';
+  media_kind: PostMediaKind;
+  /**
+   * 12.12-06 (D-999, VID-25): the three YouTube columns of the projection's ONE tenant-pinned left join on
+   * `youtube_videos`. `youtube_video_id` is the post's own column (the library row's uuid, which NEVER reaches the wire),
+   * `youtube_video_ref` is the 11-character YouTube id and `youtube_unavailable` the availability flag. All null for a
+   * post of any other kind, and the last two are null for a youtube post whose library row the viewer cannot read.
+   * Optional so a hand-written row of a test still types.
+   */
+  youtube_video_id?: string | null;
+  youtube_video_ref?: string | null;
+  youtube_unavailable?: boolean | null;
   /** `json_agg` of the post's media rows, already ordered. `[]` when the post carries none. */
   media: PostMediaItem[];
   /** The `left join feed_link_previews` half — all null when the post carries no preview row. */
@@ -207,6 +225,12 @@ const postProjection = (viewerUserId: string, extraColumns: ReturnType<typeof sq
            p.author_user_id,
            p.visibility,
            p.media_kind,
+           -- 12.12-06 (D-999, VID-25): a Short rides the statement that already exists, so no statement is added (the
+           -- query budget). The id of the library row is selected only so \`toPost\` can tell a Short whose join resolved from
+           -- one whose join found nothing; it never reaches the wire.
+           p.youtube_video_id,
+           yv.video_id as youtube_video_ref,
+           (yv.unavailable_at is not null) as youtube_unavailable,
            -- 12.10 (D-968): the post's redirect button rides the row itself, so no statement and no join is added.
            p.redirect_label,
            p.redirect_kind,
@@ -250,6 +274,14 @@ const postProjection = (viewerUserId: string, extraColumns: ReturnType<typeof sq
       --     community the joined row is all NULL, so the WHERE predicate is true for it.
       left join public.communities c
              on c.id = p.community_id and c.tenant_id = p.tenant_id
+      -- 12.12-06 (D-999, VID-25): the Short's library row, ONE nullable foreign key, so this is a plain left join and
+      -- every statement that shares this projection (list, post page, search, Explorar, pins, author grid, Reels) carries
+      -- the Short with no added statement. The y.tenant_id = p.tenant_id condition sits beside RLS on purpose (T-12.12-33),
+      -- like the communities join above: the failure mode of this join is a FOREIGN TENANT'S video id inside a post
+      -- card. The join carries no deleted_at condition: a Short's post and its library row are soft-deleted together, and
+      -- a row the viewer cannot read (the member policy) simply yields null and the post renders with no media.
+      left join public.youtube_videos yv
+             on yv.id = p.youtube_video_id and yv.tenant_id = p.tenant_id
       left join lateral (
         select coalesce(
                  json_agg(
@@ -400,7 +432,7 @@ const redirectDraftKeyOf = (
  * cache), and is REQUIRED on purpose: a call site that forgets it is a typecheck error, never a silently unavailable
  * button. The defaults of the other arguments are written out at every call site for the same reason.
  */
-const toPost = (
+export const toPost = (
   row: FeedRow,
   viewerUserId: string,
   canModerate: boolean,
@@ -436,6 +468,18 @@ const toPost = (
   canManage: row.author_user_id === viewerUserId,
   ...reportRiders(row.author_user_id, row.author_role, viewerUserId, viewerIsMember),
   mediaKind: row.media_kind,
+  // 12.12-06 (D-999, VID-25): a Short carries ONLY the video id and, as the literal `true`, the unavailable mark. The key
+  // is emitted ONLY for a youtube row whose join resolved; a youtube row whose join found nothing (a library row the
+  // viewer cannot read) emits no key and the web draws a post with no media (plan 01's degradation). The library row's
+  // uuid is never sent, and `media` stays `[]` because a youtube post holds no `feed_post_media` row.
+  ...(row.media_kind === 'youtube' && typeof row.youtube_video_ref === 'string'
+    ? {
+        youtube: {
+          videoId: row.youtube_video_ref,
+          ...(row.youtube_unavailable === true ? { unavailable: true as const } : {}),
+        },
+      }
+    : {}),
   // 12.7 (D-913, PIN-15): emitted ONLY on the pinned items of page 1 of the author grid (the one statement that selects
   // `PIN_COLUMNS`), as the literal `true`, never `false` and never the timestamp. Every other read leaves it absent.
   ...(row.pinned === true ? { pinned: true as const } : {}),
@@ -476,26 +520,30 @@ const toPost = (
 });
 
 /**
- * REELS-03 (05.3): "this post is a READY video" — the ONE fragment Reels' list and its lanes read
- * (plan 05.3-02's `video-communities` read shares it, so a lane can never open empty: Pitfall 7).
+ * REELS-03 (05.3), widened by 12.12-06 (D-999, VID-26): "this post is a READY video or a Short" — the ONE fragment
+ * Reels' list and its lanes read (plan 05.3-02's `video-communities` read shares it, so a lane can never open empty:
+ * Pitfall 7). A Mux video counts once its asset is `ready`; a YouTube Short (`media_kind = 'youtube'`) is always ready,
+ * because nothing of ours transcodes it, so the readiness `exists` is applied ONLY to the `'video'` branch.
  *
- * `'video'` and `'ready'` are LITERALS, never bound parameters, on purpose: a bound parameter cannot
- * prove a partial index's predicate, so `media_kind = $1` could never select
- * `feed_posts_tenant_video_created_idx` (`where media_kind = 'video'`) — the communities list's own
- * lesson. The `exists` runs inside the tenant lane: RLS on `feed_post_media` and on `media_assets`
- * (`media_assets_tenant_select`: own tenant, `deleted_at is null`) keeps the probe in the lane and
- * hides a soft-deleted asset, so a deleted video drops its post out of Reels. The probe is served by
- * `feed_post_media_video_uq` (`on (post_id) where kind = 'video'`), and the page stays ONE statement.
+ * `'video'`, `'youtube'` and `'ready'` are LITERALS, never bound parameters, on purpose: a bound parameter cannot
+ * prove a partial index's predicate, so `media_kind = $1` could never select a partial index. The first conjunct is
+ * the text of the predicate of `feed_posts_tenant_reel_created_idx` (`where media_kind in ('video','youtube')`, plan 02,
+ * proved by the EXPLAIN assertions of `130-reels.sql`), which is the index these statements plan through now; the older
+ * `feed_posts_tenant_video_created_idx` stays for expand-contract and is no longer the one the Reels statements use.
+ * The `exists` runs inside the tenant lane: RLS on `feed_post_media` and on `media_assets` (`media_assets_tenant_select`:
+ * own tenant, `deleted_at is null`) keeps the probe in the lane and hides a soft-deleted asset, so a deleted video
+ * drops its post out of Reels. The probe is served by `feed_post_media_video_uq` (`on (post_id) where kind = 'video'`),
+ * and the page stays ONE statement.
  */
 const READY_VIDEO_POST = sql`
-         and p.media_kind = 'video'
-         and exists (
+         and p.media_kind in ('video','youtube')
+         and (p.media_kind = 'youtube' or exists (
            select 1
              from feed_post_media vm
              join media_assets va on va.id = vm.media_asset_id
             where vm.post_id = p.id
               and vm.kind = 'video'
-              and va.status = 'ready')`;
+              and va.status = 'ready'))`;
 
 /**
  * 12.6 (D-907): "this post is not a video, or its video is READY" — the author grid's rule for every viewer who is
@@ -503,6 +551,10 @@ const READY_VIDEO_POST = sql`
  * `'ready'`, never bound parameters, so the probe keeps `feed_post_media_video_uq` and RLS on `media_assets` hides a
  * soft-deleted asset): a post whose video is pending, processing, failed, rejected or deleted is absent from every
  * other person's grid, while the post page still serves it so a tap never lands on a 404.
+ *
+ * 12.12-06 (D-999, VID-26): a Short is `media_kind = 'youtube'`, never `'video'`, so the first branch already lets it
+ * through and it is in every grid; this fragment is NOT widened with the Reels one on purpose (the author grid is not
+ * Reels, and a Short has no readiness to wait for).
  */
 const READY_OR_NOT_VIDEO = sql`
          and (p.media_kind <> 'video' or exists (
@@ -2174,6 +2226,109 @@ export async function createPost(ctx: RequestContext, input: CreatePost): Promis
 }
 
 /**
+ * `POST /v1/feed/posts/youtube` (12.12-06, VID-14; D-989, D-999) — an administrator publishes a YouTube SHORT as a feed
+ * post. The route chain (`feed.post.create`, then module `videos`, then `videos.manage`) is what keeps every other role
+ * out; this function says "may do" for the destination only. The order is the contract:
+ *
+ *  1. The kernel limiter, then ONE oEmbed read OUTSIDE any transaction (a slow third party never holds a connection).
+ *     A refused limiter attempt is `429 RATE_LIMITED` (nothing is written). `embedding_off` and `not_found` refuse the
+ *     publish (`400`, `details.videos` is that word, D-1000); `could_not_read` lets it proceed, because a flaky third
+ *     party must not block an administrator's work, and the availability flag stays as it is.
+ *  2. ONE tenant transaction: the destination is validated FIRST with `resolveCommunityTarget` (an unknown, foreign,
+ *     archived or member community answers exactly what the plain create answers, and leaves NO library row), then
+ *     `registerYouTubeVideo` (kind `short`, an empty title because a Short has a caption and no title, never in the
+ *     Section; a second live row of the same id, a Short or a long video, is `409 already_imported` and writes
+ *     nothing, the arbiter being its `on conflict`, so no `23505` aborts the transaction and two simultaneous publishes
+ *     end with one 201 and one 409), the `feed_posts` row (`media_kind = 'youtube'`, `youtube_video_id`, the audience the
+ *     plain create stamps, NO `feed_post_media` row), the availability stamp, and the projection re-read.
+ *
+ * The answer is the post in the shape the list returns. The caption is member-facing content and never reaches a log
+ * line (T-12.12-37): the line carries ids, a length and the kind only.
+ */
+export async function createYoutubePost(
+  ctx: RequestContext,
+  input: CreateYoutubePost,
+): Promise<FeedPost> {
+  // 12.10 (D-973): the tenant's modules, read BEFORE the transaction, for `toPost`.
+  const enabled = await moduleFlags.enabledKeys(ctx);
+  const communityId = input.communityId ?? null;
+
+  if (!youtubeReadLimiter.consume([youtubeReadKey(ctx.tenantId)])) {
+    throw new ApiError(429, 'RATE_LIMITED');
+  }
+  const outcome: OembedOutcome = await readOembed(input.videoId);
+  if (outcome.kind === 'embedding_off' || outcome.kind === 'not_found') {
+    throw new ApiError(400, 'VALIDATION_FAILED', { videos: outcome.kind });
+  }
+
+  const created = await withTenantTx(ctx, async (tx) => {
+    // BEFORE any library row: a refused destination must leave nothing behind and be the first thing the caller is told.
+    const targetAudience =
+      communityId !== null ? await resolveCommunityTarget(ctx, tx, communityId) : null;
+
+    const libraryId = await registerYouTubeVideo(tx, ctx, {
+      videoId: input.videoId,
+      kind: 'short',
+      title: '',
+    });
+
+    const [inserted] = await tx
+      .insert(feedPosts)
+      .values({
+        tenantId: ctx.tenantId,
+        authorUserId: ctx.userId,
+        communityId,
+        caption: input.caption,
+        mediaKind: 'youtube',
+        youtubeVideoId: libraryId,
+        // The audience is DERIVED exactly as the plain create derives it, never read from the body.
+        visibility:
+          targetAudience ?? (ctx.role === 'member' ? ('followers' as const) : ('tenant' as const)),
+      })
+      .returning();
+    if (!inserted) throw new ApiError(500, 'INTERNAL');
+
+    // The verdict of the read above (a `could_not_read` answer changes nothing).
+    await applyAvailabilityInTx(tx, input.videoId, outcome);
+
+    const rows = await tx.execute<FeedRow>(sql`
+      ${postProjection(ctx.userId)}
+       where p.id = ${inserted.id}::uuid
+       limit 1`);
+    const row = rows[0];
+    if (!row) throw new ApiError(500, 'INTERNAL');
+    return row;
+  });
+
+  emit(ctx, 'post.published', {
+    tenantId: ctx.tenantId,
+    postId: created.id,
+    authorUserId: ctx.userId,
+    communityId: created.community_id,
+    // A Short is the post's one media, though it holds no `feed_post_media` row.
+    hasMedia: true,
+    occurredAt: created.created_at,
+  });
+
+  log.info(
+    {
+      event: 'feed.post.created',
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      requestId: ctx.requestId,
+      postId: created.id,
+      captionLength: input.caption.length,
+      mediaKind: 'youtube',
+      mediaCount: 0,
+      communityId,
+    },
+    'post created',
+  );
+
+  return toPost(created, ctx.userId, false, ctx.role === 'member', enabled);
+}
+
+/**
  * The constraint names that mean "you tried to build a post the renderer could not draw", and
  * nothing else:
  *   - `feed_post_media_kind_fk`  — 23503, a media row naming a `(post_id, media_kind)` pair the
@@ -2224,7 +2379,7 @@ function isMediaShapeViolation(error: unknown): boolean {
  */
 type EditableRow = {
   caption: string;
-  media_kind: 'none' | 'gallery' | 'video';
+  media_kind: PostMediaKind;
   link_preview_id: string | null;
   media_count: number;
   /** 09-06: the post's current video asset, so an edit re-sending it is not read as a new upload. */
@@ -2319,9 +2474,22 @@ export async function updatePost(
     const row = current[0];
     if (!row) throw new ApiError(404, 'NOT_FOUND');
 
+    // 12.12-06 (D-999, VID-25, T-12.12-34): a Short's video is its identity, so ANY media key of the media triple is
+    // refused, judged right after the locked read (the author's own 404 first, so this is no oracle) and before any
+    // statement that writes. The caption and the redirect button of a Short edit exactly like any other post's.
+    if (row.media_kind === 'youtube' && mediaReplaced) {
+      throw new ApiError(400, 'VALIDATION_FAILED', { media: 'youtube_not_replaceable' });
+    }
+
     const caption = input.caption ?? row.caption;
-    const mediaKind = mediaReplaced ? nextMediaKind : row.media_kind;
-    const mediaCount = mediaReplaced ? wanted.length : row.media_count;
+    const mediaKind: PostMediaKind = mediaReplaced ? nextMediaKind : row.media_kind;
+    // A Short counts as the post's ONE media for the empty-post rule though it holds no `feed_post_media` row, so
+    // clearing the caption of a Short is allowed.
+    const mediaCount = mediaReplaced
+      ? wanted.length
+      : row.media_kind === 'youtube'
+        ? 1
+        : row.media_count;
 
     // The publishable rule, judged against the RESULTING row rather than against the body: an edit
     // that only clears the caption is refused exactly when the post keeps no media (FEED-01/empty).
@@ -2528,8 +2696,12 @@ export async function softDeletePostInTx(
                   and am.blocked_at is null
                   and am.deleted_at is null))`
     : sql``;
-  const locked = await tx.execute<{ author_user_id: string; caption: string }>(sql`
-    select p.author_user_id, p.caption
+  const locked = await tx.execute<{
+    author_user_id: string;
+    caption: string;
+    youtube_video_id: string | null;
+  }>(sql`
+    select p.author_user_id, p.caption, p.youtube_video_id
       from feed_posts p
      where p.id = ${postId}::uuid
        and p.deleted_at is null
@@ -2544,6 +2716,19 @@ export async function softDeletePostInTx(
            deleted_by_user_id = ${ctx.userId}::uuid
      where id = ${postId}::uuid
        and deleted_at is null`);
+
+  // 12.12-06 (D-999, VID-25, T-12.12-36): a Short's library row goes with its post, in the SAME locked transaction, so
+  // the video id can be published again and the management list drops it (VID-19 for a Short). The post's own row lock
+  // above serialises a second delete (it takes the bare 404 and never reaches this statement) and an edit racing it.
+  // The tenant predicate sits beside RLS, like every statement of this lane.
+  if (target.youtube_video_id !== null) {
+    await tx.execute(sql`
+      update public.youtube_videos
+         set deleted_at = now(), updated_at = now()
+       where id = ${target.youtube_video_id}::uuid
+         and tenant_id = ${ctx.tenantId}::uuid
+         and deleted_at is null`);
+  }
 
   const isAuthor = target.author_user_id === ctx.userId;
   if (!isAuthor) {

@@ -16,6 +16,7 @@ import {
   commentThreadSchema,
   createCommentSchema,
   createPostSchema,
+  createYoutubePostSchema,
   FEED_COMMUNITY_ISSUES,
   FEED_MEDIA_ISSUES,
   feedAuthorCountSchema,
@@ -34,6 +35,7 @@ import {
   countAuthorPosts,
   createComment,
   createPost,
+  createYoutubePost,
   deleteComment,
   getCommentThread,
   getPost,
@@ -248,6 +250,53 @@ const createPostRoute = createRoute({
     404: {
       description:
         "`communityId` names no community visible to this tenant — unknown, another tenant's, or removed. One BARE code with no `details` for all three (D-23, T-05-13), so the composer cannot enumerate another organisation's containers.",
+    },
+  },
+});
+
+/**
+ * 12.12-06 (D-989, D-999, VID-14): an administrator publishes a YouTube Short as a feed post. A fixed segment under
+ * `/posts`, never captured by `/posts/{postId}` (a `POST` there does not exist). The chain is the contract and its order
+ * matters: the feed's own publish permission, then the `videos` module (404 `MODULE_DISABLED`, never 403, so a caller
+ * cannot tell "off" from "not here"), then `videos.manage`, which only `admin_tenant` holds: a support user and a member,
+ * even with `social` on, are 403. The three literals are the one thing a reviewer greps for.
+ */
+const createYoutubePostRoute = createRoute({
+  method: 'post',
+  path: '/posts/youtube',
+  middleware: [
+    requirePermission('feed.post.create'),
+    requireModule('videos'),
+    requirePermission('videos.manage'),
+  ] as const,
+  request: {
+    body: { content: { 'application/json': { schema: createYoutubePostSchema } }, required: true },
+  },
+  responses: {
+    201: {
+      description:
+        "The published Short, in the same shape the feed list returns: `mediaKind: 'youtube'`, `media: []` and `youtube: { videoId }` (with `unavailable: true` once the video can no longer be played). The library row's own id is never part of the answer.",
+      content: { 'application/json': { schema: feedPostSchema } },
+    },
+    400: {
+      description:
+        "`VALIDATION_FAILED`: a body that is not exactly `{ videoId, caption?, communityId? }` (`details.issues`), or `details.videos` carrying `embedding_off` (the owner switched embedding off) or `not_found` (private, deleted or malformed) from the oEmbed read, or `details.community = 'archived'` (the named community is archived). `could_not_read` publishes anyway. Nothing is written in any of these cases.",
+    },
+    403: {
+      description:
+        'The caller does not hold `feed.post.create` or `videos.manage` (a member, even with `social` on, and a support user).',
+    },
+    404: {
+      description:
+        "`MODULE_DISABLED` while the tenant does not have the `videos` module; or `communityId` names no community visible to this tenant (unknown, another tenant's, removed): one BARE code, exactly what the plain create answers.",
+    },
+    409: {
+      description:
+        "`CONFLICT` with `details.videos = 'already_imported'`: the video id is already in this tenant's library, as a Short or as a long video. Nothing is written, and two simultaneous publishes of one id end with one 201 and one 409.",
+    },
+    429: {
+      description:
+        "`RATE_LIMITED`: the tenant's outbound YouTube reads (30 per 10 minutes, shared with the library's link reads and rechecks) are used up. Nothing is written.",
     },
   },
 });
@@ -658,6 +707,9 @@ export const feedRoutes = feed
   })
   .openapi(createPostRoute, async (c) =>
     c.json(await createPost(c.get('ctx'), c.req.valid('json')), 201),
+  )
+  .openapi(createYoutubePostRoute, async (c) =>
+    c.json(await createYoutubePost(c.get('ctx'), c.req.valid('json')), 201),
   )
   .openapi(updatePostRoute, async (c) => {
     const { postId } = c.req.valid('param');

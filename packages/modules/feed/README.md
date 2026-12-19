@@ -150,6 +150,22 @@ lives once in the kernel subpath `@rede-social/contracts/redirect-button`, which
   the raw address as a field of their own.
 - **No tap is counted:** nothing stores, accepts or returns a view, click or tap counter, a schedule or an editor.
 
+**Phase 12.12 (a YouTube Short as a post, D-989, D-999, VID-14, VID-25, VID-26).** `POST /v1/feed/posts/youtube` lets an
+administrator publish a Short as a feed post. The guards are three literals, in this order: `requirePermission('feed.post.create')`,
+`requireModule('videos')` (404 `MODULE_DISABLED` while the module is off) and `requirePermission('videos.manage')` (`admin_tenant`
+only: a support user and a member, even with `social` on, are 403). The body is `.strict()` `{ videoId, caption?, communityId? }`
+(`createYoutubePostSchema`), never a media key. The service reads oEmbed OUTSIDE the transaction through the kernel limiter
+(a refused attempt is 429 `RATE_LIMITED`; `embedding_off` and `not_found` refuse with `details.videos`; `could_not_read` publishes),
+then in ONE transaction validates the community first (`resolveCommunityTarget`, exactly the plain create's answers), registers the
+library row (kind `short`, empty title, never in the Section) and inserts the `feed_posts` row with `media_kind = 'youtube'` and
+`youtube_video_id`, no `feed_post_media` row. A second live publish of the same id, a Short or a long library video, is 409
+`CONFLICT` with `details.videos = 'already_imported'`. `postProjection` carries the Short with ONE tenant-pinned left join (no
+added statement), `toPost` emits `mediaKind: 'youtube'`, `media: []` and `youtube: { videoId, unavailable?: true }` (never the library
+row's uuid), the Reels fragment is `media_kind in ('video','youtube')` with the Mux readiness applied to the `'video'` branch only
+(literals, so `feed_posts_tenant_reel_created_idx` serves it), `PATCH` of a Short refuses every media key
+(`details.media = 'youtube_not_replaceable'`), `DELETE` soft-deletes the library row in the same locked transaction, and a Short
+notifies as the existing `feed.reel` kind.
+
 ## Kernel dependencies
 
 - `@rede-social/contracts/redirect-button` (12.10: the destination rule of the post button, `redirectPostInputSchema`,
@@ -187,7 +203,16 @@ lives once in the kernel subpath `@rede-social/contracts/redirect-button`, which
 - `@rede-social/core/server/rbac/permissions`
 - `@rede-social/core/server/safety/limits` (11.1-08: `memberCommunityPostLimiter` and `safetyLimiterKey`,
   the 30 per hour ceiling on a buyer's post into an organization community)
+- `@rede-social/core/server/youtube/availability` (12.12-06: `applyAvailabilityInTx`, the one write of the availability
+  flag, from the server's own oEmbed answer through the tenant-pinned definer function)
+- `@rede-social/core/server/youtube/limits` (12.12-06: `youtubeReadLimiter` and `youtubeReadKey`, the 30 per 10 minutes
+  ceiling on the tenant's outbound YouTube reads)
+- `@rede-social/core/server/youtube/oembed` (12.12-06: `readOembed` and `OembedOutcome`, the one constant-host oEmbed read)
+- `@rede-social/core/server/youtube/register` (12.12-06: `registerYouTubeVideo`, the one insert of a library row)
 - `@rede-social/core/ui`
+
+The feed names no `videos` package (MOD-01, MOD-02): a Short's library row is reached only through the kernel files above and
+the shared `@rede-social/contracts/youtube` rule (the one video id parser, imported, never copied).
 
 ## Navigation
 

@@ -9,6 +9,7 @@ export { feedRoutes } from './routes';
 export {
   createComment,
   createPost,
+  createYoutubePost,
   deleteComment,
   getPost,
   likeComment,
