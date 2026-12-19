@@ -1,3 +1,4 @@
+import type { YoutubeCard } from '@rede-social/contracts/youtube';
 import { LOCKED_COURSE_IDS } from '@rede-social/core/db/course-gate';
 import { type Tx, withTenantTx } from '@rede-social/core/db/tenant-tx';
 import type { RequestContext } from '@rede-social/core/server/auth/context';
@@ -5,6 +6,7 @@ import { ApiError } from '@rede-social/core/server/http/api-error';
 import { moduleLogger } from '@rede-social/core/server/logging';
 import { assertTenantKey, mediaOriginalKey } from '@rede-social/core/server/media/keys';
 import { signReadFor } from '@rede-social/core/server/media/storage';
+import { moduleFlags } from '@rede-social/core/server/modules/flags-cache';
 import { encodeCursor } from '@rede-social/core/server/paging';
 import { sql } from 'drizzle-orm';
 import type {
@@ -361,6 +363,32 @@ function neighbour(row: OutlineRow | undefined): LearnNeighbour | null {
 }
 
 /**
+ * What the two kernel card functions (the lesson's and the destination's) return: the 11-character id,
+ * the library title and the availability flag. Never the library uuid and never a description (D-998).
+ */
+type YoutubeCardRow = { video_id: string; title: string | null; unavailable: boolean };
+
+/**
+ * Phase 12.12 (VID-22, VID-23; D-992, D-994, D-1000): one card row as the member contract's `youtube` key.
+ * `title` only when it holds text, `unavailable` only as the literal `true` (absence means available),
+ * nothing else ever. `undefined` for no row: the key is then left out of the answer, never `null`.
+ */
+export function youtubeOf(row: YoutubeCardRow | null | undefined): YoutubeCard | undefined {
+  if (!row) return undefined;
+  const title = row.title?.trim() ? row.title : undefined;
+  return {
+    videoId: row.video_id,
+    ...(title === undefined ? {} : { title }),
+    ...(row.unavailable === true ? { unavailable: true as const } : {}),
+  };
+}
+
+/** Whether the `videos` module is on for the caller's tenant (the flag cache, read before the transaction). */
+async function videosEnabled(ctx: RequestContext): Promise<boolean> {
+  return (await moduleFlags.enabledKeys(ctx)).has('videos');
+}
+
+/**
  * `GET /v1/courses/learn/lessons/{lessonId}` (SC 3, COURSE-19, COURSE-22): an OPEN lesson as the
  * member's player reads it. ONE tenant transaction:
  *  1. `app.course_lesson_access` — non-null is refused (`refuseLesson`) before any content is read;
@@ -373,6 +401,7 @@ function neighbour(row: OutlineRow | undefined): LearnNeighbour | null {
  *     progress, the neighbours in course order and the caller's own progress row.
  */
 export async function getLearnLesson(ctx: RequestContext, lessonId: string): Promise<LearnLesson> {
+  const videosOn = await videosEnabled(ctx);
   const answer = await withTenantTx(ctx, async (tx) => {
     await assertOpenLesson(tx, lessonId);
 
@@ -381,6 +410,8 @@ export async function getLearnLesson(ctx: RequestContext, lessonId: string): Pro
              x.video_asset_id, x.video_status, x.duration_seconds
         from app.course_lesson_content(${lessonId}::uuid) x`);
     if (!content) return null;
+    // The card comes AFTER the access answer and the content, in the same transaction (VID-22, D-994).
+    const youtube = videosOn ? await readLessonYoutube(tx, lessonId) : undefined;
 
     const course = await readPublishedCourse(tx, ctx, content.course_id);
     if (!course) return null;
@@ -390,10 +421,10 @@ export async function getLearnLesson(ctx: RequestContext, lessonId: string): Pro
         from app.course_lesson_material_list(${lessonId}::uuid) x
        order by x.position, x.material_id`);
     const rows = await readOutline(tx, course.id);
-    return { content, course, materials, rows };
+    return { content, course, materials, rows, youtube };
   });
   if (!answer) throw new ApiError(404, 'NOT_FOUND');
-  const { content, course, materials, rows } = answer;
+  const { content, course, materials, rows, youtube } = answer;
 
   const index = rows.findIndex((row) => row.lesson_id === content.lesson_id);
   const own = rows[index];
@@ -450,6 +481,7 @@ export async function getLearnLesson(ctx: RequestContext, lessonId: string): Pro
     },
     previous: neighbour(rows[index - 1]),
     next: neighbour(rows[index + 1]),
+    ...(youtube ? { youtube } : {}),
   };
 }
 
@@ -463,6 +495,18 @@ async function assertOpenLesson(tx: Tx, lessonId: string): Promise<void> {
     sql`select app.course_lesson_access(${lessonId}::uuid) as reason`,
   );
   if (!access || access.reason !== null) refuseLesson(access?.reason ?? 'missing');
+}
+
+/**
+ * The lesson's YouTube card (VID-22), asked ONLY after `assertOpenLesson` passed in the same transaction.
+ * The kernel function `app.course_lesson_youtube` repeats the lesson's own gate (the predicate of `app.course_lesson_content`),
+ * so a locked lesson, another tenant's lesson, a removed link and a removed video all answer no row.
+ */
+async function readLessonYoutube(tx: Tx, lessonId: string): Promise<YoutubeCard | undefined> {
+  const [row] = await tx.execute<YoutubeCardRow>(sql`
+    select x.video_id, x.title, x.unavailable
+      from app.course_lesson_youtube(${lessonId}::uuid) x`);
+  return youtubeOf(row);
 }
 
 type ProgressRow = {

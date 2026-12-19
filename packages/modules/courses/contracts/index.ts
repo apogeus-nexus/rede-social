@@ -1,4 +1,5 @@
 import { attachmentKindFor } from '@rede-social/contracts/media';
+import { youtubeCardSchema } from '@rede-social/contracts/youtube';
 import { z } from 'zod';
 
 /**
@@ -567,6 +568,16 @@ export const materialSchema = z
 export type Material = z.infer<typeof materialSchema>;
 
 /**
+ * Phase 12.12 (VID-22, VID-23; D-991, A-UI-7): the YouTube video that serves a lesson or a live, as the
+ * ADMIN's edit screens read it: the member card of `youtubeCardSchema` (`videoId`, optional `title`,
+ * optional `unavailable: true`) plus the library row's uuid `id`. Read-only: no write body of the lesson
+ * or live form accepts it (their strict patch bodies are unchanged), and a member route never carries it.
+ * The one definition for both detail contracts.
+ */
+export const youtubeAdminCardSchema = youtubeCardSchema.extend({ id: z.uuid() }).strict();
+export type YoutubeAdminCard = z.infer<typeof youtubeAdminCardSchema>;
+
+/**
  * `GET /v1/courses/lessons/{lessonId}` — the lesson form's reading (plan 09): the lesson view, its
  * materials by `position, id`, the module it sits in and the course it belongs to. `course.hasProducts`
  * tells the form whether "Aula aberta" (D-407) means anything: on a course no product opens, every
@@ -584,6 +595,9 @@ export const lessonDetailSchema = lessonViewSchema
         hasProducts: z.boolean(),
       })
       .strict(),
+    // Phase 12.12 (VID-22; A-UI-7): the library video that serves the lesson, read-only, only while the
+    // `videos` module is on and a live link exists. Optional, so a stale bundle never meets a required key.
+    youtube: youtubeAdminCardSchema.optional(),
   })
   .strict();
 export type LessonDetail = z.infer<typeof lessonDetailSchema>;
@@ -1011,6 +1025,8 @@ export const liveDetailSchema = z
     products: z.array(courseProductSchema),
     replayLesson: liveReplaySchema.nullable(),
     createdAt: z.iso.datetime(),
+    // Phase 12.12 (VID-23; A-UI-7): the library video that serves the live's recording, read-only.
+    youtube: youtubeAdminCardSchema.optional(),
   })
   .strict();
 export type LiveDetail = z.infer<typeof liveDetailSchema>;
@@ -1216,6 +1232,11 @@ export const learnLessonSchema = z
       .strict(),
     previous: learnNeighbourSchema.nullable(),
     next: learnNeighbourSchema.nullable(),
+    // Phase 12.12 (VID-22; D-992, D-994): the lesson's YouTube card, present only after the lesson's own
+    // access gate passed, only while the `videos` module is on and a live link exists. The hosted
+    // `videoAssetId` and `videoStatus` stay as they were; the web picks the player (the YouTube video
+    // replaces the hosted one). Never the library uuid, never a description.
+    youtube: youtubeCardSchema.optional(),
   })
   .strict();
 export type LearnLesson = z.infer<typeof learnLessonSchema>;
@@ -1450,6 +1471,9 @@ export const learnLiveSchema = z
     serverNow: z.iso.datetime(),
     startsToday: z.boolean(),
     replay: learnLiveReplaySchema.nullable(),
+    // Phase 12.12 (VID-23; D-992, D-994): the recording's YouTube card, present only when the live's gate
+    // passes, the live has ended and the `videos` module is on. Never the library uuid.
+    youtube: youtubeCardSchema.optional(),
   })
   .strict();
 export type LearnLive = z.infer<typeof learnLiveSchema>;
