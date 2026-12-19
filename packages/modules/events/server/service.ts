@@ -38,6 +38,7 @@ import type {
   RsvpInput,
   RsvpResult,
   ViewerOrigin,
+  YoutubeAdminCard,
 } from '../contracts/index';
 import { enterResultSchema, normaliseEventSchedule } from '../contracts/index';
 import { generateCheckinCode } from './checkin-code';
@@ -1051,8 +1052,10 @@ type EventEditRow = {
  * A miss is ONE bare 404 (D-23).
  */
 export async function getEventForEdit(ctx: RequestContext, eventId: string): Promise<EventEdit> {
-  const rows = await withTenantTx(ctx, (tx) =>
-    tx.execute<EventEditRow>(sql`
+  // Phase 12.12-08 (VID-24; D-991, A-UI-7): read BEFORE the transaction, the way `getEvent` does.
+  const videosOn = (await moduleFlags.enabledKeys(ctx)).has('videos');
+  const { rows, youtube } = await withTenantTx(ctx, async (tx) => {
+    const edit = await tx.execute<EventEditRow>(sql`
       select e.id,
              e.title,
              e.description,
@@ -1094,8 +1097,11 @@ export async function getEventForEdit(ctx: RequestContext, eventId: string): Pro
        where e.tenant_id = ${ctx.tenantId}::uuid
          and e.id = ${eventId}::uuid
          and e.deleted_at is null
-       limit 1`),
-  );
+       limit 1`);
+    // One more read of the SAME transaction, and only for an event that exists and only while the module is on.
+    const card = edit[0] && videosOn ? await readYoutubeForEdit(tx, ctx, eventId) : undefined;
+    return { rows: edit, youtube: card };
+  });
   const row = rows[0];
   if (!row) throw new ApiError(404, 'NOT_FOUND');
   const ticket = await ticketForEdit(ctx, row);
@@ -1121,6 +1127,8 @@ export async function getEventForEdit(ctx: RequestContext, eventId: string): Pro
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     schedule: toSchedule(row.schedule),
+    // Phase 12.12-08 (VID-24): the library video that serves the event, read-only; absent for none.
+    ...(youtube === undefined ? {} : { youtube }),
     // Absent for any caller but the tenant admin (D-753); `null` for an admin and an unmapped event.
     ...(ticket === undefined ? {} : { ticket }),
     // Phase 10.2-07 (D-792, OPEN-03): only for the caller who got `ticket` (the tenant admin). The wall
@@ -1143,6 +1151,47 @@ export async function getEventForEdit(ctx: RequestContext, eventId: string): Pro
           ...(typeof row.server_now === 'string' ? { serverNow: row.server_now } : {}),
         }),
   };
+}
+
+/**
+ * Phase 12.12-08 (VID-24; D-991, A-UI-7): the library video that serves an event, for the ADMIN's edit screen,
+ * read in the caller's own lane. The join is tenant-pinned on both tables and the video must not be removed;
+ * the caller has already checked that the `videos` module is on. Read-only: neither strict body of the event
+ * form accepts this key, and the library `id` reaches only the lane the links policy admits (`admin_tenant`
+ * and `support_tenant`; the edit route's manage guard is the first gate).
+ */
+async function readYoutubeForEdit(
+  tx: Tx,
+  ctx: RequestContext,
+  eventId: string,
+): Promise<YoutubeAdminCard | undefined> {
+  const [found] = await tx.execute<{
+    id: string;
+    video_id: string;
+    title: string | null;
+    unavailable: boolean;
+  }>(sql`
+    select v.id, v.video_id, v.title, (v.unavailable_at is not null) as unavailable
+      from youtube_video_links l
+      join youtube_videos v on v.id = l.video_uuid and v.tenant_id = l.tenant_id
+     where l.tenant_id = ${ctx.tenantId}::uuid
+       and l.target_kind = 'event'
+       and l.target_id = ${eventId}::uuid
+       and v.deleted_at is null`);
+  return youtubeAdminOf(found);
+}
+
+/** The admin card from one joined row: the member card of `youtubeOf` plus the library uuid, `undefined` for none. */
+export function youtubeAdminOf(
+  found: { id: string; video_id: string; title: string | null; unavailable: boolean } | undefined,
+): YoutubeAdminCard | undefined {
+  if (!found) return undefined;
+  const card = youtubeOf({
+    youtube_video_id: found.video_id,
+    youtube_title: found.title,
+    youtube_unavailable: found.unavailable,
+  });
+  return card === undefined ? undefined : { id: found.id, ...card };
 }
 
 /**

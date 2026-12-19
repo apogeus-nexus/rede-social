@@ -401,3 +401,191 @@ describe('12.12-08 tracer: an event detail serves its YouTube card in one statem
     expect(own.body.youtube?.videoId).toBe(vid('LabVid001'));
   });
 });
+
+describe('12.12-08 the admin edit read, the write refusal and the destination invariants', () => {
+  const readEdit = async (eventId: string, token = tokens.admin, host: string = HOSTS.demo) => {
+    const res = await request(`/v1/events/${eventId}/edit`, token, {}, host);
+    const raw = await res.text();
+    return {
+      status: res.status,
+      raw,
+      body: (raw ? JSON.parse(raw) : {}) as Record<string, unknown>,
+    };
+  };
+
+  it('the admin edit read carries the library uuid; the member detail of the same event never does', async () => {
+    const event = await createEvent('edit-read');
+    const videoUuid = await insertVideo(tenantIds.demo, vid('EditRead1'), {
+      title: `${PREFIX} edit read`,
+    });
+    await linkEvent(tenantIds.demo, videoUuid, event.id);
+
+    const edit = await readEdit(event.id);
+    expect(edit.status, edit.raw).toBe(200);
+    expect(edit.body.youtube).toEqual({
+      id: videoUuid,
+      videoId: vid('EditRead1'),
+      title: `${PREFIX} edit read`,
+    });
+
+    const member = await readDetail(event.id);
+    expect(member.body.youtube).toEqual({
+      videoId: vid('EditRead1'),
+      title: `${PREFIX} edit read`,
+    });
+    expect(member.raw).not.toContain(videoUuid);
+
+    // The flag follows the library row on the edit read too.
+    await adminSql`update public.youtube_videos set unavailable_at = now() where id = ${videoUuid}::uuid`;
+    expect((await readEdit(event.id)).body.youtube).toMatchObject({
+      id: videoUuid,
+      unavailable: true,
+    });
+  });
+
+  it('removing the library video removes the key from the edit read and from the member read', async () => {
+    const event = await createEvent('edit-removed');
+    const videoUuid = await insertVideo(tenantIds.demo, vid('EditGone1'));
+    await linkEvent(tenantIds.demo, videoUuid, event.id);
+    expect((await readEdit(event.id)).body.youtube).toBeDefined();
+    expect((await readDetail(event.id)).body.youtube).toBeDefined();
+
+    await adminSql`update public.youtube_videos set deleted_at = now() where id = ${videoUuid}::uuid`;
+    expect((await readEdit(event.id)).body).not.toHaveProperty('youtube');
+    expect((await readDetail(event.id)).body).not.toHaveProperty('youtube');
+  });
+
+  it('the edit read has no key for an unlinked event, for the module off, and no card of another tenant', async () => {
+    const plain = await createEvent('edit-plain');
+    expect((await readEdit(plain.id)).body).not.toHaveProperty('youtube');
+
+    const event = await createEvent('edit-module-off');
+    await linkEvent(tenantIds.demo, await insertVideo(tenantIds.demo, vid('EditOff01')), event.id);
+    const restore = await setVideosModule('rede-demo', false);
+    try {
+      const off = await readEdit(event.id);
+      expect(off.status).toBe(200);
+      expect(off.body).not.toHaveProperty('youtube');
+    } finally {
+      await restore();
+    }
+
+    // The demo admin asking for the edit read of a lab event on the demo host: the bare 404.
+    const labAdmin = await signInAs('admin@rede-lab.local', SEED_PASSWORD);
+    const labEvent = await createEvent('edit-lab', { host: HOSTS.lab, token: labAdmin });
+    await linkEvent(tenantIds.lab, await insertVideo(tenantIds.lab, vid('EditLab01')), labEvent.id);
+    const cross = await readEdit(labEvent.id, tokens.admin, HOSTS.demo);
+    expect(cross.status).toBe(404);
+    expect(cross.raw).not.toContain(vid('EditLab01'));
+    expect((cross.body as unknown as Envelope).error.details).toBeUndefined();
+  });
+
+  it('a member and a support user keep the refusal they get today, with no card in it', async () => {
+    const linked = await createEvent('edit-roles');
+    await linkEvent(tenantIds.demo, await insertVideo(tenantIds.demo, vid('EditRole1')), linked.id);
+    const plain = await createEvent('edit-roles-plain');
+    for (const token of [tokens.member, tokens.support]) {
+      const withLink = await readEdit(linked.id, token);
+      const without = await readEdit(plain.id, token);
+      expect(withLink.status).toBe(without.status);
+      expect(withLink.status).toBe(403);
+      expect(withLink.raw).not.toContain(vid('EditRole1'));
+    }
+  });
+
+  it('the event form has no write path for the card: a `youtube` key on the update or the status write is a 400', async () => {
+    const event = await createEvent('write-refusal');
+    const videoUuid = await insertVideo(tenantIds.demo, vid('WriteRef1'));
+    const date = tenantDate(4);
+    const base = {
+      title: `${PREFIX} write-refusal`,
+      format: 'online',
+      meetingUrl: 'https://example.test/sala',
+      start: { date, time: '19:00' },
+      end: { date, time: '21:00' },
+    };
+    // Positive control: the very same body WITHOUT the key is a valid update, so the 400s below are the key's.
+    const control = await request(`/v1/events/${event.id}`, tokens.admin, {
+      method: 'PUT',
+      body: JSON.stringify(base),
+    });
+    expect(control.status, await control.clone().text()).toBe(200);
+    const before = await readEdit(event.id);
+
+    for (const youtube of [
+      { videoId: vid('WriteRef1') },
+      { id: videoUuid, videoId: vid('WriteRef1') },
+      videoUuid,
+    ]) {
+      const put = await request(`/v1/events/${event.id}`, tokens.admin, {
+        method: 'PUT',
+        body: JSON.stringify({ ...base, youtube }),
+      });
+      expect(put.status, 'PUT with a youtube key').toBe(400);
+    }
+    const patch = await request(`/v1/events/${event.id}`, tokens.admin, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'cancelled', youtube: { videoId: vid('WriteRef1') } }),
+    });
+    expect(patch.status, 'PATCH with a youtube key').toBe(400);
+    const create = await request('/v1/events', tokens.admin, {
+      method: 'POST',
+      body: JSON.stringify({ ...base, title: `${PREFIX} write-refusal-create`, youtube: {} }),
+    });
+    expect(create.status, 'POST with a youtube key').toBe(400);
+
+    // Nothing changed: the event reads as before, with no link and no new event.
+    const after = await readEdit(event.id);
+    expect(after.body).toEqual(before.body);
+    const [links] = await adminSql<{ n: number }[]>`
+      select count(*)::int as n from public.youtube_video_links where target_id = ${event.id}::uuid`;
+    expect(links?.n).toBe(0);
+    const [created] = await adminSql<{ n: number }[]>`
+      select count(*)::int as n from public.events where title = ${`${PREFIX} write-refusal-create`}`;
+    expect(created?.n).toBe(0);
+  });
+
+  it("the kernel function answers no row for another tenant's event, with an own-tenant positive control", async () => {
+    const event = await createEvent('function-pin');
+    await linkEvent(tenantIds.demo, await insertVideo(tenantIds.demo, vid('FnPin001')), event.id);
+    const callAs = async (tenantId: string): Promise<number> =>
+      adminSql.begin(async (tx) => {
+        await tx`select set_config('request.jwt.claims', ${JSON.stringify({ tenant_id: tenantId, role: 'authenticated' })}, true)`;
+        await tx`set local role authenticated`;
+        const rows =
+          await tx`select * from app.youtube_destination_card('event', ${event.id}::uuid)`;
+        return rows.length;
+      });
+    expect(await callAs(tenantIds.demo)).toBe(1);
+    expect(await callAs(tenantIds.lab)).toBe(0);
+    // A lesson id can never leave through this function, whatever the link table holds.
+    const lessonKind = await adminSql.begin(async (tx) => {
+      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ tenant_id: tenantIds.demo, role: 'authenticated' })}, true)`;
+      await tx`set local role authenticated`;
+      return (await tx`select * from app.youtube_destination_card('lesson', ${event.id}::uuid)`)
+        .length;
+    });
+    expect(lessonKind).toBe(0);
+  });
+
+  it('two reads racing a link removal each answer with or without the key and never an error', async () => {
+    const event = await createEvent('race');
+    const videoUuid = await insertVideo(tenantIds.demo, vid('RaceEvt01'));
+    await linkEvent(tenantIds.demo, videoUuid, event.id);
+
+    const reads = Promise.all([
+      readDetail(event.id),
+      readEdit(event.id),
+      readDetail(event.id),
+      readEdit(event.id),
+    ]);
+    const removal = unlinkEvent(tenantIds.demo, event.id);
+    const [results] = await Promise.all([reads, removal]);
+    for (const result of results) {
+      expect(result.status).toBe(200);
+      const youtube = (result.body as { youtube?: { videoId: string } }).youtube;
+      if (youtube !== undefined) expect(youtube.videoId).toBe(vid('RaceEvt01'));
+    }
+    expect((await readDetail(event.id)).body).not.toHaveProperty('youtube');
+  });
+});

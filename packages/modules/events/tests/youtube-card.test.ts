@@ -1,6 +1,6 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { eventDetailSchema } from '../contracts/index';
+import { eventDetailSchema, eventEditSchema } from '../contracts/index';
 
 /**
  * Phase 12.12 plan 08 (VID-24; D-992, D-994, D-998, D-1001): an event's detail carries its YouTube card as
@@ -19,13 +19,15 @@ const dialect = new PgDialect();
 const statements: string[] = [];
 let videosOn = false;
 let answer: unknown[] = [];
+/** When non-empty, one entry per statement, in order; otherwise `answer` answers every statement. */
+let queue: unknown[][] = [];
 
 vi.mock('@rede-social/core/db/tenant-tx', () => ({
   withTenantTx: <T>(_ctx: unknown, fn: (t: unknown) => Promise<T>): Promise<T> =>
     fn({
       execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
         statements.push(dialect.sqlToQuery(query).sql);
-        return answer;
+        return queue.length > 0 ? (queue.shift() ?? []) : answer;
       },
     }),
 }));
@@ -36,7 +38,7 @@ vi.mock('@rede-social/core/server/modules/flags-cache', () => ({
   },
 }));
 
-const { getEvent, youtubeOf } = await import('../server/service');
+const { getEvent, getEventForEdit, youtubeAdminOf, youtubeOf } = await import('../server/service');
 
 const context = () =>
   ({ tenantId: TENANT_ID, userId: USER_ID, role: 'member' }) as Parameters<typeof getEvent>[0];
@@ -63,6 +65,7 @@ beforeEach(() => {
   statements.length = 0;
   videosOn = false;
   answer = [];
+  queue = [];
 });
 
 describe('youtubeOf (the member card from the three detail columns)', () => {
@@ -195,6 +198,123 @@ describe('getEvent: one statement, the join only while the module is on', () => 
     const read = await getEvent(context(), EVENT_ID);
     expect(statements).toHaveLength(1);
     expect(statements[0]).not.toContain('youtube');
+    expect(read).not.toHaveProperty('youtube');
+  });
+});
+
+const LIBRARY_ID = '44444444-4444-4444-8444-444444444444';
+
+const editRow = {
+  id: EVENT_ID,
+  title: 'Encontro anual',
+  description: '',
+  cover_asset_id: null,
+  cover_variant_widths: null,
+  poster_asset_id: null,
+  poster_variant_widths: null,
+  category: null,
+  capacity: null,
+  ticket_price_cents: null,
+  featured: false,
+  schedule: [],
+  format: 'online' as const,
+  venue_name: null,
+  address: null,
+  meeting_url: null,
+  start_date: '2026-10-12',
+  start_time: '19:00',
+  end_date: '2026-10-12',
+  end_time: '21:00',
+  status: 'active' as const,
+  starts_at: '2026-10-12T22:00:00.000000Z',
+  ends_at: '2026-10-13T00:00:00.000000Z',
+};
+
+describe('youtubeAdminOf (the admin card: the member card plus the library uuid)', () => {
+  it('adds the uuid to the member card and nothing else', () => {
+    expect(
+      youtubeAdminOf({ id: LIBRARY_ID, video_id: VIDEO_ID, title: 'Palestra', unavailable: true }),
+    ).toEqual({ id: LIBRARY_ID, videoId: VIDEO_ID, title: 'Palestra', unavailable: true });
+    expect(
+      youtubeAdminOf({ id: LIBRARY_ID, video_id: VIDEO_ID, title: null, unavailable: false }),
+    ).toEqual({ id: LIBRARY_ID, videoId: VIDEO_ID });
+    expect(youtubeAdminOf(undefined)).toBeUndefined();
+  });
+});
+
+describe('eventEditSchema carries the optional admin card, and only with its uuid', () => {
+  const edit = {
+    id: EVENT_ID,
+    title: 'Encontro',
+    description: '',
+    coverAssetId: null,
+    coverVariantWidths: [],
+    category: null,
+    capacity: null,
+    format: 'online',
+    venueName: null,
+    address: null,
+    meetingUrl: null,
+    start: { date: '2026-10-12', time: '19:00' },
+    end: { date: '2026-10-12', time: '21:00' },
+    status: 'active',
+    startsAt: '2026-10-12T22:00:00.000000Z',
+    endsAt: '2026-10-13T00:00:00.000000Z',
+  };
+
+  it('parses with and without the key; refuses a card with no uuid or an extra key', () => {
+    expect(eventEditSchema.safeParse(edit).success).toBe(true);
+    expect(
+      eventEditSchema.safeParse({ ...edit, youtube: { id: LIBRARY_ID, videoId: VIDEO_ID } })
+        .success,
+    ).toBe(true);
+    expect(eventEditSchema.safeParse({ ...edit, youtube: { videoId: VIDEO_ID } }).success).toBe(
+      false,
+    );
+    expect(
+      eventEditSchema.safeParse({
+        ...edit,
+        youtube: { id: LIBRARY_ID, videoId: VIDEO_ID, description: 'x' },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('getEventForEdit: the card is one more read of the same transaction, only while the module is on', () => {
+  it('with the module on reads the link and the video, tenant-pinned, and spreads the admin card', async () => {
+    videosOn = true;
+    queue = [
+      [editRow],
+      [{ id: LIBRARY_ID, video_id: VIDEO_ID, title: 'Palestra', unavailable: false }],
+    ];
+    const admin = { ...context(), role: 'admin_tenant' } as Parameters<typeof getEventForEdit>[0];
+    const read = await getEventForEdit(admin, EVENT_ID);
+    expect(statements).toHaveLength(2);
+    expect(statements[1]).toContain('youtube_video_links');
+    expect(statements[1]).toContain("l.target_kind = 'event'");
+    expect(statements[1]).toContain('l.tenant_id = $1::uuid');
+    expect(statements[1]).toContain('v.deleted_at is null');
+    expect(read.youtube).toEqual({ id: LIBRARY_ID, videoId: VIDEO_ID, title: 'Palestra' });
+  });
+
+  it('with the module off, or an event that is missing, there is no second statement', async () => {
+    queue = [[editRow]];
+    const off = await getEventForEdit(context(), EVENT_ID);
+    expect(statements).toHaveLength(1);
+    expect(off).not.toHaveProperty('youtube');
+
+    statements.length = 0;
+    videosOn = true;
+    queue = [[]];
+    await expect(getEventForEdit(context(), EVENT_ID)).rejects.toMatchObject({ status: 404 });
+    expect(statements).toHaveLength(1);
+  });
+
+  it('with the module on and no link the key is absent, never null', async () => {
+    videosOn = true;
+    queue = [[editRow], []];
+    const read = await getEventForEdit(context(), EVENT_ID);
+    expect(statements).toHaveLength(2);
     expect(read).not.toHaveProperty('youtube');
   });
 });

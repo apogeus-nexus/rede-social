@@ -70,6 +70,7 @@ Deleting an event emits nothing: it is silent, and its scheduled reminders skip 
 - `@rede-social/core/server/jobs/boss`
 - `@rede-social/core/server/logging`
 - `@rede-social/core/server/media/service`
+- `@rede-social/core/server/modules/flags-cache` (12.12-08: the `videos` flag, read before the detail and the edit reads that carry the YouTube card)
 - `@rede-social/core/server/modules/manifest`
 - `@rede-social/core/server/modules/require-module`
 - `@rede-social/core/server/notifications/source`

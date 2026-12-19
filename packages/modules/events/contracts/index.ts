@@ -695,6 +695,14 @@ export const eventTicketAdminSchema = z
 export type EventTicketAdmin = z.infer<typeof eventTicketAdminSchema>;
 
 /**
+ * Phase 12.12 (VID-24; D-991, A-UI-7): the YouTube video that serves an event, as the ADMIN's edit screen reads
+ * it: the member card of `youtubeCardSchema` plus the library row's uuid `id`. Read-only: neither strict write
+ * body of the event form accepts it, and a member route never builds this shape.
+ */
+export const youtubeAdminCardSchema = youtubeCardSchema.extend({ id: z.uuid() }).strict();
+export type YoutubeAdminCard = z.infer<typeof youtubeAdminCardSchema>;
+
+/**
  * `GET /v1/events/{eventId}/edit` (06-04, D-214): the event as the edit FORM needs it. Returned ONLY
  * by the manage-guarded edit read, never by a member-reachable route, which is why it may carry
  * `meetingUrl` (read through the admin-only `event_secrets_staff_all` policy; a manage-holding
@@ -759,6 +767,8 @@ export const eventEditSchema = z
     /** Phase 10.2: the same opening as a six-digit UTC instant, and the database `now()` of the read. */
     registrationOpensAt: z.string().optional(),
     serverNow: z.string().optional(),
+    /** Phase 12.12 (VID-24; D-991, A-UI-7): the library video that serves the event; read-only, absent for none. */
+    youtube: youtubeAdminCardSchema.optional(),
   })
   .strict();
 export type EventEdit = z.infer<typeof eventEditSchema>;
