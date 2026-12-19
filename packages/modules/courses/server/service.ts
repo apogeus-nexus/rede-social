@@ -55,6 +55,7 @@ import type {
   TrackRow,
   TrackStatus,
   TrackStatusBody,
+  YoutubeAdminCard,
 } from '../contracts/index';
 import {
   LESSON_PICKER_MAX,
@@ -1466,6 +1467,47 @@ async function readMaterials(tx: Tx, ctx: RequestContext, lessonId: string): Pro
   return rows.map(materialView);
 }
 
+/**
+ * Phase 12.12 (VID-22, VID-23; D-991, A-UI-7): the library video that serves a lesson or a live, for the
+ * ADMIN's edit screens, read in the caller's own lane. The join is tenant-pinned on both tables, the video
+ * must not be removed, and the statement returns a row only while the tenant's `videos` module is on (the
+ * database's own answer, so a switch is seen at once). Read-only: no write body of the lesson or live form
+ * accepts this key. The library `id` reaches `admin_tenant` and `support_tenant` only: the links table
+ * has no member policy, and a member route never builds this shape.
+ */
+async function readYoutubeOf(
+  tx: Tx,
+  ctx: RequestContext,
+  targetKind: 'lesson' | 'live',
+  targetId: string,
+): Promise<YoutubeAdminCard | undefined> {
+  const [row] = await tx.execute<{
+    id: string;
+    video_id: string;
+    title: string | null;
+    unavailable: boolean;
+  }>(sql`
+    select v.id, v.video_id, v.title, (v.unavailable_at is not null) as unavailable
+      from youtube_video_links l
+      join youtube_videos v on v.id = l.video_uuid and v.tenant_id = l.tenant_id
+     where l.tenant_id = ${ctx.tenantId}::uuid
+       and l.target_kind = ${targetKind}
+       and l.target_id = ${targetId}::uuid
+       and v.deleted_at is null
+       and exists (select 1
+                     from tenant_modules m
+                    where m.tenant_id = l.tenant_id
+                      and m.module_key = 'videos'
+                      and m.enabled)`);
+  if (!row) return undefined;
+  return {
+    id: row.id,
+    videoId: row.video_id,
+    ...(row.title?.trim() ? { title: row.title } : {}),
+    ...(row.unavailable ? { unavailable: true as const } : {}),
+  };
+}
+
 type LessonDetailRow = LessonRow & {
   module_title: string;
   module_position: number;
@@ -1503,6 +1545,7 @@ async function readLessonDetail(
        and l.deleted_at is null`);
   const row = rows[0];
   if (!row) return null;
+  const youtube = await readYoutubeOf(tx, ctx, 'lesson', lessonId);
   return {
     ...lessonView(row),
     materials: await readMaterials(tx, ctx, lessonId),
@@ -1513,6 +1556,7 @@ async function readLessonDetail(
       status: row.course_status as CourseStatus,
       hasProducts: row.has_products,
     },
+    ...(youtube ? { youtube } : {}),
   };
 }
 
@@ -2419,6 +2463,7 @@ async function readLive(
   const live = rows[0];
   if (!live) return null;
   const products = await linkedLiveProducts(tx, ctx, live.id);
+  const youtube = await readYoutubeOf(tx, ctx, 'live', live.id);
   return {
     id: live.id,
     title: live.title,
@@ -2439,6 +2484,7 @@ async function readLive(
           }
         : null,
     createdAt: live.created_at,
+    ...(youtube ? { youtube } : {}),
   };
 }
 

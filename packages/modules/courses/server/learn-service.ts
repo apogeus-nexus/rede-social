@@ -568,7 +568,8 @@ type ProgressRow = {
  *  1. the access answer — a lesson the caller cannot open is the bare 404, `403 lesson_locked` or
  *     `409 lesson_sequence_locked`, and nothing is written (the RLS `with check` asks the same
  *     function, so a skip is refused twice, T-08.5-06);
- *  2. the lesson's ready video duration (`app.course_lesson_content`; 0 without a ready video);
+ *  2. the lesson's ready video duration (`app.course_lesson_content`; 0 without a ready video, and 0
+ *     for a lesson a YouTube video serves, D-993);
  *  3. the position is clamped to `[0, duration]`; the lesson completes when `completed: true` was
  *     sent or when `duration > 0` and the clamped position reaches `ceil(0.9 * duration)` — the
  *     SERVER decides, from its own duration (R-Pitfall 10);
@@ -587,6 +588,7 @@ export async function writeLessonProgress(
 ): Promise<ProgressResult | null> {
   if (ctx.role === 'admin_tenant') return null;
 
+  const videosOn = await videosEnabled(ctx);
   const row = await withTenantTx(ctx, async (tx) => {
     await assertOpenLesson(tx, lessonId);
     const [content] = await tx.execute<{
@@ -599,8 +601,17 @@ export async function writeLessonProgress(
     // The access answer said open, so the lesson is readable; a removal racing this write reads as
     // a miss.
     if (!content) return null;
-    const duration =
-      content.video_status === 'ready' ? Math.max(content.duration_seconds ?? 0, 0) : 0;
+    // D-993 (VID-22, T-12.12-39): a lesson that a YouTube video serves has NO duration, the same zero as
+    // a lesson with no ready video. The YouTube player never reports a position, so no position is read,
+    // stored or trusted for it: the clamp below pins it to 0 and the lesson completes ONLY when the body
+    // carries `completed: true` (the member's "Marcar como concluída"). Asked inside the transaction that
+    // asked the access answer, through the gated function, with the module on.
+    const youtube = videosOn ? await readLessonYoutube(tx, lessonId) : undefined;
+    const duration = youtube
+      ? 0
+      : content.video_status === 'ready'
+        ? Math.max(content.duration_seconds ?? 0, 0)
+        : 0;
     const keepPosition = body.positionSeconds === undefined;
     const position = Math.min(Math.max(body.positionSeconds ?? 0, 0), duration);
     const complete =

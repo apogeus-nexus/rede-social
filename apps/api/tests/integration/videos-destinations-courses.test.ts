@@ -10,6 +10,8 @@ import {
   learnLessonSchema,
   learnLiveSchema,
   learnLivesPageSchema,
+  lessonDetailSchema,
+  liveDetailSchema,
 } from '@rede-social/module-courses/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -700,5 +702,208 @@ describe('12.12-07 live recording: window, lock, recorded state and the recorded
     const { live } = await livePage(ids.locked);
     expect(live.state).toBe('replay');
     expect(live.youtube?.videoId).toBe(liveVid('L'));
+  });
+});
+
+// ── The progress rule and the admin edit reads ─────────────────────────────────────────────────────
+
+describe('12.12-07 progress: a YouTube lesson completes only by the member’s button (D-993)', () => {
+  const progress = (body: unknown, token = tokens.member) =>
+    learnRequest(
+      'PUT',
+      `/v1/courses/learn/lessons/${fixture.freeLessonId}/progress`,
+      token,
+      HOSTS.demo,
+      body,
+    );
+
+  const stored = async (email: string) => {
+    const [row] = await adminSql<{ last_position_seconds: number; completed_at: string | null }[]>`
+      select p.last_position_seconds, p.completed_at::text as completed_at
+        from public.course_lesson_progress p join public.users u on u.id = p.user_id
+       where p.lesson_id = ${fixture.freeLessonId}::uuid and u.email = ${email}`;
+    return row;
+  };
+
+  const resetProgress = async () => {
+    await adminSql`
+      delete from public.course_lesson_progress where lesson_id = ${fixture.freeLessonId}::uuid`;
+  };
+
+  it('a reported position is clamped to zero and never completes the lesson, however large', async () => {
+    await resetProgress();
+    // The lesson holds a ready 600 s hosted video AND the YouTube link: the card wins (no duration).
+    const card = learnLessonSchema.parse(
+      await (await get(`/v1/courses/learn/lessons/${fixture.freeLessonId}`, tokens.member)).json(),
+    );
+    expect(card.youtube?.videoId).toBe(FREE_VID);
+    expect(card.durationSeconds).toBe(600);
+
+    for (const positionSeconds of [9999, 570, 600]) {
+      const res = await progress({ positionSeconds });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ completedAt: null, lastPositionSeconds: 0 });
+    }
+    const row = await stored(DEMO_MEMBER);
+    expect(row?.last_position_seconds).toBe(0);
+    expect(row?.completed_at).toBeNull();
+  });
+
+  it('`completed: true` completes it, and a later position never reverts or moves the completion', async () => {
+    const done = await progress({ completed: true });
+    expect(done.status).toBe(200);
+    const first = (await done.json()) as {
+      completedAt: string | null;
+      lastPositionSeconds: number;
+    };
+    expect(first.completedAt).not.toBeNull();
+    expect(first.lastPositionSeconds).toBe(0);
+
+    const later = await progress({ positionSeconds: 5 });
+    expect(later.status).toBe(200);
+    expect(((await later.json()) as { completedAt: string | null }).completedAt).toBe(
+      first.completedAt,
+    );
+    expect((await stored(DEMO_MEMBER))?.completed_at).not.toBeNull();
+  });
+
+  it('a lesson WITHOUT a card and with a ready hosted video completes at 90 percent exactly as before', async () => {
+    await resetProgress();
+    await unlink(fixture.tenantId, 'lesson', fixture.freeLessonId);
+    try {
+      const res = await progress({ positionSeconds: 9999 });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        completedAt: string | null;
+        lastPositionSeconds: number;
+      };
+      expect(body.completedAt).not.toBeNull();
+      expect(body.lastPositionSeconds).toBe(600);
+    } finally {
+      await linkVideo(fixture.tenantId, freeVideoUuid, 'lesson', fixture.freeLessonId);
+      await resetProgress();
+    }
+  });
+
+  it('with the videos module off the old rule applies even while the link row exists', async () => {
+    const restore = await setVideosModule('rede-demo', false);
+    try {
+      const res = await progress({ positionSeconds: 9999 });
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { completedAt: string | null }).completedAt).not.toBeNull();
+    } finally {
+      await restore();
+      await resetProgress();
+    }
+  });
+
+  it('admin_tenant still writes nothing (204)', async () => {
+    const res = await progress({ completed: true }, tokens.admin);
+    expect(res.status).toBe(204);
+    expect(await stored(DEMO_ADMIN)).toBeUndefined();
+  });
+});
+
+describe('12.12-07 admin edit reads: the library video of a lesson or a live, read-only', () => {
+  let liveId = '';
+  let sharedUuid = '';
+
+  const adminLesson = (token = tokens.admin) =>
+    get(`/v1/courses/lessons/${fixture.freeLessonId}`, token);
+  const adminLive = (token = tokens.admin) => get(`/v1/courses/lives/${liveId}`, token);
+
+  it('the lesson detail and the live detail carry `youtube.id` equal to the library row', async () => {
+    const [video] = await adminSql<{ id: string }[]>`
+      select id::text as id from public.youtube_videos
+       where tenant_id = ${fixture.tenantId}::uuid and video_id = ${FREE_VID}`;
+    sharedUuid = video?.id ?? '';
+    expect(sharedUuid).toBe(freeVideoUuid);
+    liveId = await sqlLive('admin-read', { startsAt: inMinutes(-500) });
+    await linkVideo(fixture.tenantId, sharedUuid, 'live', liveId);
+
+    const lesson = lessonDetailSchema.parse(await (await adminLesson()).json());
+    expect(lesson.youtube).toEqual({
+      id: sharedUuid,
+      videoId: FREE_VID,
+      title: `${PREFIX} aula aberta`,
+    });
+    const live = liveDetailSchema.parse(await (await adminLive()).json());
+    expect(live.youtube).toEqual({
+      id: sharedUuid,
+      videoId: FREE_VID,
+      title: `${PREFIX} aula aberta`,
+    });
+  });
+
+  it('a member never receives the key or the library id from any member route or admin route', async () => {
+    const raws = await Promise.all([
+      get(`/v1/courses/learn/lessons/${fixture.freeLessonId}`, tokens.member).then((r) => r.text()),
+      get(`/v1/courses/learn/courses/${fixture.courseId}`, tokens.member).then((r) => r.text()),
+      get(`/v1/courses/learn/lives/${liveId}`, tokens.member).then((r) => r.text()),
+      get('/v1/courses/learn/lives', tokens.member).then((r) => r.text()),
+    ]);
+    for (const raw of raws) expect(raw).not.toContain(sharedUuid);
+    // The learn lesson and live carry the member shape: no `id` inside the card.
+    const lesson = JSON.parse(raws[0] ?? '{}') as { youtube?: Record<string, unknown> };
+    expect(Object.keys(lesson.youtube ?? {})).not.toContain('id');
+    // The admin reads themselves refuse a member.
+    const refused = await adminLesson(tokens.member);
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).not.toContain(sharedUuid);
+  });
+
+  it('a PATCH of the lesson or the live with a `youtube` key answers 400 and changes nothing', async () => {
+    const youtube = { id: sharedUuid, videoId: PAID_VID };
+    const lesson = await learnRequest(
+      'PATCH',
+      `/v1/courses/lessons/${fixture.freeLessonId}`,
+      tokens.admin,
+      HOSTS.demo,
+      { youtube },
+    );
+    expect(lesson.status).toBe(400);
+    const lessonWithTitle = await learnRequest(
+      'PATCH',
+      `/v1/courses/lessons/${fixture.freeLessonId}`,
+      tokens.admin,
+      HOSTS.demo,
+      { title: 'novo titulo', youtube },
+    );
+    expect(lessonWithTitle.status).toBe(400);
+    const live = await learnRequest(
+      'PATCH',
+      `/v1/courses/lives/${liveId}`,
+      tokens.admin,
+      HOSTS.demo,
+      { youtube },
+    );
+    expect(live.status).toBe(400);
+    const [link] = await adminSql<{ video_uuid: string }[]>`
+      select video_uuid::text as video_uuid from public.youtube_video_links
+       where target_kind = 'lesson' and target_id = ${fixture.freeLessonId}::uuid`;
+    expect(link?.video_uuid).toBe(sharedUuid);
+    const [unchanged] = await adminSql<{ title: string }[]>`
+      select title from public.course_lessons where id = ${fixture.freeLessonId}::uuid`;
+    expect(unchanged?.title).toBe(FREE_LESSON_TITLE);
+  });
+
+  it('a removed library video drops the key from both admin reads, and so does a module that is off', async () => {
+    await adminSql`
+      update public.youtube_videos set deleted_at = now() where id = ${sharedUuid}::uuid`;
+    expect(lessonDetailSchema.parse(await (await adminLesson()).json()).youtube).toBeUndefined();
+    expect(liveDetailSchema.parse(await (await adminLive()).json()).youtube).toBeUndefined();
+    await adminSql`update public.youtube_videos set deleted_at = null where id = ${sharedUuid}::uuid`;
+    expect(lessonDetailSchema.parse(await (await adminLesson()).json()).youtube).toBeDefined();
+
+    const restore = await setVideosModule('rede-demo', false);
+    try {
+      const lesson = await (await adminLesson()).text();
+      const live = await (await adminLive()).text();
+      expect(lesson).not.toContain('youtube');
+      expect(live).not.toContain('youtube');
+    } finally {
+      await restore();
+    }
+    expect(liveDetailSchema.parse(await (await adminLive()).json()).youtube).toBeDefined();
   });
 });
