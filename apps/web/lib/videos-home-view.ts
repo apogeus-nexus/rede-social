@@ -1,4 +1,6 @@
 import { COURSE_PERMISSIONS } from '@rede-social/module-courses/contracts';
+import type { MemberVideo } from '@rede-social/module-videos/contracts';
+import { z } from 'zod';
 import { adminScreenHref, memberScreenHref } from '@/lib/member-area';
 
 /**
@@ -85,15 +87,21 @@ export interface FeaturedCardView {
 }
 
 /**
- * RED-PHASE stub (12.12-14 task 2): deliberately inert so the failing tests below fail on their ASSERTIONS and not
- * on an import. The GREEN commit replaces it in full.
+ * The card's view (UI-D-1011, UI-D-1012): `null` (no card, no space) for a missing featured video AND for an id that
+ * is not a uuid, so an API answer the web cannot route never becomes a link (T-12.12-81). The href is built here
+ * from the validated id alone; the description is kept as it came unless it is blank.
  */
 export function featuredCardView(
-  _featured:
-    | { id: string; videoId: string; title: string; description?: string; unavailable?: true }
-    | null
-    | undefined,
-  _t: VideosHomeTranslator,
+  featured: MemberVideo | null | undefined,
+  t: VideosHomeTranslator,
 ): FeaturedCardView | null {
-  return null;
+  if (!featured || !z.uuid().safeParse(featured.id).success) return null;
+  return {
+    href: `/videos/${featured.id}`,
+    videoId: featured.videoId,
+    title: featured.title,
+    description: featured.description?.trim() ? featured.description : null,
+    name: t('featured.watch', { title: featured.title }),
+    unavailable: featured.unavailable === true,
+  };
 }

@@ -40,6 +40,7 @@ import type { ReelsHostBinding } from '@/components/reels/ReelsHost';
 import type { ReelsOverlayBinding } from '@/components/reels/ReelsOverlay';
 import { StoriesBand } from '@/components/stories/StoriesBand';
 import { StoriesSurface } from '@/components/stories/StoriesSurface';
+import { FeaturedVideoCard } from '@/components/videos/FeaturedVideoCard';
 import { FeedFilters } from '@/components/videos/FeedFilters';
 import { readAdminIconChoice } from '@/lib/admin-icon-cookie';
 import { withAuthorInstagrams } from '@/lib/author-instagram';
@@ -71,7 +72,7 @@ import {
 import { collectTabDots, eventsTabDot, type TabDot, type TabDotLoader } from '@/lib/tab-dots';
 import { primaryHostOrigin } from '@/lib/tenant-host';
 import { loadVideosHome } from '@/lib/videos-home';
-import { filterPills } from '@/lib/videos-home-view';
+import { featuredCardView, filterPills } from '@/lib/videos-home-view';
 
 /**
  * The WEB composition point for module UI (MOD-02, D-42). The API registry
@@ -837,11 +838,26 @@ const videosFiltersHome: HomeSlotRenderer = async ({ bootstrap }) => {
   return pills.length === 0 ? null : <FeedFilters pills={pills} label={t('filters.label')} />;
 };
 
+/**
+ * `videos` → home[1] at order 8 (12.12-14, D-997, D-1001, UI-D-1011, UI-D-1012): the featured video card above the
+ * feed (10), back to back with the row. It awaits the SAME cached `loadVideosHome` as the row, so the two slots of
+ * one render make ONE request. With no featured video, a failed read or an id the web cannot route, the node is
+ * `null` and `HomeSlots` leaves no space.
+ */
+const videosFeaturedHome: HomeSlotRenderer = async () => {
+  const [facts, t] = await Promise.all([loadVideosHome(), getTranslations('videos.home')]);
+  const view = featuredCardView(facts.featured, t);
+  if (view === null) return null;
+  return (
+    <FeaturedVideoCard view={view} region={t('featured.region')} eyebrow={t('featured.eyebrow')} />
+  );
+};
+
 export const WEB_MODULE_REGISTRY: Partial<Record<ModuleKey, WebModule>> = {
   feed: { home: [feedHome] },
   stories: { home: [storiesHome] },
-  // 12.12-14: the shortcut row (home[0], order 6); the featured card is home[1] (order 8).
-  videos: { home: [videosFiltersHome] },
+  // 12.12-14: the shortcut row (home[0], order 6) and the featured card (home[1], order 8).
+  videos: { home: [videosFiltersHome, videosFeaturedHome] },
   // The manifest still declares its Início slot (order 7); no renderer here, so `homeSlotsFor`
   // skips it: the next event is the tab's dot since 2026-10-03, no longer a card on Início.
   // 2026-10-06: the events pages form an area (the REINE prototype's Eventos, Fotos, Check-in, Meus).

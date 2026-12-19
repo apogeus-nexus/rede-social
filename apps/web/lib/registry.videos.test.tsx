@@ -195,7 +195,8 @@ describe('homeSlotsFor with the videos module (D-1001, T-12.12-85)', () => {
     const row = slots.find((slot) => slot.key === 'videos:0');
     expect(row?.order).toBe(6);
     expect(isValidElement(row?.node)).toBe(true);
-    expect(slots.map((slot) => slot.key)).not.toContain('videos:1');
+    // No featured video in this answer: the card's slot exists at order 8 and holds a null node (no space).
+    expect(slots.find((slot) => slot.key === 'videos:1')).toMatchObject({ order: 8, node: null });
     expect(errorLog).not.toHaveBeenCalled();
   });
 
