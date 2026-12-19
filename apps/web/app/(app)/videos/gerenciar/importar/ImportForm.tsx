@@ -20,6 +20,12 @@ import { useOffline } from 'next/offline';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, useTransition } from 'react';
 import { PickerDefaultRow } from '@/components/communities/PickerDefaultRow';
+import { DestinationsEditor } from '@/components/videos/manage/DestinationsEditor';
+import {
+  emptyDestinations,
+  hasAnyDestination,
+  toDestinationsBody,
+} from '@/components/videos/manage/destinations-state';
 import {
   descriptionState,
   titleState,
@@ -27,6 +33,7 @@ import {
 } from '@/components/videos/manage/VideoDetailsFields';
 import { YouTubeCover } from '@/components/videos/YouTubeCover';
 import type { VideoRefusal } from '@/lib/videos-manage';
+import type { loadTargetsAction } from '../targets-action';
 import type { importLongVideoAction, publishShortAction, readYouTubeLinkAction } from './actions';
 
 /** One community the admin may publish a Short in (the page filters by `viewer.actions.post`). */
@@ -41,6 +48,8 @@ export interface ImportFormProps {
   readAction: typeof readYouTubeLinkAction;
   importAction: typeof importLongVideoAction;
   publishAction: typeof publishShortAction;
+  /** The destinations picker's loader: the lessons, lives or events a long video may be attached to. */
+  loadTargets: typeof loadTargetsAction;
   /** The viewer holds `feed.post.create`: without it the Short option is not drawn at all. */
   canShort: boolean;
   /** The tenant's communities for a Short, or `null` when the `communities` module is off (no row at all). */
@@ -73,8 +82,6 @@ const LINK_HELPER_ID = 'video-import-link-helper';
 const LINK_LINE_ID = 'video-import-link-line';
 const KIND_HEADING_ID = 'video-import-kind-heading';
 
-const DESTINATIONS_SECTION_ONLY = { section: true, lessons: [], lives: [], events: [] };
-
 /**
  * The import screen (Phase 12.12 plan 11, VID-33; D-988, D-989, D-990, UI-D-1039 to UI-D-1042, UI-D-1045, UI-D-1038):
  * ONE progressive screen whose cards appear only when the card above is complete. NOTHING is written until
@@ -91,6 +98,7 @@ export function ImportForm({
   readAction,
   importAction,
   publishAction,
+  loadTargets,
   canShort,
   communities,
 }: ImportFormProps) {
@@ -112,6 +120,7 @@ export function ImportForm({
   const [caption, setCaption] = useState('');
   const [communityId, setCommunityId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [destinations, setDestinations] = useState(() => emptyDestinations(true));
   const [reading, startReading] = useTransition();
   const [submitting, startSubmit] = useTransition();
   // A new lookup, or a typed change of the link, makes every older answer stale.
@@ -121,7 +130,7 @@ export function ImportForm({
   const descriptionInfo = descriptionState(description);
   const detailsValid =
     kind === 'long'
-      ? titleInfo.valid && !descriptionInfo.tooLong
+      ? titleInfo.valid && !descriptionInfo.tooLong && hasAnyDestination(destinations)
       : caption.trim().length <= FEED_MAX_CAPTION;
   const canSubmit = preview !== null && preview.duplicate === null && detailsValid && !offline;
 
@@ -133,6 +142,7 @@ export function ImportForm({
     setCaption('');
     setCommunityId(null);
     setKind('long');
+    setDestinations(emptyDestinations(true));
   };
 
   const changeLink = (value: string) => {
@@ -218,7 +228,7 @@ export function ImportForm({
               videoId: current.videoId,
               title: title.trim(),
               ...(description.trim() ? { description: description.trim() } : {}),
-              destinations: DESTINATIONS_SECTION_ONLY,
+              destinations: toDestinationsBody(destinations),
             })
           : await publishAction({
               videoId: current.videoId,
@@ -434,6 +444,20 @@ export function ImportForm({
               </div>
             ) : null}
           </VideoDetailsFields>
+        </Card>
+      ) : null}
+
+      {preview && !preview.duplicate && kind === 'long' ? (
+        <Card className="flex flex-col gap-3 p-4 md:p-6">
+          <SectionTitle as="h2" variant="group">
+            {tf('destinations.title')}
+          </SectionTitle>
+          <DestinationsEditor
+            state={destinations}
+            onChange={setDestinations}
+            loadTargets={loadTargets}
+            disabled={submitting}
+          />
         </Card>
       ) : null}
 

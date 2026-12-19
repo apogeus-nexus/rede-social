@@ -6,6 +6,7 @@ import { getTranslations } from 'next-intl/server';
 import { requireBootstrap } from '@/lib/bootstrap';
 import { listAllCommunities } from '@/lib/communities';
 import { getHostTenant } from '@/lib/tenant-host';
+import { loadTargetsAction } from '../targets-action';
 import { importLongVideoAction, publishShortAction, readYouTubeLinkAction } from './actions';
 import { ImportForm } from './ImportForm';
 
@@ -63,6 +64,7 @@ export default async function ImportVideoPage() {
         readAction={readYouTubeLinkAction}
         importAction={importLongVideoAction}
         publishAction={publishShortAction}
+        loadTargets={loadTargetsAction}
         canShort={canShort}
         communities={communities}
       />

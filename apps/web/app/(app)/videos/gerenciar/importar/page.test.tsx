@@ -40,6 +40,7 @@ vi.mock('./actions', () => ({
   importLongVideoAction: vi.fn(),
   publishShortAction: vi.fn(),
 }));
+vi.mock('../targets-action', () => ({ loadTargetsAction: vi.fn() }));
 vi.mock('./ImportForm', () => ({ ImportForm: () => null }));
 vi.mock('next-intl/server', async () => {
   const { createTranslator } = await import('next-intl');
