@@ -24,6 +24,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/videos', () => ({ loadVideo: (...args: unknown[]) => mocks.loadVideo(...args) }));
 vi.mock('@/components/videos/YouTubePlayer', () => ({ YouTubePlayer: () => null }));
+vi.mock('@/app/(app)/cursos/ReadMoreText', () => ({ ReadMoreText: () => null }));
 vi.mock('next-intl/server', async () => {
   const { createTranslator } = await import('next-intl');
   return {
@@ -34,6 +35,7 @@ vi.mock('next-intl/server', async () => {
 
 const { default: Page } = await import('./page');
 const { YouTubePlayer } = await import('@/components/videos/YouTubePlayer');
+const { ReadMoreText } = await import('@/app/(app)/cursos/ReadMoreText');
 
 const ID = '0e000000-0000-4000-8000-000000000001';
 const VIDEO = { id: ID, videoId: 'abcDEF123_-', title: 'Uma aula aberta' };
@@ -118,17 +120,28 @@ describe('/videos/{id}: a found video', () => {
     expect(h1.props.className).not.toContain('line-clamp');
   });
 
-  it('draws the description as pre-line text, and no block at all without one', async () => {
+  it('draws the description through ReadMoreText clamped at four lines with the catalog labels', async () => {
     mocks.loadVideo.mockResolvedValue({
       status: 'ok',
       video: { ...VIDEO, description: 'linha um\nlinha dois' },
     });
     const withText = parts((await call(ID)) as ReactElement);
     expect(withText.rest).toHaveLength(1);
-    expect(withText.rest[0]?.props.className).toContain('whitespace-pre-line');
-    expect(withText.rest[0]?.props.children).toBe('linha um\nlinha dois');
+    const block = withText.rest[0] as ReactElement<Record<string, unknown>>;
+    expect(block.type).toBe(ReadMoreText);
+    expect(block.props).toMatchObject({
+      text: 'linha um\nlinha dois',
+      clampLines: 4,
+      moreLabel: 'Ver mais',
+      lessLabel: 'Ver menos',
+    });
+    expect(typeof block.props.id).toBe('string');
+  });
 
+  it('draws no description block at all without one (empty, blank or absent)', async () => {
     mocks.loadVideo.mockResolvedValue({ status: 'ok', video: { ...VIDEO, description: '   ' } });
+    expect(parts((await call(ID)) as ReactElement).rest).toHaveLength(0);
+    mocks.loadVideo.mockResolvedValue({ status: 'ok', video: { ...VIDEO, description: '' } });
     expect(parts((await call(ID)) as ReactElement).rest).toHaveLength(0);
     mocks.loadVideo.mockResolvedValue({ status: 'ok', video: VIDEO });
     expect(parts((await call(ID)) as ReactElement).rest).toHaveLength(0);
