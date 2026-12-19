@@ -708,7 +708,7 @@ describe('12.12-04 task 3: remove, the administrator’s re-check and the guard 
       .filter((route) => route.method !== 'ALL' && route.path.startsWith('/v1/videos/manage'))
       .map((route) => ({ method: route.method, path: route.path }));
     // The list is read from the mounted app, so a route added later is covered; this floor catches an empty read.
-    expect(staff.length).toBeGreaterThanOrEqual(6);
+    expect(staff.length).toBeGreaterThanOrEqual(10);
     expect(staff.map((route) => `${route.method} ${route.path}`)).toEqual(
       expect.arrayContaining([
         'POST /v1/videos/manage/youtube/read',
@@ -717,6 +717,11 @@ describe('12.12-04 task 3: remove, the administrator’s re-check and the guard 
         'PATCH /v1/videos/manage/:id',
         'DELETE /v1/videos/manage/:id',
         'POST /v1/videos/manage/:id/recheck',
+        // Plan 05: the import, the picker and the destinations of one video.
+        'POST /v1/videos/manage',
+        'GET /v1/videos/manage/targets',
+        'GET /v1/videos/manage/:id/destinations',
+        'PUT /v1/videos/manage/:id/destinations',
       ]),
     );
 
@@ -771,5 +776,11 @@ describe('12.12-04 task 3: remove, the administrator’s re-check and the guard 
     // Positive control: the same admin, module back on, reaches every route's own answer (never a guard answer).
     expect((await call('GET', `/v1/videos/manage/${target}`, tokens.labAdmin)).status).toBe(200);
     expect((await recheck(target)).status).toBe(200);
+    expect(
+      (await call('GET', `/v1/videos/manage/${target}/destinations`, tokens.labAdmin)).status,
+    ).toBe(200);
+    expect(
+      (await call('GET', '/v1/videos/manage/targets?kind=lesson', tokens.labAdmin)).status,
+    ).toBe(200);
   });
 });
