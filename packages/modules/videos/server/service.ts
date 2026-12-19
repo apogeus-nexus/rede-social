@@ -9,18 +9,35 @@ import {
 import { youtubeReadKey, youtubeReadLimiter } from '@rede-social/core/server/youtube/limits';
 import { type OembedOutcome, readOembed } from '@rede-social/core/server/youtube/oembed';
 import { readYouTubeLink } from '@rede-social/core/server/youtube/reader';
-import { findLiveVideoByVideoId } from '@rede-social/core/server/youtube/register';
+import {
+  findLiveVideoByVideoId,
+  registerYouTubeVideo,
+} from '@rede-social/core/server/youtube/register';
 import { type SQL, sql } from 'drizzle-orm';
 import type {
   DeleteVideoResult,
+  DestinationsView,
+  ImportVideoBody,
   ManageVideo,
   ManageVideoDetail,
   ManageVideoList,
   ManageVideoQuery,
   PatchVideoBody,
   RecheckResult,
+  SetDestinationsBody,
+  TargetOptions,
+  TargetQuery,
   YoutubeLinkRead,
 } from '../contracts/index';
+import {
+  applySetDestinations,
+  isEmptyDestinationSet,
+  listTargets,
+  noDestination,
+  readDestinationsView,
+  resolveTargets,
+  writeLinks,
+} from './destinations';
 
 /**
  * The staff half of the videos module (Phase 12.12 plan 04, VID-09, VID-11, VID-15, VID-16, VID-19; D-988, D-989,
@@ -50,6 +67,15 @@ export async function requireVideosOn(
      limit 1`);
   if (rows[0]?.enabled !== true) throw new ApiError(404, 'MODULE_DISABLED');
 }
+
+/**
+ * The per-tenant advisory lock of every destination write and every import (the profile form's `adminLock` shape,
+ * key `videos:{tenantId}`): two admins' imports, destination writes and featuring never interleave, so two simultaneous
+ * imports of one video end with one row and one `already_imported`, and two admins featuring two videos end with
+ * exactly one featured row and no `23505` reaching a caller. The unique indexes stay as the backstop.
+ */
+export const videosLock = (tx: Tx, tenantId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`videos:${tenantId}`}, 0))`);
 
 // ── POST /manage/youtube/read ────────────────────────────────────────────────────────────────────
 
@@ -84,7 +110,7 @@ type VideoRow = {
   cursor_at: string;
 };
 
-const ISO_MICROSECONDS = sql.raw(`'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`);
+export const ISO_MICROSECONDS = sql.raw(`'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`);
 const CURSOR_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?Z$/;
 
 /**
@@ -115,7 +141,7 @@ function isCursorInstant(value: string): boolean {
   );
 }
 
-function decodeListCursor(raw: string | undefined) {
+export function decodeListCursor(raw: string | undefined) {
   const decoded = decodeCursor(raw);
   return decoded && isCursorInstant(decoded.n) ? decoded : null;
 }
@@ -320,4 +346,81 @@ export async function recheckVideo(ctx: RequestContext, id: string): Promise<Rec
   });
   if (!row) throw new ApiError(404, 'NOT_FOUND');
   return { status: await recheckAsAdmin(ctx, row.video_id) };
+}
+
+// ── POST /manage: the import ─────────────────────────────────────────────────────────────────────
+
+/**
+ * `POST /manage`: imports ONE LONG video with its destinations (a Short is published by the feed's own route). The
+ * order is the contract:
+ *
+ * 1. oEmbed is read OUTSIDE any transaction, through the tenant's limiter. An `embedding_off` or `not_found` answer
+ *    refuses the import (`400`, `details.videos` is that word, D-1000); `could_not_read` (and a refused limiter
+ *    attempt) lets it proceed, because a flaky third party must not block an admin's work.
+ * 2. ONE transaction: the tenant advisory lock, the live module row, the library insert (`registerYouTubeVideo`, a
+ *    second live import of the same id is `409 already_imported` and writes nothing), the targets (an unknown one
+ *    is `400 unknown_target` and rolls the row back), the links and the availability stamp.
+ *
+ * The title and the description are the ones the admin confirmed; nothing is copied from YouTube's answer.
+ */
+export async function importVideo(
+  ctx: RequestContext,
+  body: ImportVideoBody,
+): Promise<ManageVideoDetail> {
+  if (isEmptyDestinationSet(body.destinations)) throw noDestination();
+
+  const outcome: OembedOutcome = youtubeReadLimiter.consume([youtubeReadKey(ctx.tenantId)])
+    ? await readOembed(body.videoId)
+    : { kind: 'could_not_read' };
+  if (outcome.kind === 'embedding_off' || outcome.kind === 'not_found') {
+    throw new ApiError(400, 'VALIDATION_FAILED', { videos: outcome.kind });
+  }
+
+  return withTenantTx(ctx, async (tx) => {
+    await videosLock(tx, ctx.tenantId);
+    await requireVideosOn(tx, ctx);
+    const created = await registerYouTubeVideo(tx, ctx, {
+      videoId: body.videoId,
+      kind: 'long',
+      title: body.title,
+      ...(body.description !== undefined ? { description: body.description } : {}),
+      inSection: body.destinations.section,
+    });
+    const resolved = await resolveTargets(tx, ctx.tenantId, body.destinations);
+    await writeLinks(tx, ctx.tenantId, created, resolved);
+    await applyAvailabilityInTx(tx, body.videoId, outcome);
+    const detail = await readDetail(tx, ctx, created);
+    if (!detail) throw new Error('importVideo: the imported video is not readable');
+    return detail;
+  });
+}
+
+// ── Destinations and the picker ──────────────────────────────────────────────────────────────────
+
+/** `PUT /manage/{id}/destinations`: the whole-set replace, under the tenant lock and the live module row. */
+export async function setDestinations(
+  ctx: RequestContext,
+  id: string,
+  body: SetDestinationsBody,
+): Promise<DestinationsView> {
+  return withTenantTx(ctx, async (tx) => {
+    await videosLock(tx, ctx.tenantId);
+    await requireVideosOn(tx, ctx);
+    return applySetDestinations(tx, ctx, id, body);
+  });
+}
+
+/** `GET /manage/{id}/destinations`: the edit screen's labelled read; a foreign, removed or unknown id is the bare 404. */
+export async function getDestinations(ctx: RequestContext, id: string): Promise<DestinationsView> {
+  const view = await withTenantTx(ctx, (tx) => readDestinationsView(tx, ctx.tenantId, id));
+  if (!view) throw new ApiError(404, 'NOT_FOUND');
+  return view;
+}
+
+/** `GET /manage/targets`: the picker's live targets of one kind. */
+export async function targetOptions(
+  ctx: RequestContext,
+  query: TargetQuery,
+): Promise<TargetOptions> {
+  return withTenantTx(ctx, (tx) => listTargets(tx, ctx.tenantId, query));
 }

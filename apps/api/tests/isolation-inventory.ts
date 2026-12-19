@@ -656,6 +656,20 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
   'PATCH /v1/videos/manage/:id': { case: 'phase 12.12 sweep: videos manage' },
   'DELETE /v1/videos/manage/:id': { case: 'phase 12.12 sweep: videos manage' },
   'POST /v1/videos/manage/:id/recheck': { case: 'phase 12.12 sweep: videos manage' },
+  // 12.12-05 (VID-13, VID-17, T-12.12-26, T-12.12-31): the import, the destinations and the picker. The demo admin on
+  // the lab host is refused on every one of them, a lab video id on the demo host is the bare 404 for the destinations
+  // routes, and a lab lesson id sent by the demo admin is `unknown_target` and writes no link.
+  'POST /v1/videos/manage': { case: 'phase 12.12 sweep: videos manage' },
+  'GET /v1/videos/manage/targets': { case: 'phase 12.12 sweep: videos manage' },
+  'GET /v1/videos/manage/:id/destinations': { case: 'phase 12.12 sweep: videos manage' },
+  'PUT /v1/videos/manage/:id/destinations': { case: 'phase 12.12 sweep: videos manage' },
+  // 12.12-05 (VID-20, VID-21, VID-11, T-12.12-25, T-12.12-29): the member routes. The demo member on the lab host is
+  // refused TENANT_HOST_MISMATCH on the list, by-id, home and recheck, a lab video id read on the demo host is the
+  // bare 404, and a recheck of a lab video id does not move the lab row's `availability_checked_at`.
+  'GET /v1/videos': { case: 'phase 12.12 sweep: videos member' },
+  'GET /v1/videos/home': { case: 'phase 12.12 sweep: videos member' },
+  'GET /v1/videos/:id': { case: 'phase 12.12 sweep: videos member' },
+  'POST /v1/videos/recheck': { case: 'phase 12.12 sweep: videos member' },
 };
 
 /**

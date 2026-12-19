@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  destinationSchema,
+  importVideoBodySchema,
   manageVideoDetailSchema,
   manageVideoListSchema,
   manageVideoQuerySchema,
   manageVideoSchema,
+  memberRecheckBodySchema,
+  memberVideoListSchema,
+  memberVideoParamSchema,
+  memberVideoSchema,
   patchVideoBodySchema,
   recheckResultSchema,
+  setDestinationsBodySchema,
+  targetQuerySchema,
   VIDEOS_ISSUE_SET,
+  videosHomeSchema,
   youtubeLinkReadSchema,
   youtubeReadBodySchema,
 } from '../contracts/index';
@@ -155,5 +164,115 @@ describe('12.12-04 - the staff route contracts', () => {
       expect(recheckResultSchema.safeParse({ status }).success).toBe(true);
     }
     expect(recheckResultSchema.safeParse({ status: 'maybe' }).success).toBe(false);
+  });
+});
+
+describe('12.12-05 - the import, destinations and member contracts', () => {
+  const empty = { section: false, lessons: [], lives: [], events: [] };
+
+  it('the word list carries the three new machine words', () => {
+    for (const word of ['no_destination', 'unknown_target', 'featured_needs_section']) {
+      expect(VIDEOS_ISSUE_SET.has(word)).toBe(true);
+    }
+  });
+
+  it('an import names a long video, a title and at least one place; a Section alone is a place', () => {
+    const base = { videoId: ID, title: 'Aula', destinations: { ...empty, section: true } };
+    expect(importVideoBodySchema.safeParse(base).success).toBe(true);
+    expect(
+      importVideoBodySchema.safeParse({ ...base, destinations: { ...empty, lessons: [UUID] } })
+        .success,
+    ).toBe(true);
+    const none = importVideoBodySchema.safeParse({ ...base, destinations: empty });
+    expect(none.success).toBe(false);
+    expect(none.error?.issues.map((i) => i.message)).toContain('no_destination');
+  });
+
+  it('an import is strict: no kind, no featured, no inSection, no missing list, no bad id', () => {
+    const ok = { videoId: ID, title: 'Aula', destinations: { ...empty, section: true } };
+    for (const extra of [{ kind: 'long' }, { featured: true }, { inSection: true }]) {
+      expect(importVideoBodySchema.safeParse({ ...ok, ...extra }).success).toBe(false);
+    }
+    expect(
+      importVideoBodySchema.safeParse({
+        ...ok,
+        destinations: { section: true, lessons: [], lives: [] },
+      }).success,
+    ).toBe(false);
+    expect(
+      importVideoBodySchema.safeParse({
+        ...ok,
+        destinations: { ...ok.destinations, featured: true },
+      }).success,
+    ).toBe(false);
+    expect(importVideoBodySchema.safeParse({ ...ok, videoId: 'curto' }).success).toBe(false);
+    expect(
+      importVideoBodySchema.safeParse({
+        ...ok,
+        destinations: { ...empty, section: true, lessons: ['x'] },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('the title and description caps are counted in code points', () => {
+    const body = (title: string, description?: string) => ({
+      videoId: ID,
+      title,
+      ...(description === undefined ? {} : { description }),
+      destinations: { ...empty, section: true },
+    });
+    expect(importVideoBodySchema.safeParse(body('😀'.repeat(100))).success).toBe(true);
+    expect(importVideoBodySchema.safeParse(body('😀'.repeat(101))).success).toBe(false);
+    expect(importVideoBodySchema.safeParse(body('x', '😀'.repeat(1000))).success).toBe(true);
+    expect(importVideoBodySchema.safeParse(body('x', '😀'.repeat(1001))).success).toBe(false);
+    expect(importVideoBodySchema.safeParse(body('   ')).success).toBe(false);
+  });
+
+  it('a destinations write needs `featured`, refuses featuring outside the Section and refuses the empty set', () => {
+    const put = (over: Record<string, unknown>) =>
+      setDestinationsBodySchema.safeParse({ ...empty, featured: false, ...over });
+    expect(put({ section: true }).success).toBe(true);
+    expect(put({ section: true, featured: true }).success).toBe(true);
+    const outside = put({ lessons: [UUID], featured: true });
+    expect(outside.success).toBe(false);
+    expect(outside.error?.issues.map((i) => i.message)).toContain('featured_needs_section');
+    expect(put({}).success).toBe(false);
+    expect(setDestinationsBodySchema.safeParse({ ...empty, section: true }).success).toBe(false);
+    expect(put({ section: true, extra: 1 }).success).toBe(false);
+    expect(put({ lessons: Array.from({ length: 101 }, () => UUID) }).success).toBe(false);
+  });
+
+  it('the picker query clamps `limit` to 30, needs a kind and refuses an unknown key', () => {
+    expect(targetQuerySchema.parse({ kind: 'lesson' }).limit).toBe(30);
+    expect(targetQuerySchema.parse({ kind: 'event', limit: '500' }).limit).toBe(30);
+    expect(targetQuerySchema.parse({ kind: 'live', limit: 'abc' }).limit).toBe(30);
+    expect(targetQuerySchema.parse({ kind: 'live', limit: '0' }).limit).toBe(1);
+    expect(targetQuerySchema.safeParse({}).success).toBe(false);
+    expect(targetQuerySchema.safeParse({ kind: 'course' }).success).toBe(false);
+    expect(targetQuerySchema.safeParse({ kind: 'lesson', x: 1 }).success).toBe(false);
+    expect(targetQuerySchema.safeParse({ kind: 'lesson', q: 'x'.repeat(81) }).success).toBe(false);
+  });
+
+  it('a destination carries `hasVideo` only as the literal true', () => {
+    const base = { kind: 'lesson', id: UUID, title: 'Aula', gated: false };
+    expect(destinationSchema.safeParse(base).success).toBe(true);
+    expect(destinationSchema.safeParse({ ...base, hasVideo: true }).success).toBe(true);
+    expect(destinationSchema.safeParse({ ...base, hasVideo: false }).success).toBe(false);
+  });
+
+  it('the member shapes: every optional key is optional, the library uuid is the id, the recheck takes only an id', () => {
+    expect(memberVideoSchema.safeParse({ id: UUID, videoId: ID, title: 'A' }).success).toBe(true);
+    expect(
+      memberVideoSchema.safeParse({ id: UUID, videoId: ID, title: 'A', unavailable: false })
+        .success,
+    ).toBe(false);
+    expect(videosHomeSchema.safeParse({}).success).toBe(true);
+    expect(videosHomeSchema.safeParse({ hasVisible: false }).success).toBe(false);
+    expect(memberVideoListSchema.safeParse({ items: [], nextCursor: null }).success).toBe(true);
+    expect(memberRecheckBodySchema.safeParse({ videoId: ID }).success).toBe(true);
+    for (const bad of [{}, { videoId: 'curto' }, { videoId: ID, unavailable: true }]) {
+      expect(memberRecheckBodySchema.safeParse(bad).success).toBe(false);
+    }
+    expect(memberVideoParamSchema.safeParse({ id: 'home' }).success).toBe(false);
   });
 });

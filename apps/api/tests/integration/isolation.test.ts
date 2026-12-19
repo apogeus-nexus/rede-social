@@ -55,6 +55,7 @@ import {
   withStoreEnabled,
   withStoriesEnabled,
 } from './setup';
+import { insertCourseKit, insertLesson, insertLibraryVideo } from './videos-fixtures';
 import { installYoutubeFetch } from './youtube-fetch';
 
 /**
@@ -15327,6 +15328,293 @@ describe('phase 12.9 sweep (12.9-03)', () => {
         delete from public.youtube_video_links
          where video_uuid in (select id from public.youtube_videos where video_id like 'iso1204%')`;
       await adminSql`delete from public.youtube_videos where video_id like 'iso1204%'`;
+      youtubeReadLimiter.reset();
+      youtube.restore();
+      await restoreLab();
+      await restoreDemo();
+    }
+  });
+
+  it('phase 12.12 sweep: videos manage destinations — a rede-demo admin is refused on the lab host on the import, the picker and both destinations routes, a lab video id is the bare 404 on the demo host, and a lab lesson id sent by the demo admin is unknown_target and writes no link, each beside the positive control (12.12-05, VID-13, VID-17, T-12.12-26, T-12.12-31)', async () => {
+    // | Route                                       | Negative asserted here                                          |
+    // |---------------------------------------------|-----------------------------------------------------------------|
+    // | POST /v1/videos/manage                      | demo admin on the lab host: 403 TENANT_HOST_MISMATCH, no row    |
+    // |                                             | written, no YouTube request; the lab admin's own import is 201   |
+    // | GET  /v1/videos/manage/targets              | lab host: 403; each admin's picker names his own lesson only    |
+    // | GET  /v1/videos/manage/:id/destinations     | a lab id on the demo host: the bare 404; lab host: 403          |
+    // | PUT  /v1/videos/manage/:id/destinations     | a lab id on the demo host: the bare 404; a lab LESSON id on the |
+    // |                                             | demo host: 400 unknown_target and no link; lab host: 403        |
+    const youtube = installYoutubeFetch();
+    youtubeReadLimiter.reset();
+    const restoreLab = await withModuleEnabled('lab', 'videos');
+    const restoreDemo = await withModuleEnabled('demo', 'videos');
+    try {
+      const labKit = await insertCourseKit(tenantIds.lab, 'iso1205 curso lab');
+      const demoKit = await insertCourseKit(tenantIds.demo, 'iso1205 curso demo');
+      const labLesson = await insertLesson(tenantIds.lab, labKit, 'Mesma aula iso1205');
+      const demoLesson = await insertLesson(tenantIds.demo, demoKit, 'Mesma aula iso1205');
+      const places = (lessonId: string) => ({
+        section: false,
+        lessons: [lessonId],
+        lives: [],
+        events: [],
+      });
+
+      // POST /v1/videos/manage: positive control on the lab host, then the refused session.
+      const own = await send('POST', '/v1/videos/manage', tokens.labAdmin, HOSTS.lab, {
+        videoId: 'iso1205LAB1',
+        title: 'Importado pelo lab',
+        destinations: places(labLesson),
+      });
+      expect(own.status, await own.clone().text()).toBe(201);
+      const labVideo = ((await own.json()) as { id: string }).id;
+      const callsBefore = youtube.state.calls.length;
+      await expectHostRefused(
+        await send('POST', '/v1/videos/manage', tokens.demoAdmin, HOSTS.lab, {
+          videoId: 'iso1205NOP1',
+          title: 'Nao deve existir',
+          destinations: places(labLesson),
+        }),
+        'demo admin on the lab host, POST /v1/videos/manage',
+      );
+      expect(youtube.state.calls.length, 'a refused session never reaches YouTube').toBe(
+        callsBefore,
+      );
+      const [ghost] = await adminSql<{ n: string }[]>`
+        select count(*)::text as n from public.youtube_videos where video_id = 'iso1205NOP1'`;
+      expect(ghost?.n).toBe('0');
+
+      // GET /v1/videos/manage/targets: each admin sees his own lesson, the lab host refuses the demo admin.
+      const labPick = await send(
+        'GET',
+        '/v1/videos/manage/targets?kind=lesson&q=Mesma%20aula%20iso1205',
+        tokens.labAdmin,
+        HOSTS.lab,
+      );
+      expect(labPick.status).toBe(200);
+      const labPickText = await labPick.text();
+      expect(labPickText).toContain(labLesson);
+      expect(labPickText).not.toContain(demoLesson);
+      const demoPick = await send(
+        'GET',
+        '/v1/videos/manage/targets?kind=lesson&q=Mesma%20aula%20iso1205',
+        tokens.demoAdmin,
+        HOSTS.demo,
+      );
+      const demoPickText = await demoPick.text();
+      expect(demoPickText).toContain(demoLesson);
+      expect(demoPickText).not.toContain(labLesson);
+      await expectHostRefused(
+        await send('GET', '/v1/videos/manage/targets?kind=lesson', tokens.demoAdmin, HOSTS.lab),
+        'demo admin on the lab host, GET /v1/videos/manage/targets',
+      );
+
+      // GET and PUT /v1/videos/manage/:id/destinations.
+      const demoVideo = await insertLibraryVideo(tenantIds.demo, 'iso1205DEM1', {
+        title: 'Video do demo',
+      });
+      const labDestinations = await send(
+        'GET',
+        `/v1/videos/manage/${labVideo}/destinations`,
+        tokens.labAdmin,
+        HOSTS.lab,
+      );
+      expect(labDestinations.status).toBe(200);
+      expect(await labDestinations.text()).toContain(labLesson);
+      await expectBareNotFound(
+        await send(
+          'GET',
+          `/v1/videos/manage/${labVideo}/destinations`,
+          tokens.demoAdmin,
+          HOSTS.demo,
+        ),
+        'lab video id from the demo admin on the demo host, GET destinations',
+      );
+      await expectHostRefused(
+        await send(
+          'GET',
+          `/v1/videos/manage/${labVideo}/destinations`,
+          tokens.demoAdmin,
+          HOSTS.lab,
+        ),
+        'demo admin on the lab host, GET /v1/videos/manage/:id/destinations',
+      );
+      const putBody = { ...places(demoLesson), featured: false };
+      await expectBareNotFound(
+        await send(
+          'PUT',
+          `/v1/videos/manage/${labVideo}/destinations`,
+          tokens.demoAdmin,
+          HOSTS.demo,
+          putBody,
+        ),
+        'lab video id from the demo admin on the demo host, PUT destinations',
+      );
+      await expectHostRefused(
+        await send(
+          'PUT',
+          `/v1/videos/manage/${labVideo}/destinations`,
+          tokens.demoAdmin,
+          HOSTS.lab,
+          putBody,
+        ),
+        'demo admin on the lab host, PUT /v1/videos/manage/:id/destinations',
+      );
+      // The lab video's own links are untouched by every attempt above.
+      const [labLinks] = await adminSql<{ n: string }[]>`
+        select count(*)::text as n from public.youtube_video_links where video_uuid = ${labVideo}::uuid`;
+      expect(labLinks?.n).toBe('1');
+
+      // A lab lesson id on the demo host is `unknown_target`, the same word as an unknown id, and no link is written.
+      const foreignLesson = await send(
+        'PUT',
+        `/v1/videos/manage/${demoVideo}/destinations`,
+        tokens.demoAdmin,
+        HOSTS.demo,
+        { ...places(labLesson), featured: false },
+      );
+      expect(foreignLesson.status).toBe(400);
+      const foreignText = await foreignLesson.text();
+      expect((JSON.parse(foreignText) as Envelope).error.details).toEqual({
+        videos: 'unknown_target',
+      });
+      const unknownLesson = await send(
+        'PUT',
+        `/v1/videos/manage/${demoVideo}/destinations`,
+        tokens.demoAdmin,
+        HOSTS.demo,
+        { ...places(crypto.randomUUID()), featured: false },
+      );
+      expect(unknownLesson.status).toBe(400);
+      expect(((await unknownLesson.json()) as Envelope).error.details).toEqual({
+        videos: 'unknown_target',
+      });
+      const [foreignLinks] = await adminSql<{ n: string }[]>`
+        select count(*)::text as n from public.youtube_video_links
+         where tenant_id = ${tenantIds.demo}::uuid
+           and (video_uuid = ${demoVideo}::uuid or target_id = ${labLesson}::uuid)`;
+      expect(foreignLinks?.n).toBe('0');
+      // Positive control: the demo admin's own lesson is accepted.
+      const ownPut = await send(
+        'PUT',
+        `/v1/videos/manage/${demoVideo}/destinations`,
+        tokens.demoAdmin,
+        HOSTS.demo,
+        putBody,
+      );
+      expect(ownPut.status, await ownPut.clone().text()).toBe(200);
+      expect(await ownPut.text()).toContain(demoLesson);
+    } finally {
+      await adminSql`
+        delete from public.youtube_video_links
+         where video_uuid in (select id from public.youtube_videos where video_id like 'iso1205%')`;
+      await adminSql`delete from public.youtube_videos where video_id like 'iso1205%'`;
+      await adminSql`delete from public.courses where title like 'iso1205%'`;
+      youtubeReadLimiter.reset();
+      youtube.restore();
+      await restoreLab();
+      await restoreDemo();
+    }
+  });
+
+  it('phase 12.12 sweep: videos member — a rede-demo member on the rede-lab host is refused TENANT_HOST_MISMATCH on the list, by-id, home and recheck, a lab video id is the bare 404 on the demo host, and a recheck of a lab id never moves the lab row, each beside the lab member’s positive control (12.12-05, VID-20, VID-21, VID-11, T-12.12-25, T-12.12-29)', async () => {
+    // | Route                     | Negative asserted here                                                     |
+    // |---------------------------|----------------------------------------------------------------------------|
+    // | GET  /v1/videos           | each member's list names his own tenant's Section video only; lab host: 403 |
+    // | GET  /v1/videos/:id       | a lab id on the demo host: the bare 404; lab host: 403                      |
+    // | GET  /v1/videos/home      | featured names only the caller's own tenant's video; lab host: 403          |
+    // | POST /v1/videos/recheck   | a lab id on the demo host: `unchanged`, no YouTube request, the lab row's   |
+    // |                           | `availability_checked_at` unchanged; lab host: 403                          |
+    const youtube = installYoutubeFetch();
+    youtubeReadLimiter.reset();
+    const restoreLab = await withModuleEnabled('lab', 'videos');
+    const restoreDemo = await withModuleEnabled('demo', 'videos');
+    try {
+      const labVideo = await insertLibraryVideo(tenantIds.lab, 'iso1206LAB1', {
+        title: 'Mesmo título membro 12.12',
+        inSection: true,
+        featured: true,
+      });
+      const demoVideo = await insertLibraryVideo(tenantIds.demo, 'iso1206DEM1', {
+        title: 'Mesmo título membro 12.12',
+        inSection: true,
+        featured: true,
+      });
+      const labChecked = async () =>
+        (
+          await adminSql<{ at: string | null }[]>`
+            select availability_checked_at::text as at from public.youtube_videos where id = ${labVideo}::uuid`
+        )[0]?.at;
+      const labBefore = await labChecked();
+
+      // GET /v1/videos: each member's list names only his own tenant's row.
+      const labList = await send('GET', '/v1/videos?limit=50', tokens.labMember, HOSTS.lab);
+      expect(labList.status).toBe(200);
+      const labListText = await labList.text();
+      expect(labListText).toContain(labVideo);
+      expect(labListText).not.toContain(demoVideo);
+      const demoList = await send('GET', '/v1/videos?limit=50', tokens.demoMember, HOSTS.demo);
+      expect(demoList.status).toBe(200);
+      const demoListText = await demoList.text();
+      expect(demoListText).toContain(demoVideo);
+      expect(demoListText).not.toContain(labVideo);
+      await expectHostRefused(
+        await send('GET', '/v1/videos', tokens.demoMember, HOSTS.lab),
+        'demo member on the lab host, GET /v1/videos',
+      );
+
+      // GET /v1/videos/:id.
+      const labOpen = await send('GET', `/v1/videos/${labVideo}`, tokens.labMember, HOSTS.lab);
+      expect(labOpen.status).toBe(200);
+      await expectBareNotFound(
+        await send('GET', `/v1/videos/${labVideo}`, tokens.demoMember, HOSTS.demo),
+        'lab video id from the demo member on the demo host, GET by id',
+      );
+      await expectHostRefused(
+        await send('GET', `/v1/videos/${labVideo}`, tokens.demoMember, HOSTS.lab),
+        'demo member on the lab host, GET /v1/videos/:id',
+      );
+
+      // GET /v1/videos/home: the featured video is the caller's own.
+      const labHome = await send('GET', '/v1/videos/home', tokens.labMember, HOSTS.lab);
+      expect(labHome.status).toBe(200);
+      const labHomeText = await labHome.text();
+      expect(labHomeText).toContain(labVideo);
+      expect(labHomeText).not.toContain(demoVideo);
+      const demoHome = await send('GET', '/v1/videos/home', tokens.demoMember, HOSTS.demo);
+      const demoHomeText = await demoHome.text();
+      expect(demoHomeText).toContain(demoVideo);
+      expect(demoHomeText).not.toContain(labVideo);
+      await expectHostRefused(
+        await send('GET', '/v1/videos/home', tokens.demoMember, HOSTS.lab),
+        'demo member on the lab host, GET /v1/videos/home',
+      );
+
+      // POST /v1/videos/recheck: a lab id from the demo member answers `unchanged`, makes no request, moves nothing.
+      const callsBefore = youtube.state.calls.length;
+      const foreign = await send('POST', '/v1/videos/recheck', tokens.demoMember, HOSTS.demo, {
+        videoId: 'iso1206LAB1',
+      });
+      expect(foreign.status).toBe(200);
+      expect(await foreign.json()).toEqual({ status: 'unchanged' });
+      expect(youtube.state.calls.length, 'another tenant’s id makes no request').toBe(callsBefore);
+      expect(await labChecked()).toBe(labBefore);
+      await expectHostRefused(
+        await send('POST', '/v1/videos/recheck', tokens.demoMember, HOSTS.lab, {
+          videoId: 'iso1206LAB1',
+        }),
+        'demo member on the lab host, POST /v1/videos/recheck',
+      );
+      expect(await labChecked()).toBe(labBefore);
+      // Positive control: the lab member's own recheck reaches oEmbed and stamps the lab row.
+      const ownCheck = await send('POST', '/v1/videos/recheck', tokens.labMember, HOSTS.lab, {
+        videoId: 'iso1206LAB1',
+      });
+      expect(ownCheck.status).toBe(200);
+      expect(await ownCheck.json()).toEqual({ status: 'ok' });
+      expect(await labChecked()).not.toBe(labBefore);
+    } finally {
+      await adminSql`delete from public.youtube_videos where video_id like 'iso1206%'`;
       youtubeReadLimiter.reset();
       youtube.restore();
       await restoreLab();

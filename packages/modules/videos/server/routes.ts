@@ -6,17 +6,40 @@ import { requireModule } from '@rede-social/core/server/modules/require-module';
 import { requirePermission } from '@rede-social/core/server/rbac/permissions';
 import {
   deleteVideoResultSchema,
+  destinationsViewSchema,
+  importVideoBodySchema,
   manageVideoDetailSchema,
   manageVideoListSchema,
   manageVideoQuerySchema,
+  memberRecheckBodySchema,
+  memberVideoListSchema,
+  memberVideoParamSchema,
+  memberVideoQuerySchema,
+  memberVideoSchema,
   patchVideoBodySchema,
   recheckResultSchema,
+  setDestinationsBodySchema,
+  targetOptionsSchema,
+  targetQuerySchema,
   VIDEOS_ISSUE_SET,
   videoParamSchema,
+  videosHomeSchema,
   youtubeLinkReadSchema,
   youtubeReadBodySchema,
 } from '../contracts/index';
-import { deleteVideo, getVideo, listVideos, patchVideo, readLink, recheckVideo } from './service';
+import { getSectionVideo, homeFacts, listSectionVideos, memberRecheck } from './member';
+import {
+  deleteVideo,
+  getDestinations,
+  getVideo,
+  importVideo,
+  listVideos,
+  patchVideo,
+  readLink,
+  recheckVideo,
+  setDestinations,
+  targetOptions,
+} from './service';
 
 /**
  * The module owns its guard chain: the mount in `apps/api/src/app.ts` is a plain
@@ -29,9 +52,11 @@ import { deleteVideo, getVideo, listVideos, patchVideo, readLink, recheckVideo }
  * literal permission string stays in each route definition: it is the one thing a reviewer greps for when asking
  * "what guards this route?".
  *
- * Staff routes live under `/v1/videos/manage/*` (D-989); the member routes of the next plan live under
- * `/v1/videos/*`. The `manage` routes are registered first and the member id parameter is a uuid, so the word
- * `manage` can never be taken for an id.
+ * Staff routes live under `/v1/videos/manage/*` (D-989); the member routes live under `/v1/videos/*` and carry
+ * `requireAuth` and `requireModule('videos')` and NO permission (any authenticated member of the tenant). The
+ * `manage` routes are registered first, `/manage/targets` before `/manage/{id}`, `/home` and `/recheck` before
+ * `/{id}`, and both id parameters are uuids, so `manage`, `targets`, `home` and `recheck` can never be taken for
+ * an id.
  *
  * The routes are thin: the service takes the tenant ONLY from `ctx.tenantId` and re-checks the live module row in
  * its own transaction on every write (the 30-second flags cache is never the authority of a write).
@@ -96,6 +121,175 @@ const listRoute = createRoute({
     401: { description: 'No session' },
     403: { description: 'The caller does not hold `videos.manage` in this tenant' },
     404: { description: '`MODULE_DISABLED` when the module is off for this tenant' },
+  },
+});
+
+const targetsRoute = createRoute({
+  method: 'get',
+  path: '/manage/targets',
+  middleware: [requireAuth, requireModule('videos'), requirePermission('videos.manage')] as const,
+  request: { query: targetQuerySchema },
+  responses: {
+    200: {
+      description:
+        'The destination picker: the tenant’s live lessons, lives or events (`kind`, strict query), optionally filtered by `q` (a case-insensitive substring of the title, at most 80 characters) and capped by `limit` (clamped to 1..30). Lessons newest first, lives and events by start, latest first, `id desc` as the tiebreaker. Each item: `id`, `title`, `context?` (the course of a lesson), `startsAt?`, `gated` (the destination has its own access rule, advice only) and `hasVideo?` (only the literal `true`: it already holds a video). Never another tenant’s target.',
+      content: { 'application/json': { schema: targetOptionsSchema } },
+    },
+    400: { description: '`VALIDATION_FAILED`: a missing or unknown `kind`, an unknown query key.' },
+    401: { description: 'No session' },
+    403: { description: 'The caller does not hold `videos.manage` in this tenant' },
+    404: { description: '`MODULE_DISABLED` when the module is off for this tenant' },
+  },
+});
+
+const importRoute = createRoute({
+  method: 'post',
+  path: '/manage',
+  middleware: [requireAuth, requireModule('videos'), requirePermission('videos.manage')] as const,
+  request: {
+    body: { content: { 'application/json': { schema: importVideoBodySchema } }, required: true },
+  },
+  responses: {
+    201: {
+      description:
+        'Imports ONE LONG video (`{ videoId, title, description?, destinations }`, strict; a Short is published by the feed’s own route). `destinations` is `{ section, lessons, lives, events }` (all four required): at least one place must be named. oEmbed is read OUTSIDE any transaction first; ONE transaction then takes the tenant lock, re-checks the live module row, inserts the row, resolves and writes the links and stamps the availability, so a failure leaves nothing behind. Answers the video like `GET /manage/{id}`.',
+      content: { 'application/json': { schema: manageVideoDetailSchema } },
+    },
+    400: {
+      description:
+        '`VALIDATION_FAILED`: a body naming any other key, a title of 0 or more than 100 or a description of more than 1000 characters (`details.videos = too_long`), no place at all (`no_destination`), an id that is not a lesson, live or event of this tenant (`unknown_target`, one word for a foreign and an unknown id), or `details.videos` `not_found` or `embedding_off` when YouTube says so.',
+    },
+    401: { description: 'No session' },
+    403: { description: 'The caller does not hold `videos.manage` in this tenant' },
+    404: { description: '`MODULE_DISABLED` when the module is off for this tenant' },
+    409: {
+      description:
+        '`CONFLICT` with `details.videos = already_imported`: the video is already a live row of the tenant; nothing is written.',
+    },
+  },
+});
+
+const getDestinationsRoute = createRoute({
+  method: 'get',
+  path: '/manage/{id}/destinations',
+  middleware: [requireAuth, requireModule('videos'), requirePermission('videos.manage')] as const,
+  request: { params: videoParamSchema },
+  responses: {
+    200: {
+      description:
+        'Where the video appears, for the edit screen: `{ section, featured, items }` with the labelled destinations (`kind`, `id`, `title`, `context?`, `startsAt?`, `gated`, `hasVideo?`) in a fixed order: kind (lesson, live, event), title, id. A link whose target is gone is left out.',
+      content: { 'application/json': { schema: destinationsViewSchema } },
+    },
+    401: { description: 'No session' },
+    403: { description: 'The caller does not hold `videos.manage` in this tenant' },
+    404: {
+      description:
+        '`MODULE_DISABLED` when the module is off; otherwise the video is unknown, removed or another tenant’s (one bare `NOT_FOUND`).',
+    },
+  },
+});
+
+const putDestinationsRoute = createRoute({
+  method: 'put',
+  path: '/manage/{id}/destinations',
+  middleware: [requireAuth, requireModule('videos'), requirePermission('videos.manage')] as const,
+  request: {
+    params: videoParamSchema,
+    body: {
+      content: { 'application/json': { schema: setDestinationsBodySchema } },
+      required: true,
+    },
+  },
+  responses: {
+    200: {
+      description:
+        'Replaces the video’s link set and its Section flag as a WHOLE (`{ section, lessons, lives, events, featured }`, strict, all required) in one transaction under the tenant lock and a row lock. A target that served another library video is moved here. `featured` is allowed only while `section` is true; featuring one video clears the tenant’s previous featured row in the same transaction, turning the Section off clears it too. Answers the labelled view like the GET.',
+      content: { 'application/json': { schema: destinationsViewSchema } },
+    },
+    400: {
+      description:
+        '`VALIDATION_FAILED`: `details.videos` is `no_destination` (nothing named: the way to remove a video is DELETE), `featured_needs_section`, or `unknown_target` (one word for a foreign and an unknown id; nothing is written).',
+    },
+    401: { description: 'No session' },
+    403: { description: 'The caller does not hold `videos.manage` in this tenant' },
+    404: {
+      description:
+        '`MODULE_DISABLED` when the module is off; otherwise the video is unknown, removed or another tenant’s (one bare `NOT_FOUND`).',
+    },
+    409: {
+      description:
+        '`CONFLICT` with `details.videos = short_uses_post`: a Short has no destinations.',
+    },
+  },
+});
+
+const memberHomeRoute = createRoute({
+  method: 'get',
+  path: '/home',
+  middleware: [requireAuth, requireModule('videos')] as const,
+  responses: {
+    200: {
+      description:
+        'The facts the home needs, every key OPTIONAL and ABSENT when it does not apply (never false, never null): `hasVisible: true` only when the viewer sees at least one Section video, `featured` (`{ id, videoId, title, description?, unavailable? }`) only when the featured row is live and in the Section. A tenant with no videos answers `{}`.',
+      content: { 'application/json': { schema: videosHomeSchema } },
+    },
+    401: { description: 'No session' },
+    404: { description: '`MODULE_DISABLED` when the module is off for this tenant' },
+  },
+});
+
+const memberRecheckRoute = createRoute({
+  method: 'post',
+  path: '/recheck',
+  middleware: [requireAuth, requireModule('videos')] as const,
+  request: {
+    body: { content: { 'application/json': { schema: memberRecheckBodySchema } }, required: true },
+  },
+  responses: {
+    200: {
+      description:
+        'A member asks to look at a video’s availability again: `{ videoId }` (the 11-character id, strict), no verdict and no flag. The server claims a 300-second cooldown atomically, reads oEmbed itself and answers `{ status }`: `ok`, `still_unavailable`, `could_not_read` or `unchanged` (cooled down, not imported by this tenant, or the tenant’s outbound budget is spent: no request is made).',
+      content: { 'application/json': { schema: recheckResultSchema } },
+    },
+    400: {
+      description: '`VALIDATION_FAILED`: an id that is not 11 valid characters, or any other key.',
+    },
+    401: { description: 'No session' },
+    404: { description: '`MODULE_DISABLED` when the module is off for this tenant' },
+  },
+});
+
+const memberListRoute = createRoute({
+  method: 'get',
+  path: '/',
+  middleware: [requireAuth, requireModule('videos')] as const,
+  request: { query: memberVideoQuerySchema },
+  responses: {
+    200: {
+      description:
+        'The Vídeos section: the tenant’s live LONG videos that are in the Section, newest first (`created_at desc, id desc`) in keyset pages (`limit` default 20, clamped to 1..50; opaque `cursor`). Each item: `id`, `videoId`, `title`, `description?` (absent when empty), `unavailable?` (only the literal `true`). Never a destination-only video, a Short, a removed row or another tenant’s row. An empty Section answers `{ items: [], nextCursor: null }`.',
+      content: { 'application/json': { schema: memberVideoListSchema } },
+    },
+    401: { description: 'No session' },
+    404: { description: '`MODULE_DISABLED` when the module is off for this tenant' },
+  },
+});
+
+const memberGetRoute = createRoute({
+  method: 'get',
+  path: '/{id}',
+  middleware: [requireAuth, requireModule('videos')] as const,
+  request: { params: memberVideoParamSchema },
+  responses: {
+    200: {
+      description:
+        'One Section video with its full description. A video that is not a live Section row of the tenant (a destination-only video, a Short, a removed row, another tenant’s row, an unknown id) is the one bare `NOT_FOUND`, whatever the caller’s role: staff read a video through the manage route.',
+      content: { 'application/json': { schema: memberVideoSchema } },
+    },
+    401: { description: 'No session' },
+    404: {
+      description: '`MODULE_DISABLED` when the module is off; otherwise the bare `NOT_FOUND`.',
+    },
   },
 });
 
@@ -201,6 +395,12 @@ export const videosRoutes = videos
   .openapi(listRoute, async (c) =>
     c.json(await listVideos(c.get('ctx'), c.req.valid('query')), 200),
   )
+  .openapi(targetsRoute, async (c) =>
+    c.json(await targetOptions(c.get('ctx'), c.req.valid('query')), 200),
+  )
+  .openapi(importRoute, async (c) =>
+    c.json(await importVideo(c.get('ctx'), c.req.valid('json')), 201),
+  )
   .openapi(getRoute, async (c) =>
     c.json(await getVideo(c.get('ctx'), c.req.valid('param').id), 200),
   )
@@ -212,4 +412,21 @@ export const videosRoutes = videos
   )
   .openapi(recheckRoute, async (c) =>
     c.json(await recheckVideo(c.get('ctx'), c.req.valid('param').id), 200),
+  )
+  .openapi(getDestinationsRoute, async (c) =>
+    c.json(await getDestinations(c.get('ctx'), c.req.valid('param').id), 200),
+  )
+  .openapi(putDestinationsRoute, async (c) =>
+    c.json(await setDestinations(c.get('ctx'), c.req.valid('param').id, c.req.valid('json')), 200),
+  )
+  // The member routes: registered AFTER every `manage` route, `home` and `recheck` before `/{id}`.
+  .openapi(memberHomeRoute, async (c) => c.json(await homeFacts(c.get('ctx')), 200))
+  .openapi(memberRecheckRoute, async (c) =>
+    c.json(await memberRecheck(c.get('ctx'), c.req.valid('json')), 200),
+  )
+  .openapi(memberListRoute, async (c) =>
+    c.json(await listSectionVideos(c.get('ctx'), c.req.valid('query')), 200),
+  )
+  .openapi(memberGetRoute, async (c) =>
+    c.json(await getSectionVideo(c.get('ctx'), c.req.valid('param').id), 200),
   );
