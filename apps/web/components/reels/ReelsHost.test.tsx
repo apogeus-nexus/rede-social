@@ -6,9 +6,10 @@ import type { ReelsPagerProps } from '@rede-social/module-reels/ui';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { playVideo, resetVideoSound, videoSoundWanted } from '@/components/media/video-sound';
-import type { ReelView } from '@/lib/reels';
+import type { HostedReelView, ShortReelView } from '@/lib/reels';
 import type { ReelsHostLabels, ReelsHostProps } from './ReelsHost';
 import type { ReelVideoProps } from './ReelVideo';
+import type { ShortReelStageProps } from './ShortReelStage';
 
 /**
  * The Reels host (05.3-08) — the one state machine of the phase: lanes, lists and cursors, the
@@ -47,6 +48,7 @@ const {
   videoProps,
   pagerProps,
   refresh,
+  stageProps,
 } = await vi.hoisted(async () => {
   const { readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
@@ -67,6 +69,8 @@ const {
     pagerProps: [] as ReelsPagerProps[],
     /** The route refresh the mid-session lock reaction asks for (UI-D-376). */
     refresh: vi.fn(),
+    /** The latest props each Short page's stage rendered with (12.12-15). */
+    stageProps: new Map<string, ShortReelStageProps>(),
   };
 });
 
@@ -177,6 +181,20 @@ vi.mock('./ReelVideo', async () => {
   };
 });
 
+/** 12.12-15: the Short stage's stand-in; the real one has its own test file. */
+vi.mock('./ShortReelStage', async () => {
+  const { createElement } = await import('react');
+  return {
+    ShortReelStage: function ShortReelStageStandIn(props: ShortReelStageProps) {
+      stageProps.set(props.postId, props);
+      return createElement('div', {
+        'data-testid': `short-stage-${props.postId}`,
+        'data-current': props.current ? 'true' : 'false',
+      });
+    },
+  };
+});
+
 const { ReelsHost } = await import('./ReelsHost');
 
 /* ── Fixtures ─────────────────────────────────────────────────────────────────────────────────── */
@@ -231,7 +249,7 @@ function postId(n: number): string {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
-function view(n: number, overrides: Partial<ReelView> = {}): ReelView {
+function view(n: number, overrides: Partial<HostedReelView> = {}): HostedReelView {
   const id = postId(n);
   return {
     id,
@@ -398,6 +416,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', vi.fn(matchMediaFor));
   controllers.clear();
   videoProps.clear();
+  stageProps.clear();
   pagerProps.length = 0;
   visibility = 'visible';
   Object.defineProperty(document, 'visibilityState', {
@@ -2074,5 +2093,82 @@ describe('ReelsHost — a refused write is neutral and re-reads the facts (11.1-
     ).toBe('Meu rascunho');
     expect(within(dialog).getByText(f('errors.commentSubmit'))).toBeTruthy();
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+/* ── A Short on a Reels page (12.12-15, VID-27, D-1002) ───────────────────────────────────────── */
+
+function shortView(n: number, overrides: Partial<ShortReelView> = {}): ShortReelView {
+  const { video: _video, ...base } = view(n);
+  return { ...base, kind: 'short', short: { videoId: 'abcDEF123_-' }, ...overrides };
+}
+
+describe('ReelsHost — a Short page beside the hosted ones (12.12-15, VID-27)', () => {
+  it('renders the stage for a Short view and the hosted video for a hosted one', async () => {
+    renderHost({ initial: { items: [view(1), shortView(2), view(3)], nextCursor: null } });
+    await flush();
+
+    expect(screen.getByTestId(`reel-video-${postId(1)}`)).toBeTruthy();
+    expect(screen.getByTestId(`short-stage-${postId(2)}`)).toBeTruthy();
+    expect(screen.queryByTestId(`reel-video-${postId(2)}`)).toBeNull();
+    // The pager mounts the current page and its neighbours: the third page comes with the swipe.
+    await press('ArrowDown');
+    expect(screen.getByTestId(`reel-video-${postId(3)}`)).toBeTruthy();
+    expect(screen.queryByTestId(`short-stage-${postId(1)}`)).toBeNull();
+  });
+
+  it('hands the stage its id, its flag, its title and whether it is the current page', async () => {
+    renderHost({
+      initial: {
+        items: [
+          view(1),
+          shortView(2, {
+            caption: 'Dica rápida do estúdio',
+            short: { videoId: 'abcDEF123_-', unavailable: true },
+          }),
+        ],
+        nextCursor: null,
+      },
+    });
+    await flush();
+
+    expect(stageProps.get(postId(2))).toMatchObject({
+      postId: postId(2),
+      short: { videoId: 'abcDEF123_-', unavailable: true },
+      title: 'Dica rápida do estúdio',
+      current: false,
+    });
+    await press('ArrowDown');
+    expect(stageProps.get(postId(2))?.current).toBe(true);
+    expect(screen.getByTestId(`short-stage-${postId(2)}`).getAttribute('data-current')).toBe(
+      'true',
+    );
+  });
+
+  it('a Short with no caption is titled with the author, never empty', async () => {
+    renderHost({ initial: { items: [shortView(1, { caption: '   ' })], nextCursor: null } });
+    await flush();
+    expect(stageProps.get(postId(1))?.title).toBe('Autora 1');
+  });
+
+  it('mints a credential for hosted videos only, and never asks for a Short', async () => {
+    renderHost({ initial: { items: [view(1), shortView(2), view(3)], nextCursor: null } });
+    await flush();
+    // Window at 0: pages 0 and 1. Only the hosted video has an asset.
+    expect(mint).toHaveBeenCalledTimes(1);
+    expect(mint).toHaveBeenLastCalledWith(['asset-1']);
+
+    await press('ArrowDown');
+    // Window at 1: pages 0 to 2; the second hosted video is minted, the Short never.
+    const asked = mint.mock.calls.flatMap((call) => call[0] as string[]);
+    expect(asked.sort()).toEqual(['asset-1', 'asset-3']);
+  });
+
+  it('every existing hosted case still reads a hosted page the same way beside a Short', async () => {
+    renderHost({ initial: { items: [shortView(1), view(2)], nextCursor: null } });
+    await flush();
+    await press('ArrowDown');
+    expect(controllerOf(2).start).toHaveBeenCalled();
+    expect(position()).toContain('Autora 2');
   });
 });

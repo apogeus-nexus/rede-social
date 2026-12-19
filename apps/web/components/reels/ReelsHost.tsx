@@ -59,9 +59,10 @@ import {
   useVideoSoundAudible,
   videoSoundAudible,
 } from '@/components/media/video-sound';
-import type { ReelView } from '@/lib/reels';
+import type { HostedReelView, ReelView } from '@/lib/reels';
 import { type ReelBinder, ReelOverlay, type ReelOverlayLabels } from './ReelOverlay';
 import { ReelVideo, type ReelVideoController } from './ReelVideo';
+import { ShortReelStage } from './ShortReelStage';
 
 /**
  * The Reels host (05.3-08) — THE composition point of the phase: the pager, the lanes, the video
@@ -317,6 +318,16 @@ function windowOf(items: readonly ReelView[], index: number): ReelView[] {
   return items.slice(Math.max(0, index - 1), index + 2);
 }
 
+/**
+ * The playback assets of the hosted videos in a list. A Short (12.12-15) plays through the YouTube
+ * player and has no asset: it is never minted for, never retried and never reads a credential.
+ */
+function hostedAssetIds(views: readonly ReelView[]): string[] {
+  const ids: string[] = [];
+  for (const view of views) if (view.kind !== 'short') ids.push(view.video.assetId);
+  return ids;
+}
+
 /** The controller of a page, when its element is mounted. */
 function controllerIn(
   map: Map<string, ReelVideoController>,
@@ -328,7 +339,9 @@ function controllerIn(
 /** The post a given asset belongs to, in any loaded lane. */
 function postOfAsset(laneStates: Record<string, LaneState>, assetId: string): string | null {
   for (const state of Object.values(laneStates)) {
-    const view = state.items.find((item) => item.video.assetId === assetId);
+    const view = state.items.find(
+      (item) => item.kind !== 'short' && item.video.assetId === assetId,
+    );
     if (view) return view.id;
   }
   return null;
@@ -347,6 +360,16 @@ function viewOf(
     if (view) return view;
   }
   return null;
+}
+
+/**
+ * The frame's title for a Short: a caption excerpt, else the author's name, never empty. The title is
+ * read by a screen reader as the player's name (never from YouTube).
+ */
+function shortTitle(view: ReelView): string {
+  const caption = view.caption.trim().replace(/\s+/g, ' ');
+  if (caption.length > 0) return caption.length > 80 ? `${caption.slice(0, 79)}\u2026` : caption;
+  return view.author.displayName;
 }
 
 /** Expiring within the re-mint margin counts as missing (RESEARCH Pattern 5). */
@@ -570,7 +593,7 @@ export function ReelsHost({
 
     const state = latest.current;
     const stale = issuedAt !== generation.current;
-    const inWindow = new Set(windowOf(state.items, state.index).map((view) => view.video.assetId));
+    const inWindow = new Set(hostedAssetIds(windowOf(state.items, state.index)));
     const outcomes = result.ok
       ? result.results
       : ids.map((assetId) => ({ assetId, ok: false as const, code: 'generic' as const }));
@@ -686,19 +709,18 @@ export function ReelsHost({
    * lacks in ONE call, THEN ask for the next page if it is due — the mint goes first.
    */
   const windowKey = `${activeLane}|${windowOf(items, index)
-    .map((view) => view.video.assetId)
+    .map((view) => (view.kind === 'short' ? `short:${view.id}` : view.video.assetId))
     .join(',')}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the WINDOW is the trigger; `mint` and `loadMore` read the latest render through refs
   useEffect(() => {
     generation.current += 1;
     const state = latest.current;
-    const missing = windowOf(state.items, state.index)
-      .filter((view) => !state.failed[view.id])
-      .map((view) => view.video.assetId)
-      .filter((assetId) => {
-        const held = tokens.current.get(assetId);
-        return !held || expiresSoon(held);
-      });
+    const missing = hostedAssetIds(
+      windowOf(state.items, state.index).filter((view) => !state.failed[view.id]),
+    ).filter((assetId) => {
+      const held = tokens.current.get(assetId);
+      return !held || expiresSoon(held);
+    });
     if (missing.length > 0) void mint(missing);
 
     const laneState = state.laneStates[state.activeLane];
@@ -1075,7 +1097,7 @@ export function ReelsHost({
   );
 
   /** UI-D-93b's retry: a fresh credential, one mint however often it is pressed. */
-  const retryVideo = (view: ReelView) => {
+  const retryVideo = (view: HostedReelView) => {
     const assetId = view.video.assetId;
     if (inFlight.current.has(assetId)) return;
     tokens.current.delete(assetId);
@@ -1086,6 +1108,18 @@ export function ReelsHost({
   const renderMedia = (item: ReelsPagerItem, state: { current: boolean }): ReactNode => {
     const view = views.get(item.id);
     if (!view) return null;
+    if (view.kind === 'short') {
+      // 12.12-15 (D-1002): a Short plays through the YouTube player alone. The stage draws its box and
+      // nothing over it; no credential is minted and no hosted controller exists for it.
+      return (
+        <ShortReelStage
+          postId={view.id}
+          short={view.short}
+          current={state.current}
+          title={shortTitle(view)}
+        />
+      );
+    }
     if (failed[view.id]) {
       // A sized block centred on the page: taps on it never reach the tap surface (no pause), and
       // everywhere else the page stays a live swipe surface (REELS-08 adjacency).

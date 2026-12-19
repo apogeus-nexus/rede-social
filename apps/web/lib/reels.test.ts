@@ -504,3 +504,115 @@ describe('a member’s video as a Reel (09-08, D-481, UI-D-508, EXPL-06)', () =>
     await expect(loadReel(POST)).resolves.toBeNull();
   });
 });
+
+describe('a Short as a Reel (12.12-15, VID-27, D-999, D-1002)', () => {
+  const VIDEO_ID = 'abcDEF123_-';
+  /** What the API sends for a Short: no hosted media, the YouTube card, the media kind `youtube`. */
+  const shortPost = (overrides: Partial<FeedPost> = {}) =>
+    post({
+      mediaKind: 'youtube',
+      media: [],
+      youtube: { videoId: VIDEO_ID },
+      ...overrides,
+    });
+
+  it('a post with a youtube card maps to a Short view with the same rail, caption, counts and actions as a hosted Reel', async () => {
+    const view = reelView(shortPost(), await feedTranslator(), ORIGIN);
+    const hosted = reelView(post(), await feedTranslator(), ORIGIN);
+
+    expect(view).toEqual({
+      id: POST,
+      kind: 'short',
+      caption: CAPTION_SECRET,
+      shareUrl: `${ORIGIN}/post/${POST}`,
+      author: { displayName: 'Ana Souza', profileHref: `/membros/${MEMBERSHIP}`, avatarUrl: null },
+      community: {
+        name: 'Corrida',
+        href: `/comunidades/${COMMUNITY}`,
+        ariaLabel: 'Ver a comunidade Corrida',
+      },
+      likeCount: 8000,
+      commentCount: 2,
+      viewerLiked: true,
+      short: { videoId: VIDEO_ID },
+    } satisfies ReelView);
+    // Everything but the media arm is the hosted Reel's own mapping.
+    const { video: _video, ...hostedRest } = hosted as Extract<ReelView, { video: unknown }>;
+    const {
+      kind: _kind,
+      short: _short,
+      ...shortRest
+    } = view as Extract<ReelView, { kind: 'short' }>;
+    expect(shortRest).toEqual(hostedRest);
+  });
+
+  it("the server's unavailable flag rides the Short view, and an absent flag adds no key", async () => {
+    const flagged = reelView(
+      shortPost({ youtube: { videoId: VIDEO_ID, unavailable: true } }),
+      await feedTranslator(),
+      ORIGIN,
+    );
+    expect(flagged).toMatchObject({
+      kind: 'short',
+      short: { videoId: VIDEO_ID, unavailable: true },
+    });
+    const plain = reelView(shortPost(), await feedTranslator(), ORIGIN);
+    expect(plain && 'short' in plain ? Object.keys(plain.short) : []).toEqual(['videoId']);
+  });
+
+  it("a hosted post keeps exactly today's shape: no kind key, no short key", async () => {
+    const view = reelView(post(), await feedTranslator(), ORIGIN);
+    expect(view).not.toBeNull();
+    expect(Object.keys(view as object)).not.toContain('kind');
+    expect(Object.keys(view as object)).not.toContain('short');
+    expect(view).toMatchObject({ video: { assetId: ASSET } });
+  });
+
+  it('a post with a ready hosted video wins over a card (one arm per Reel)', async () => {
+    const view = reelView(post({ youtube: { videoId: VIDEO_ID } }), await feedTranslator(), ORIGIN);
+    expect(view).toMatchObject({ video: { assetId: ASSET } });
+    expect(view).not.toHaveProperty('kind');
+  });
+
+  it('a post with neither a ready video nor a card is no Reel', async () => {
+    expect(reelView(post({}, 'processing'), await feedTranslator(), ORIGIN)).toBeNull();
+    expect(
+      reelView(post({ mediaKind: 'none', media: [] }), await feedTranslator(), ORIGIN),
+    ).toBeNull();
+  });
+
+  it("loadReelsPage keeps a Short and a hosted video in the API's order, with no re-sort", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(
+      json(200, {
+        items: [
+          shortPost({ id: OTHER_POST, createdAt: '2026-09-26T13:00:00.000Z' }),
+          post({ id: POST, createdAt: '2026-09-26T14:00:00.000Z' }),
+        ],
+        nextCursor: 'opaque-cursor-3',
+      }),
+    );
+
+    const page = await loadReelsPage({});
+
+    // The Short is OLDER than the hosted video and still first: the API's order is the page's order.
+    expect(page?.items.map((item) => item.id)).toEqual([OTHER_POST, POST]);
+    expect(page?.items.map((item) => item.kind ?? 'video')).toEqual(['short', 'video']);
+    expect(page?.nextCursor).toBe('opaque-cursor-3');
+  });
+
+  it('loadReelsPage drops a post that has neither arm and keeps the Short', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(
+      json(200, { items: [post({ id: OTHER_POST }, 'processing'), shortPost()], nextCursor: null }),
+    );
+    const page = await loadReelsPage({});
+    expect(page?.items.map((item) => item.id)).toEqual([POST]);
+    expect(page?.items[0]?.kind).toBe('short');
+  });
+
+  it('loadReel returns a Short view for a Short post', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(json(200, shortPost()));
+    const reel = await loadReel(POST);
+    expect(vi.mocked(apiFetch).mock.calls[0]?.[0]).toBe(`/v1/feed/posts/${POST}`);
+    expect(reel).toMatchObject({ id: POST, kind: 'short', short: { videoId: VIDEO_ID } });
+  });
+});

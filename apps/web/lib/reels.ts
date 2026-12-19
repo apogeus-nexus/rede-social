@@ -37,8 +37,8 @@ export { announcedCount } from '@/lib/reels-count';
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
 
-/** One Reel, ready to render: the rail, the caption block and the video's asset. */
-export type ReelView = {
+/** What every Reel carries, hosted or Short: the rail, the caption block, the counts and the facts. */
+type ReelBase = {
   id: string;
   caption: string;
   shareUrl: string | null;
@@ -53,7 +53,6 @@ export type ReelView = {
   likeCount: number;
   commentCount: number;
   viewerLiked: boolean;
-  video: { assetId: string; width: number | null; height: number | null };
   /**
    * 11.1-15 (UI-D-889): the viewer's own like, comment and share facts for this post, carried as
    * DATA exactly as the card view carries them (`postCardBase` builds it, only when something is
@@ -63,10 +62,31 @@ export type ReelView = {
   actions?: { like: boolean; comment: boolean; share: boolean };
 };
 
+/** A Reel that plays a hosted video: the shape every Reel had before Phase 12.12 (`kind` absent). */
+export type HostedReelView = ReelBase & {
+  kind?: 'video';
+  video: { assetId: string; width: number | null; height: number | null };
+};
+
 /**
- * `FeedPost` → `ReelView`, or `null` for a post that carries no `ready` video. The API already
- * filters those out of `?media=video` (plan 01's `READY_VIDEO_POST`); the drop here is defensive, so
- * a page can never hold a Reel with nothing to play. `instagrams` is the authors' handles, as
+ * 12.12-15 (D-999, D-1002, VID-27): a Short, a feed post whose video is a YouTube video. It carries
+ * the video id (and the server's unavailable flag) in place of a hosted `video`; the host plays it
+ * with the YouTube player, never with a playback token.
+ */
+export type ShortReelView = ReelBase & {
+  kind: 'short';
+  short: { videoId: string; unavailable?: boolean };
+};
+
+/** One Reel, ready to render. */
+export type ReelView = HostedReelView | ShortReelView;
+
+/**
+ * `FeedPost` → `ReelView`, or `null` for a post that carries no `ready` video and no YouTube card.
+ * The API already filters those out of `?media=video` (plan 01's `READY_VIDEO_POST`, widened to
+ * Shorts by 12.12-06); the drop here is defensive, so a page can never hold a Reel with nothing to
+ * play. A post with a ready hosted video is a hosted Reel; otherwise a post that carries the
+ * `youtube` card is a Short (12.12-15). `instagrams` is the authors' handles, as
  * `postCardBase` takes them; without it no Reel carries the line.
  */
 export function reelView(
@@ -76,11 +96,12 @@ export function reelView(
   instagrams?: InstagramByMember,
 ): ReelView | null {
   const video = post.media.find((item) => item.kind === 'video' && item.status === 'ready');
-  if (!video) return null;
+  const youtube = post.youtube;
+  if (!video && !youtube) return null;
 
   // `postCardBase`, not `postCardView`: a Reel shows no absolute date, so it needs no zone.
   const card = postCardBase(post, Date.now(), tf, shareOrigin, instagrams);
-  return {
+  const base: ReelBase = {
     id: card.id,
     caption: card.caption,
     shareUrl: card.shareUrl,
@@ -104,7 +125,15 @@ export function reelView(
     commentCount: card.commentCount,
     viewerLiked: card.viewerLiked,
     ...(card.actions ? { actions: card.actions } : {}),
-    video: { assetId: video.assetId, width: video.width, height: video.height },
+  };
+  if (video) {
+    return { ...base, video: { assetId: video.assetId, width: video.width, height: video.height } };
+  }
+  if (!youtube) return null;
+  return {
+    ...base,
+    kind: 'short',
+    short: { videoId: youtube.videoId, ...(youtube.unavailable ? { unavailable: true } : {}) },
   };
 }
 
