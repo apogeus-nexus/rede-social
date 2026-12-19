@@ -565,3 +565,211 @@ describe('12.12-04 task 2: the management list, one video and the edit', () => {
     expect(['Corrida A', 'Corrida B']).toContain((await stored(id)).title);
   });
 });
+
+const del = (id: string, token: string | null = tokens.labAdmin, host?: string) =>
+  call('DELETE', `/v1/videos/manage/${id}`, token, undefined, host);
+const recheck = (id: string, token: string | null = tokens.labAdmin, host?: string) =>
+  call('POST', `/v1/videos/manage/${id}/recheck`, token, undefined, host);
+
+async function linkCount(id: string): Promise<number> {
+  const [row] = await adminSql<{ n: string }[]>`
+    select count(*)::text as n from public.youtube_video_links where video_uuid = ${id}::uuid`;
+  return Number(row?.n ?? '0');
+}
+
+describe('12.12-04 task 3: remove, the administrator’s re-check and the guard matrix', () => {
+  it('delete removes the row from the list, deletes its links, clears `featured` and answers 404 the second time', async () => {
+    const videoId = vid('Del00001');
+    const id = await insertFuture(tenantIds.lab, videoId, '2099-06-01T10:00:00Z');
+    await adminSql`update public.youtube_videos set in_section = true, featured = true where id = ${id}::uuid`;
+    await adminSql`
+      insert into public.youtube_video_links (tenant_id, video_uuid, target_kind, target_id)
+      values (${tenantIds.lab}::uuid, ${id}::uuid, 'lesson', ${crypto.randomUUID()}::uuid),
+             (${tenantIds.lab}::uuid, ${id}::uuid, 'live', ${crypto.randomUUID()}::uuid)`;
+    expect(await linkCount(id)).toBe(2);
+
+    const first = await del(id);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ deleted: true });
+    expect(await linkCount(id)).toBe(0);
+    const row = await adminSql<{ deleted_at: string | null; featured: boolean }[]>`
+      select deleted_at::text as deleted_at, featured from public.youtube_videos where id = ${id}::uuid`;
+    expect(row[0]?.deleted_at).not.toBeNull();
+    expect(row[0]?.featured).toBe(false);
+
+    const listed = (await (await list(tokens.labAdmin, '?limit=50')).json()) as ListBody;
+    expect(listed.items.map((item) => item.id)).not.toContain(id);
+    // A second delete is the bare 404 and changes nothing.
+    const second = await del(id);
+    expect(second.status).toBe(404);
+    expect(Object.hasOwn(((await second.json()) as Envelope).error, 'details')).toBe(false);
+    expect((await call('GET', `/v1/videos/manage/${id}`, tokens.labAdmin)).status).toBe(404);
+
+    // Importing the same id again makes a NEW row: the partial unique index no longer holds the dead one.
+    const again = await insertVideo(tenantIds.lab, videoId);
+    expect(again).not.toBe(id);
+    expect(await linkCount(again)).toBe(0);
+  });
+
+  it('a Short is refused short_uses_post on delete and stays live', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Del00002'), '2099-06-02T10:00:00Z', {
+      kind: 'short',
+    });
+    const res = await del(id);
+    expect(res.status).toBe(409);
+    expect((await envelope(res)).details).toEqual({ videos: 'short_uses_post' });
+    expect((await stored(id)).deleted_at).toBeNull();
+  });
+
+  it('delete with the module off is 404 MODULE_DISABLED and the row stays', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Del00003'), '2099-06-03T10:00:00Z');
+    const restore = await labModule(false);
+    try {
+      const res = await del(id);
+      expect(res.status).toBe(404);
+      expect((await envelope(res)).code).toBe('MODULE_DISABLED');
+    } finally {
+      await restore();
+    }
+    expect((await stored(id)).deleted_at).toBeNull();
+  });
+
+  it('two simultaneous deletes end with exactly one 200 and one 404', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Del00004'), '2099-06-04T10:00:00Z');
+    await adminSql`
+      insert into public.youtube_video_links (tenant_id, video_uuid, target_kind, target_id)
+      values (${tenantIds.lab}::uuid, ${id}::uuid, 'event', ${crypto.randomUUID()}::uuid)`;
+    const results = await Promise.all([del(id), del(id)]);
+    expect(results.map((res) => res.status).sort()).toEqual([200, 404]);
+    expect(await linkCount(id)).toBe(0);
+  });
+
+  it('a patch racing a delete never resurrects the row: the delete is 200, the patch 200 or 404', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Del00005'), '2099-06-05T10:00:00Z');
+    const [patched, deleted] = await Promise.all([
+      call('PATCH', `/v1/videos/manage/${id}`, tokens.labAdmin, { title: 'Corrida' }),
+      del(id),
+    ]);
+    expect(deleted.status).toBe(200);
+    expect([200, 404]).toContain(patched.status);
+    expect((await stored(id)).deleted_at).not.toBeNull();
+    // Whatever order the two took, the video is gone for every reader.
+    expect((await call('GET', `/v1/videos/manage/${id}`, tokens.labAdmin)).status).toBe(404);
+  });
+
+  it('re-check: oEmbed 200 clears the flag (ok), 404 sets it (still_unavailable), 503 changes nothing (could_not_read)', async () => {
+    const videoId = vid('Chk00001');
+    const id = await insertFuture(tenantIds.lab, videoId, '2099-07-01T10:00:00Z');
+
+    youtube.state.oembed.set(videoId, 404);
+    const gone = await recheck(id);
+    expect(gone.status).toBe(200);
+    expect(await gone.json()).toEqual({ status: 'still_unavailable' });
+    expect((await stored(id)).unavailable_at).not.toBeNull();
+
+    youtube.state.oembed.set(videoId, 503);
+    const down = await recheck(id);
+    expect(await down.json()).toEqual({ status: 'could_not_read' });
+    expect((await stored(id)).unavailable_at).not.toBeNull();
+
+    youtube.state.oembed.set(videoId, 200);
+    const back = await recheck(id);
+    expect(await back.json()).toEqual({ status: 'ok' });
+    expect((await stored(id)).unavailable_at).toBeNull();
+  });
+
+  it('re-check is not held by the member cooldown: two calls in a row both reach oEmbed', async () => {
+    const videoId = vid('Chk00002');
+    const id = await insertFuture(tenantIds.lab, videoId, '2099-07-02T10:00:00Z');
+    const oembedCalls = () =>
+      youtube.state.calls.filter((c) => c.url.startsWith('https://www.youtube.com/oembed?')).length;
+    const before = oembedCalls();
+    expect((await recheck(id)).status).toBe(200);
+    expect((await recheck(id)).status).toBe(200);
+    expect(oembedCalls() - before).toBe(2);
+  });
+
+  it('re-check: a foreign, removed or unknown id is the bare 404 and YouTube is not called', async () => {
+    const foreign = await insertFuture(tenantIds.demo, vid('Chk00003'), '2099-07-03T10:00:00Z');
+    const removed = await insertFuture(tenantIds.lab, vid('Chk00004'), '2099-07-03T10:00:00Z', {
+      deleted: true,
+    });
+    const before = youtubeCalls();
+    for (const missing of [foreign, removed, crypto.randomUUID()]) {
+      const res = await recheck(missing);
+      expect(res.status).toBe(404);
+      expect(Object.hasOwn(((await res.json()) as Envelope).error, 'details')).toBe(false);
+    }
+    expect(youtubeCalls()).toBe(before);
+  });
+
+  it('the guard matrix: EVERY staff route is closed to no token, a member, support, the module off and another tenant’s admin', async () => {
+    const staff = api.routes
+      .filter((route) => route.method !== 'ALL' && route.path.startsWith('/v1/videos/manage'))
+      .map((route) => ({ method: route.method, path: route.path }));
+    // The list is read from the mounted app, so a route added later is covered; this floor catches an empty read.
+    expect(staff.length).toBeGreaterThanOrEqual(6);
+    expect(staff.map((route) => `${route.method} ${route.path}`)).toEqual(
+      expect.arrayContaining([
+        'POST /v1/videos/manage/youtube/read',
+        'GET /v1/videos/manage',
+        'GET /v1/videos/manage/:id',
+        'PATCH /v1/videos/manage/:id',
+        'DELETE /v1/videos/manage/:id',
+        'POST /v1/videos/manage/:id/recheck',
+      ]),
+    );
+
+    const target = await insertFuture(tenantIds.lab, vid('Matrix01'), '2099-08-01T10:00:00Z', {
+      title: 'Alvo da matriz',
+    });
+    const before = await stored(target);
+    /** An INVALID body where the route has one, so a guard that ran after validation would answer 400. */
+    const invalidBody = (method: string) =>
+      method === 'POST' || method === 'PATCH' || method === 'PUT' ? {} : undefined;
+    const send = (
+      route: { method: string; path: string },
+      token: string | null,
+      host: string = HOSTS.lab,
+    ) =>
+      call(
+        route.method,
+        route.path.replace(':id', target),
+        token,
+        route.path.endsWith('/recheck') ? undefined : invalidBody(route.method),
+        host,
+      );
+    const callsBefore = youtubeCalls();
+
+    for (const route of staff) {
+      const label = `${route.method} ${route.path}`;
+      expect((await send(route, null)).status, `${label}: no token`).toBe(401);
+      expect((await send(route, tokens.labMember)).status, `${label}: member`).toBe(403);
+      expect((await send(route, tokens.labSupport)).status, `${label}: support`).toBe(403);
+      const crossed = await send(route, tokens.demoAdmin);
+      expect(crossed.status, `${label}: other tenant's admin`).toBe(403);
+      expect((await envelope(crossed)).code, label).toBe('TENANT_HOST_MISMATCH');
+    }
+
+    const restore = await labModule(false);
+    try {
+      for (const route of staff) {
+        const label = `${route.method} ${route.path}`;
+        const off = await send(route, tokens.labAdmin);
+        expect(off.status, `${label}: module off`).toBe(404);
+        expect((await envelope(off)).code, label).toBe('MODULE_DISABLED');
+        // Ordering: with the module off an unauthenticated call is still 401, never 404.
+        expect((await send(route, null)).status, `${label}: no token, module off`).toBe(401);
+      }
+    } finally {
+      await restore();
+    }
+
+    // None of the refusals reached YouTube or changed the row.
+    expect(youtubeCalls()).toBe(callsBefore);
+    expect(await stored(target)).toEqual(before);
+    // Positive control: the same admin, module back on, reaches every route's own answer (never a guard answer).
+    expect((await call('GET', `/v1/videos/manage/${target}`, tokens.labAdmin)).status).toBe(200);
+    expect((await recheck(target)).status).toBe(200);
+  });
+});

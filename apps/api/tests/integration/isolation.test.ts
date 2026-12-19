@@ -15166,6 +15166,9 @@ describe('phase 12.9 sweep (12.9-03)', () => {
     // | GET  /v1/videos/manage/:id             | a lab id on the demo host: the bare 404; lab host: 403              |
     // | PATCH /v1/videos/manage/:id            | a lab id on the demo host: the bare 404; lab host: 403; lab row     |
     // |                                        | unchanged; the demo admin's own patch is 200                        |
+    // | POST /v1/videos/manage/:id/recheck     | a lab id on the demo host: the bare 404; lab host: 403              |
+    // | DELETE /v1/videos/manage/:id           | a lab id on the demo host: the bare 404; lab host: 403; lab row     |
+    // |                                        | still live; the demo admin's own delete is 200                      |
     //
     // The network is replaced for www.youtube.com only; every other request (sign-in, Supabase) passes through.
     const youtube = installYoutubeFetch();
@@ -15277,7 +15280,48 @@ describe('phase 12.9 sweep (12.9-03)', () => {
         ),
         'demo admin on the lab host, PATCH /v1/videos/manage/:id',
       );
+
+      // POST /v1/videos/manage/:id/recheck and DELETE /v1/videos/manage/:id: positive controls on the demo
+      // video, the same negatives on the lab video, and the lab row (and its links) stay exactly as they were.
+      const demoCheck = await send(
+        'POST',
+        `/v1/videos/manage/${demoVideo}/recheck`,
+        tokens.demoAdmin,
+        HOSTS.demo,
+      );
+      expect(demoCheck.status, await demoCheck.clone().text()).toBe(200);
+      await expectBareNotFound(
+        await send('POST', `/v1/videos/manage/${labVideo}/recheck`, tokens.demoAdmin, HOSTS.demo),
+        'lab video id from the demo admin on the demo host, POST recheck',
+      );
+      await expectHostRefused(
+        await send('POST', `/v1/videos/manage/${labVideo}/recheck`, tokens.demoAdmin, HOSTS.lab),
+        'demo admin on the lab host, POST /v1/videos/manage/:id/recheck',
+      );
+      await expectBareNotFound(
+        await send('DELETE', `/v1/videos/manage/${labVideo}`, tokens.demoAdmin, HOSTS.demo),
+        'lab video id from the demo admin on the demo host, DELETE',
+      );
+      await expectHostRefused(
+        await send('DELETE', `/v1/videos/manage/${labVideo}`, tokens.demoAdmin, HOSTS.lab),
+        'demo admin on the lab host, DELETE /v1/videos/manage/:id',
+      );
       expect(await labRow()).toEqual(labBefore);
+      const ownDelete = await send(
+        'DELETE',
+        `/v1/videos/manage/${demoVideo}`,
+        tokens.demoAdmin,
+        HOSTS.demo,
+      );
+      expect(ownDelete.status, await ownDelete.clone().text()).toBe(200);
+      // The lab admin still reads his own video after every attempt above.
+      const labStill = await send(
+        'GET',
+        `/v1/videos/manage/${labVideo}`,
+        tokens.labAdmin,
+        HOSTS.lab,
+      );
+      expect(labStill.status).toBe(200);
     } finally {
       await adminSql`
         delete from public.youtube_video_links
