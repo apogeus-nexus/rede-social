@@ -440,10 +440,11 @@ describe('YouTubePlayer: the facade (task 3)', () => {
   });
 
   it('unmounting the first after the second is active does not unmount the second', async () => {
+    // Keys keep each instance's identity across the rerender, so only the first one goes away.
     const view = render(
       <>
-        <YouTubePlayer videoId={ID} title="Um" mode="facade" />
-        <YouTubePlayer videoId="ZZZZZZZZZZZ" title="Dois" mode="facade" />
+        <YouTubePlayer key="a" videoId={ID} title="Um" mode="facade" />
+        <YouTubePlayer key="b" videoId="ZZZZZZZZZZZ" title="Dois" mode="facade" />
       </>,
     );
     await act(async () => {
@@ -452,7 +453,12 @@ describe('YouTubePlayer: the facade (task 3)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reproduzir Dois' }));
     });
-    view.rerender(<YouTubePlayer videoId="ZZZZZZZZZZZ" title="Dois" mode="facade" />);
+    view.rerender(
+      // biome-ignore lint/complexity/noUselessFragments: the fragment keeps the root's shape so the keyed child keeps its state
+      <>
+        <YouTubePlayer key="b" videoId="ZZZZZZZZZZZ" title="Dois" mode="facade" />
+      </>,
+    );
     expect(frames()).toHaveLength(1);
     expect(frames()[0]?.getAttribute('src')).toContain('ZZZZZZZZZZZ');
   });

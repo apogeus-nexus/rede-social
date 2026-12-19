@@ -98,7 +98,7 @@ describe('the player strings: encoding', () => {
 
   it('is read verbatim, unnormalised: the loaded sentence equals the raw bytes of the file', () => {
     const parsed = JSON.parse(rawText) as { videos: { player: MessageTree } };
-    expect(node('unavailable.title')).toBe(parsed.videos.player.unavailable?.title);
+    expect(node('unavailable.title')).toBe((parsed.videos.player.unavailable as MessageTree).title);
     expect(String(node('unavailable.title'))).toBe(
       String(node('unavailable.title')).normalize('NFC'),
     );
