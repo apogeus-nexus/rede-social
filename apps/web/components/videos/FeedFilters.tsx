@@ -19,7 +19,7 @@ const GLYPHS: Record<FilterPillKey, ComponentType<{ size?: number; strokeWidth?:
  */
 const CELL =
   'grid h-12 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg motion-reduce:transition-none';
-const CURRENT = 'border-transparent bg-button text-on-button';
+const CURRENT = 'border-transparent bg-button bg-(image:--button-image) text-on-button';
 /** The current glyph is drawn filled ("LayoutGrid filled when current", UI-D-1008). */
 const FILLED_GLYPH = '[&_svg]:fill-current';
 const OTHER = 'border-border bg-card text-text hover:bg-card-hover';

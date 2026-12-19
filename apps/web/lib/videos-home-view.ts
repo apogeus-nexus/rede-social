@@ -69,3 +69,31 @@ export function filterPills({
   }));
   return pills.length > 1 ? pills : [];
 }
+
+/** What the featured card draws (UI-D-1011): finished facts, so the component decides nothing. */
+export interface FeaturedCardView {
+  /** The page of the video: `/videos/{id}`. */
+  href: string;
+  /** The 11-character id: the cover goes through `YouTubeCover`, which gates it. */
+  videoId: string;
+  title: string;
+  /** `null` when there is none (blank counts as none): the card then draws no block and no space. */
+  description: string | null;
+  /** The link's accessible name: "Assistir: {title}". */
+  name: string;
+  unavailable: boolean;
+}
+
+/**
+ * RED-PHASE stub (12.12-14 task 2): deliberately inert so the failing tests below fail on their ASSERTIONS and not
+ * on an import. The GREEN commit replaces it in full.
+ */
+export function featuredCardView(
+  _featured:
+    | { id: string; videoId: string; title: string; description?: string; unavailable?: true }
+    | null
+    | undefined,
+  _t: VideosHomeTranslator,
+): FeaturedCardView | null {
+  return null;
+}

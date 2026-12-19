@@ -1,7 +1,12 @@
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { loadMessages } from '@/i18n/messages';
-import { FILTER_PILL_KEYS, type FilterPillsInput, filterPills } from '@/lib/videos-home-view';
+import {
+  FILTER_PILL_KEYS,
+  type FilterPillsInput,
+  featuredCardView,
+  filterPills,
+} from '@/lib/videos-home-view';
 
 /**
  * 12.12-14 (VID-30; D-996; UI-D-1006 to UI-D-1009; EDGE-VID-38, EDGE-VID-30): the pills of the row. A REAL translator
@@ -95,5 +100,54 @@ describe('filterPills: the five pills, their gates and their order (UI-D-1008)',
       'Eventos',
       'Lives',
     ]);
+  });
+});
+
+describe('featuredCardView: what the card draws (UI-D-1011, UI-D-1012; EDGE-VID-31)', () => {
+  const ID = '3f1c7a52-8a43-4d0b-9d5e-2f6a1b9c0d11';
+  const FEATURED = {
+    id: ID,
+    videoId: 'dQw4w9WgXcQ',
+    title: 'Aula aberta',
+    description: 'Uma conversa',
+  };
+
+  it('1. a featured video gives its page, title, description, the accessible name and the available state', () => {
+    expect(featuredCardView(FEATURED, t)).toEqual({
+      href: `/videos/${ID}`,
+      videoId: 'dQw4w9WgXcQ',
+      title: 'Aula aberta',
+      description: 'Uma conversa',
+      name: 'Assistir: Aula aberta',
+      unavailable: false,
+    });
+  });
+
+  it('2. a missing featured video draws no card (null, undefined)', () => {
+    expect(featuredCardView(null, t)).toBeNull();
+    expect(featuredCardView(undefined, t)).toBeNull();
+  });
+
+  it('3. an id that is not a uuid draws no card, so the web never links an address it cannot route (T-12.12-81)', () => {
+    for (const id of ['', 'gerenciar', '123', `${ID}/../x`, `${ID}?a=1`, 'javascript:alert(1)']) {
+      expect(featuredCardView({ ...FEATURED, id }, t)).toBeNull();
+    }
+  });
+
+  it('4. a blank or missing description is none, a real one is kept as it came', () => {
+    expect(featuredCardView({ ...FEATURED, description: '   ' }, t)?.description).toBeNull();
+    expect(featuredCardView({ ...FEATURED, description: '' }, t)?.description).toBeNull();
+    const { description: _omit, ...without } = FEATURED;
+    expect(featuredCardView(without, t)?.description).toBeNull();
+    expect(featuredCardView({ ...FEATURED, description: ' Texto ' }, t)?.description).toBe(
+      ' Texto ',
+    );
+  });
+
+  it('5. unavailable true is carried; the name keeps the title, whatever its length', () => {
+    expect(featuredCardView({ ...FEATURED, unavailable: true }, t)?.unavailable).toBe(true);
+    expect(featuredCardView({ ...FEATURED, title: 'A' }, t)?.name).toBe('Assistir: A');
+    const longest = 'L'.repeat(300);
+    expect(featuredCardView({ ...FEATURED, title: longest }, t)?.name).toBe(`Assistir: ${longest}`);
   });
 });

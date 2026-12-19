@@ -58,10 +58,17 @@ vi.mock('next-intl/server', async () => {
 });
 
 const { apiFetch } = await import('@/lib/api');
+const { FeaturedVideoCard } = await import('@/components/videos/FeaturedVideoCard');
 const { FeedFilters } = await import('@/components/videos/FeedFilters');
 const { WEB_MODULE_REGISTRY, homeSlotsFor } = await import('@/lib/registry');
 
 const fetchMock = vi.mocked(apiFetch);
+const FEATURED = {
+  id: '3f1c7a52-8a43-4d0b-9d5e-2f6a1b9c0d11',
+  videoId: 'dQw4w9WgXcQ',
+  title: 'Aula aberta de dezembro',
+  description: 'Uma conversa sobre o ano',
+};
 type Facts = Record<string, unknown>;
 
 function answer(status: number, body: unknown): Response {
@@ -210,5 +217,59 @@ describe('homeSlotsFor with the videos module (D-1001, T-12.12-85)', () => {
     expect(row.props.pills.map((pill) => pill.key)).toEqual(['all', 'courses', 'events', 'lives']);
     expect(errorLog).toHaveBeenCalledTimes(1);
     expect(errorLog).toHaveBeenCalledWith('videos_home_failed', { status: 404, code: 'http' });
+  });
+});
+
+async function cardSlot(bootstrap: Bootstrap) {
+  const render = WEB_MODULE_REGISTRY.videos?.home?.[1];
+  if (!render) throw new Error('the videos featured renderer is not registered');
+  return render({ bootstrap });
+}
+
+describe('the Início featured video slot (D-997, UI-D-1011, UI-D-1012)', () => {
+  it('11. with a featured video the slot is the card, with the view and the catalog words', async () => {
+    facts({ hasVisible: true, featured: FEATURED });
+    const node = (await cardSlot(bootstrapWith([VIDEOS_MODULE]))) as ReactElement<{
+      view: { href: string; name: string; title: string };
+      region: string;
+      eyebrow: string;
+    }>;
+
+    expect(node.type).toBe(FeaturedVideoCard);
+    expect(node.props.view.href).toBe(`/videos/${FEATURED.id}`);
+    expect(node.props.view.name).toBe('Assistir: Aula aberta de dezembro');
+    expect(node.props.region).toBe('Vídeo em destaque');
+    expect(node.props.eyebrow).toBe('Em destaque');
+    expect(JSON.parse(JSON.stringify(node.props))).toEqual(node.props);
+  });
+
+  it('12. with no featured video the node is null: no card and no space, while the pill still draws', async () => {
+    facts({ hasVisible: true });
+    expect(await cardSlot(bootstrapWith([VIDEOS_MODULE]))).toBeNull();
+    newRender();
+    facts({});
+    expect(await cardSlot(bootstrapWith([VIDEOS_MODULE]))).toBeNull();
+  });
+
+  it('13. a failed read, an old API and an id that is not a uuid all draw no card', async () => {
+    fetchMock.mockRejectedValue(new TypeError('network down'));
+    expect(await cardSlot(bootstrapWith([VIDEOS_MODULE]))).toBeNull();
+    newRender();
+    fetchMock.mockResolvedValue(answer(404, { error: { code: 'NOT_FOUND' } }));
+    expect(await cardSlot(bootstrapWith([VIDEOS_MODULE]))).toBeNull();
+    newRender();
+    facts({ featured: { ...FEATURED, id: 'gerenciar' } });
+    expect(await cardSlot(bootstrapWith([VIDEOS_MODULE]))).toBeNull();
+  });
+
+  it('14. the two slots of one homeSlotsFor call are keyed videos:0 and videos:1 at orders 6 and 8', async () => {
+    facts({ hasVisible: true, featured: FEATURED });
+    const slots = await homeSlotsFor(bootstrapWith([VIDEOS_MODULE, EVENTS_MODULE]));
+    const mine = slots.filter((slot) => slot.key.startsWith('videos:'));
+    expect(mine.map((slot) => [slot.key, slot.order])).toEqual([
+      ['videos:0', 6],
+      ['videos:1', 8],
+    ]);
+    expect(isValidElement(mine[1]?.node)).toBe(true);
   });
 });
