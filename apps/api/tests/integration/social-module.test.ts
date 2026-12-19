@@ -134,8 +134,8 @@ describe('09 tracer', () => {
     expect(entry).toBeDefined();
     expect(entry?.nav).toBeUndefined();
     // 12.8-05 (D-939): `feed` carries the lupa (nav order 8), so it heads the lab's list; `social`
-    // stays the manifest-less last entry.
-    expect(lab.modules.map((m) => m.key)).toEqual(['feed', 'reels', 'events', 'social']);
+    // stays the manifest-less last entry, followed by the manifest-less `videos` (12.12, D-1001: on for every tenant).
+    expect(lab.modules.map((m) => m.key)).toEqual(['feed', 'reels', 'events', 'social', 'videos']);
   });
 
   it('3. EP-04: neither the lab admin nor the lab support account holds social.participate', async () => {

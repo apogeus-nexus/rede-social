@@ -202,7 +202,9 @@ const SEED_TENANTS: SeedTenant[] = [
     // 09-01 (SOCIAL-01, D-482): plus `social`, ON in the lab so the isolation suite and the e2e
     // exercise the module (its members are authors). rede-demo keeps it OFF so every older spec that
     // asserts a member holds no `feed.post.create` stays valid, and the real tenant stays off too.
-    modules: ['feed', 'events', 'reels', 'social'],
+    // 12.12 (D-1001): plus `videos`, on for every tenant (the migration backfills the existing ones and a new
+    // tenant gets it by default), so the lab is the same shape a migrated database has.
+    modules: ['feed', 'events', 'reels', 'social', 'videos'],
     colors: { primary: '#0f766e', secondary: '#14b8a6' },
     logoUrl: '/seed-logos/rede-lab.svg',
     supportName: 'Bruno Lima',

@@ -93,8 +93,8 @@ const newTenantBody = (slug: string, overrides: Record<string, unknown> = {}) =>
   displayName: 'Comunidade Teste',
   slug,
   colors: { primary: '#7c3aed', secondary: '#a78bfa' },
-  // Every real module, 05.3-01's `reels` included (D-122), so "created with all" stays all-enabled.
-  modules: ['feed', 'communities', 'stories', 'events', 'chat', 'notifications', 'reels'],
+  // Every real module, 05.3-01's `reels` (D-122) and 12.12's `videos` (D-1001) included, so "created with all" stays all-enabled.
+  modules: ['feed', 'communities', 'stories', 'events', 'chat', 'notifications', 'reels', 'videos'],
   adminEmail: `admin-${slug}@rede-social-test.local`,
   ...overrides,
 });
@@ -685,8 +685,9 @@ describe('/v1/platform/tenants — provisioning lifecycle through the API (ROLE-
       modules: { key: string }[];
     };
     // 12.8-05 (D-939): `feed` heads the list with the lupa (nav order 8), then `reels` (on by
-    // default, D-122, nav order 30); 09-01 adds the lab's `social` (no nav, so last).
-    expect(after.modules.map((m) => m.key)).toEqual(['feed', 'reels', 'social']);
+    // default, D-122, nav order 30); 09-01 adds the lab's `social` (no nav, so last), and 12.12 (D-1001)
+    // the lab's `videos` (no nav either, so after `social` by key).
+    expect(after.modules.map((m) => m.key)).toEqual(['feed', 'reels', 'social', 'videos']);
 
     // Idempotent: the same value again is 200 and still one row.
     const again = await platform(`/tenants/${ids.lab}/modules/events`, {
@@ -710,7 +711,13 @@ describe('/v1/platform/tenants — provisioning lifecycle through the API (ROLE-
     const restored = (await (await bootstrap(tokens.labMember)).json()) as {
       modules: { key: string }[];
     };
-    expect(restored.modules.map((m) => m.key)).toEqual(['feed', 'reels', 'events', 'social']);
+    expect(restored.modules.map((m) => m.key)).toEqual([
+      'feed',
+      'reels',
+      'events',
+      'social',
+      'videos',
+    ]);
 
     // A key outside the vocabulary is refused at validation on any tenant. This is the rule that
     // SURVIVED 04-10: the route's `z.enum(TOGGLEABLE_MODULES)` refuses it, and no per-key

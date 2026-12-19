@@ -175,6 +175,8 @@ describe('GET /v1/me/bootstrap — enabled modules and permissions (D-17)', () =
       'reels',
       'events',
       'stories',
+      // 12.12 (D-1001): on for every tenant, no nav, so it closes the manifest-less tail after `stories`.
+      'videos',
     ]);
     for (const m of demoBody.modules) {
       if (m.key === 'courses') {
@@ -301,6 +303,7 @@ describe('GET /v1/me/bootstrap — enabled modules and permissions (D-17)', () =
       'reels',
       'events',
       'social',
+      'videos',
     ]);
   });
 
@@ -446,6 +449,8 @@ describe('GET /v1/platform/tenants — the platform lane (ROLE-01)', () => {
       // 08.2-07: the seed turns the Loja on for rede-demo (no product, nothing locks).
       'store',
       'stories',
+      // 12.12 (D-1001): on for every tenant.
+      'videos',
     ]);
     expect([...(bySlug.get('rede-lab')?.enabledModules ?? [])].sort()).toEqual([
       'events',
@@ -453,6 +458,7 @@ describe('GET /v1/platform/tenants — the platform lane (ROLE-01)', () => {
       'reels',
       // 09-01 (D-482): the seed turns the social module on for rede-lab.
       'social',
+      'videos',
     ]);
     expect(bySlug.get('rede-demo')?.status).toBe('active');
   });
@@ -533,7 +539,14 @@ describe('PUT /v1/platform/tenants/{id}/modules/{key} — a toggle is live on th
     const lab = (await (await bootstrap(tokens.labMember)).json()) as BootstrapBody;
     // 07-08: `chat` (nav order 20) now sorts ahead of every tab of the lab tenant. 12.8-05: the lupa
     // (feed, order 8) sorts ahead of `chat`.
-    expect(lab.modules.map((m) => m.key)).toEqual(['feed', 'chat', 'reels', 'events', 'social']);
+    expect(lab.modules.map((m) => m.key)).toEqual([
+      'feed',
+      'chat',
+      'reels',
+      'events',
+      'social',
+      'videos',
+    ]);
 
     // Back off: the very next request is refused again.
     const off = await putModule(labId, 'chat', false);
@@ -545,7 +558,7 @@ describe('PUT /v1/platform/tenants/{id}/modules/{key} — a toggle is live on th
       ((await (await bootstrap(tokens.labMember)).json()) as BootstrapBody).modules.map(
         (m) => m.key,
       ),
-    ).toEqual(['feed', 'reels', 'events', 'social']);
+    ).toEqual(['feed', 'reels', 'events', 'social', 'videos']);
 
     // Writes are row upserts, never read-modify-write on a set: still exactly one row.
     const [row] = await adminSql<{ n: string }[]>`
@@ -578,7 +591,7 @@ describe('PUT /v1/platform/tenants/{id}/modules/{key} — a toggle is live on th
       );
 
     // Positive control first: with the seeded flags the lab member DOES get the reels entry.
-    expect(await keys()).toEqual(['feed', 'reels', 'events', 'social']);
+    expect(await keys()).toEqual(['feed', 'reels', 'events', 'social', 'videos']);
 
     try {
       const off = await putModule(labId, 'feed', false);
@@ -595,7 +608,7 @@ describe('PUT /v1/platform/tenants/{id}/modules/{key} — a toggle is live on th
       expect(withoutFeed).not.toContain('reels');
       expect(withoutFeed).not.toContain('feed');
       expect(withoutFeed).not.toContain('social');
-      expect(withoutFeed).toEqual(['events']);
+      expect(withoutFeed).toEqual(['events', 'videos']);
     } finally {
       // Restore the seeded flag whatever happened above, so later suites see D-17's lab.
       const on = await putModule(labId, 'feed', true);
@@ -603,7 +616,7 @@ describe('PUT /v1/platform/tenants/{id}/modules/{key} — a toggle is live on th
     }
 
     // Turning feed back on restores reels and social on the very next request.
-    expect(await keys()).toEqual(['feed', 'reels', 'events', 'social']);
+    expect(await keys()).toEqual(['feed', 'reels', 'events', 'social', 'videos']);
   });
 });
 

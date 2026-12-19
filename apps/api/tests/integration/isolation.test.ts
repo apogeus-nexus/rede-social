@@ -10811,7 +10811,7 @@ describe('TENANT-05 — the two-tenant isolation gate', () => {
     expect(await code(res)).toBe('TENANT_HOST_MISMATCH');
   });
 
-  it('h. bootstrap is scoped to the tenant: rede-lab sees exactly [feed, reels, events, social]', async () => {
+  it('h. bootstrap is scoped to the tenant: rede-lab sees exactly [feed, reels, events, social, videos]', async () => {
     const res = await request('/v1/me/bootstrap', tokens.labMember, {
       [TENANT_HOST_HEADER]: HOSTS.lab,
     });
@@ -10823,8 +10823,9 @@ describe('TENANT-05 — the two-tenant isolation gate', () => {
     // 09-01 (D-482): the seed also turns `social` on for the lab (rede-demo keeps it off), a
     // manifest without nav, so it sorts after every navigable module.
     // 12.8-05 (D-939): `feed` declares the lupa at nav order 8, so it now heads the list, ahead of
-    // the Reels (30) and Eventos (40) tabs.
-    expect(body.modules.map((m) => m.key)).toEqual(['feed', 'reels', 'events', 'social']);
+    // the Reels (30) and Eventos (40) tabs. 12.12 (D-1001): `videos` is on for every tenant and has no nav, so it
+    // closes the list after `social`.
+    expect(body.modules.map((m) => m.key)).toEqual(['feed', 'reels', 'events', 'social', 'videos']);
     expect(body.tenant.id).toBe(tenantIds.lab);
   });
 

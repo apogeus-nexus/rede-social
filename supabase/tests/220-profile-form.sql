@@ -107,8 +107,8 @@ select is(
             regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') with ordinality as t(m, ord)
       where c.conname = 'tenant_modules_key_chk' and c.conrelid = 'public.tenant_modules'::regclass
    ) q),
-  array['feed','communities','stories','events','chat','notifications','reels','store','courses','social','payments','profile_form']::text[],
-  'PFORM-01: the CHECK lists the twelve keys in TOGGLEABLE_MODULES order, profile_form last'
+  array['feed','communities','stories','events','chat','notifications','reels','store','courses','social','payments','profile_form','videos']::text[],
+  'PFORM-01: the CHECK lists the thirteen keys in TOGGLEABLE_MODULES order, profile_form before videos (12.12 appended it)'
 );
 
 select is(
