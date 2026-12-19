@@ -62,11 +62,21 @@ vi.mock('next/navigation', () => ({
 
 // Islands with their own suites: only the manage card matters here.
 vi.mock('./EventActions', () => ({ EventActions: () => null }));
-vi.mock('./EventPhotos', () => ({ EventPhotos: () => null }));
+vi.mock('./EventPhotos', () => ({ EventPhotos: () => <div data-testid="event-photos-probe" /> }));
 vi.mock('./EventLocationMap', () => ({ EventLocationMap: () => null }));
 vi.mock('./EventSchedule', () => ({ EventSchedule: () => null }));
 vi.mock('./EventRefresh', () => ({
   EventRefresh: ({ children }: { children: ReactElement }) => children,
+}));
+// 12.12-13: the real section has its own suite (EventVideo.test.tsx); here only its place on the page matters.
+vi.mock('./EventVideo', () => ({
+  EventVideo: ({ card, eventTitle }: { card: { videoId: string }; eventTitle: string }) => (
+    <section
+      data-testid="event-video-probe"
+      data-video-id={card.videoId}
+      data-event-title={eventTitle}
+    />
+  ),
 }));
 vi.mock('./DeleteEventControl', () => ({ DeleteEventControl: () => null }));
 vi.mock('./ReactivateEventControl', () => ({ ReactivateEventControl: () => null }));
@@ -289,5 +299,54 @@ describe('the hero: Em breve tag and the holder count (10.2-14)', () => {
     expect(overline().textContent).toBe('Faltam 12 dias · ter., 13 de out.');
     expect(screen.queryAllByRole('timer')).toHaveLength(0);
     expect(screen.queryByTestId('live-countdown-text')).toBeNull();
+  });
+});
+
+/**
+ * Phase 12.12-13 (VID-24; D-992, D-994, UI-D-1034): the "Vídeo do evento" section is drawn exactly when the event
+ * read carries a card (the API decided who may see it), after the schedule and the good-to-know block and before the
+ * photos block, and nothing else on the page changes.
+ */
+describe('the event video section (12.12-13)', () => {
+  const PROBE = '[data-testid="event-video-probe"]';
+
+  it('6. an event with a card draws the section once, with the card and the event title', async () => {
+    state.event = detail({
+      youtube: { videoId: 'dQw4w9WgXcQ', title: 'Abertura' },
+    } as Partial<EventDetail>);
+    await renderPage();
+    const probe = document.querySelector(PROBE) as HTMLElement;
+    expect(document.querySelectorAll(PROBE)).toHaveLength(1);
+    expect(probe.getAttribute('data-video-id')).toBe('dQw4w9WgXcQ');
+    expect(probe.getAttribute('data-event-title')).toBe('Encontro anual');
+  });
+
+  it('7. an event with no card draws nothing of it', async () => {
+    await renderPage();
+    expect(document.querySelector(PROBE)).toBeNull();
+  });
+
+  it('8. the section sits before the photos block and after the description card', async () => {
+    state.event = detail({ youtube: { videoId: 'dQw4w9WgXcQ' } } as Partial<EventDetail>);
+    const { container } = await renderPage();
+    const probe = container.querySelector(PROBE) as HTMLElement;
+    const follows = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const description = container.querySelector('h1');
+    expect(description).not.toBeNull();
+    expect(follows(description as Element, probe)).toBe(true);
+    // The manager sees the photos island; the video section comes first.
+    const photos = container.querySelector('[data-testid="event-photos-probe"]');
+    expect(photos).not.toBeNull();
+    expect(follows(probe, photos as Element)).toBe(true);
+  });
+
+  it('9. a flagged card still draws the section; every other block of the page stays', async () => {
+    state.event = detail({
+      youtube: { videoId: 'dQw4w9WgXcQ', unavailable: true },
+    } as Partial<EventDetail>);
+    await renderPage();
+    expect(document.querySelector(PROBE)).not.toBeNull();
+    expect(document.querySelector('[data-event-manage]')).not.toBeNull();
   });
 });

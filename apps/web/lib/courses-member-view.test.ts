@@ -1324,6 +1324,89 @@ describe('livePageView (08.5-09, UI-D-435, UI-D-436, D-431..D-434, E10)', () => 
     });
   });
 
+  it('12.12-13 a YouTube recording with a replay lesson: the card, a null hosted video, the lesson id, completion and materials', () => {
+    const view = livePageView(
+      live({
+        state: 'replay',
+        status: 'recorded',
+        hasReplay: true,
+        youtube: { videoId: 'dQw4w9WgXcQ', title: 'Gravação' },
+        replay: {
+          lessonId: REPLAY,
+          videoAssetId: ASSET,
+          videoStatus: 'ready',
+          durationSeconds: 3600,
+          materials: [material(1)],
+          progress: { completedAt: '2026-10-23T00:00:00.000Z', lastPositionSeconds: 312 },
+        },
+      }),
+      TZ,
+      t,
+    );
+    expect(view.zone).toMatchObject({
+      state: 'replay',
+      lessonId: REPLAY,
+      video: null,
+      youtube: { videoId: 'dQw4w9WgXcQ', title: 'Gravação' },
+      completed: true,
+      materialsCount: '1 arquivo',
+    });
+    if (view.zone.state !== 'replay') throw new Error('replay');
+    expect(view.zone.materials).toHaveLength(1);
+    expect(view.statusPill).toEqual({ label: 'Gravada', icon: 'replay' });
+  });
+
+  it('12.12-13 a YouTube recording with NO replay lesson: a replay zone with no lesson id, no materials, not completed', () => {
+    const view = livePageView(
+      live({
+        state: 'replay',
+        status: 'recorded',
+        youtube: { videoId: 'dQw4w9WgXcQ', unavailable: true },
+        replay: null,
+      }),
+      TZ,
+      t,
+    );
+    expect(view.zone).toMatchObject({
+      state: 'replay',
+      lessonId: null,
+      video: null,
+      youtube: { videoId: 'dQw4w9WgXcQ', unavailable: true },
+      completed: false,
+      materials: [],
+      materialsCount: '0 arquivos',
+    });
+  });
+
+  it('12.12-13 with no card the replay zone has no youtube key at all, and neither card nor lesson keeps the "ended" zone', () => {
+    const view = livePageView(
+      live({
+        state: 'replay',
+        status: 'recorded',
+        replay: {
+          lessonId: REPLAY,
+          videoAssetId: ASSET,
+          videoStatus: 'ready',
+          durationSeconds: 3600,
+          materials: [],
+          progress: { completedAt: null, lastPositionSeconds: 0 },
+        },
+      }),
+      TZ,
+      t,
+    );
+    expect('youtube' in view.zone).toBe(false);
+    const neither = livePageView(
+      live({ state: 'replay', status: 'recorded', replay: null }),
+      TZ,
+      t,
+    );
+    expect(neither.zone).toEqual({
+      state: 'ended',
+      text: 'Esta live já aconteceu. A gravação não está disponível.',
+    });
+  });
+
   it('ended without a replay: the line, and no "Gravada" pill over it (sketch 010 finding 2)', () => {
     const view = livePageView(live({ state: 'ended', status: 'recorded' }), TZ, t);
     expect(view.zone).toEqual({
