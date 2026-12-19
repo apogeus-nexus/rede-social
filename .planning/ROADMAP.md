@@ -2721,7 +2721,7 @@ Plans:
 
 **Cut order if the timebox forces it** (each is independent of the rest): plan 15 (the Reels stage) first, then plan 13 (the lesson, live and event blocks), then plan 14 (the pills row and the featured card). A cut plan's id leaves plan 16's `depends_on` and its spec is not registered.
 
-**Plans:** 10/16 plans executed
+**Plans:** 11/16 plans executed
 
 Plans:
 
@@ -2758,7 +2758,7 @@ Plans:
 
 **Wave 8** *(blocked on 12.12-11)*
 
-- [ ] 12.12-10-PLAN.md — The member Vídeos list and video page, and a Short as a post in the feed, the post page and the profile grid (VID-25, VID-32, VID-37)
+- [x] 12.12-10-PLAN.md — The member Vídeos list and video page, and a Short as a post in the feed, the post page and the profile grid (VID-25, VID-32, VID-37)
 
 **Wave 9** *(blocked on 12.12-10)*
 
@@ -2914,7 +2914,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
 | 12.11. Ajustes de tela (INSERTED) | 8/8 | In Progress|  |
-| 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 10/16 | In Progress|  |
+| 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 11/16 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---
