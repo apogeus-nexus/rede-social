@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 import {
   callStaff,
+  deleteVideoRequest,
   patchVideoRequest,
   putDestinationsRequest,
   recheckVideoRequest,
@@ -89,7 +90,19 @@ export async function recheckVideoAction(id: string): Promise<RecheckVideoAction
 
 export type DeleteVideoActionResult = { ok: true } | { ok: false; code: VideoRefusal };
 
-/** RED-PHASE STUB (plan 12 Task 3): inert; the GREEN commit replaces this with the real removal. */
-export async function deleteVideoAction(_id: string): Promise<DeleteVideoActionResult> {
-  return { ok: false, code: 'generic' };
+/**
+ * `DELETE /v1/videos/manage/{id}` (UI-D-1049, T-12.12-74): the id is a uuid before any request. A 404 means the video
+ * is already gone, which is exactly what the admin asked for, so a second removal answers `ok` instead of a failure.
+ */
+export async function deleteVideoAction(id: string): Promise<DeleteVideoActionResult> {
+  if (!idSchema.safeParse(id).success) return generic;
+  return callStaff<DeleteVideoActionResult>(
+    'videos.edit.delete_failed',
+    async () => {
+      const res = await deleteVideoRequest(id);
+      if (res.ok || res.code === 'not_found') return { ok: true };
+      return { ok: false, code: res.code };
+    },
+    generic,
+  );
 }

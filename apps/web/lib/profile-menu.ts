@@ -3,6 +3,12 @@ import { CHAT_PERMISSIONS } from '@rede-social/module-chat/contracts';
 import { STORE_PERMISSIONS } from '@rede-social/module-store/contracts';
 
 /**
+ * The permission that opens the video management list (Phase 12.12 plan 12, VID-19). Spelled once here, as the same
+ * word the videos module's contract and the screen's own gate use, so the menu row cannot drift from `/videos/gerenciar`.
+ */
+const VIDEOS_MANAGE = 'videos.manage';
+
+/**
  * The rows of the profile's menu (12.11-05, AJU-14, AJU-18, UI-D-1000, UI-D-1001). Pure: the page
  * passes what the bootstrap composed for this viewer (role, permissions, modules). `title`, `label`
  * and `hint` are catalog keys under `profile.menu`.
@@ -110,6 +116,7 @@ export function profileMenuGroups({
           on.has('store') &&
           can.has(STORE_PERMISSIONS.manage) &&
           row('store', '/loja/gerenciar'),
+        admin && on.has('videos') && can.has(VIDEOS_MANAGE) && row('videos', '/videos/gerenciar'),
       ],
     ],
     [

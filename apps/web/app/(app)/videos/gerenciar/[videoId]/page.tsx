@@ -7,7 +7,7 @@ import { requireBootstrap } from '@/lib/bootstrap';
 import { getHostTenant } from '@/lib/tenant-host';
 import { loadManageDestinations, loadManageVideo } from '@/lib/videos-manage';
 import { loadTargetsAction } from '../targets-action';
-import { recheckVideoAction, saveVideoAction } from './actions';
+import { deleteVideoAction, recheckVideoAction, saveVideoAction } from './actions';
 import { EditForm } from './EditForm';
 
 /**
@@ -60,6 +60,7 @@ export default async function EditVideoPage({ params }: { params: Promise<{ vide
         destinations={destinations.view}
         saveAction={saveVideoAction}
         recheckAction={recheckVideoAction}
+        deleteAction={deleteVideoAction}
         loadTargets={loadTargetsAction}
       />
     </div>

@@ -54,8 +54,18 @@
         "saveFailed": "Não foi possível salvar o vídeo. Tente novamente.",
         "recheckOk": "Tudo certo: o vídeo voltou a funcionar.",
         "recheckStill": "O vídeo continua indisponível no YouTube.",
-        "recheckFailed": "Não foi possível verificar agora. Tente novamente."
-      }
+        "recheckFailed": "Não foi possível verificar agora. Tente novamente.",
+        "removed": "Vídeo removido.",
+        "removeFailed": "Não foi possível remover o vídeo. Tente novamente."
+      },
+      "remove": {
+        "button": "Remover vídeo",
+        "title": "Remover este vídeo?",
+        "body": "Ele sai da seção Vídeos e dos lugares onde aparece: {n, plural, =0 {nenhum outro lugar} one {# aula, live ou evento volta a ficar sem vídeo} other {# aulas, lives e eventos voltam a ficar sem vídeo}}. O vídeo continua no YouTube.",
+        "confirm": "Remover vídeo",
+        "cancel": "Cancelar"
+      },
+      "headerButton": "Gerenciar vídeos"
     }
   }
 }

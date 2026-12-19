@@ -48,7 +48,11 @@ vi.mock('@/lib/videos-manage', () => ({
   loadManageDestinations: (...args: unknown[]) => mocks.loadDestinations(...args),
 }));
 vi.mock('../targets-action', () => ({ loadTargetsAction: vi.fn() }));
-vi.mock('./actions', () => ({ saveVideoAction: vi.fn(), recheckVideoAction: vi.fn() }));
+vi.mock('./actions', () => ({
+  saveVideoAction: vi.fn(),
+  recheckVideoAction: vi.fn(),
+  deleteVideoAction: vi.fn(),
+}));
 vi.mock('./EditForm', () => ({ EditForm: () => null }));
 vi.mock('next-intl/server', async () => {
   const { createTranslator } = await import('next-intl');

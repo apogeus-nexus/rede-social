@@ -1,8 +1,8 @@
 'use client';
 
 import type { DestinationsView, ManageVideoDetail } from '@rede-social/module-videos/contracts';
-import { Button, Card, cn, SectionTitle, Switch, useToast } from '@rede-social/ui';
-import { ExternalLink, TriangleAlert } from 'lucide-react';
+import { Button, Card, ConfirmDialog, cn, SectionTitle, Switch, useToast } from '@rede-social/ui';
+import { ExternalLink, Trash2, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, useTransition } from 'react';
@@ -30,8 +30,7 @@ export interface EditFormProps {
   destinations: DestinationsView;
   saveAction: typeof saveVideoAction;
   recheckAction: typeof recheckVideoAction;
-  /** RED-PHASE (plan 12 Task 3): accepted and unused until the GREEN commit wires the removal. */
-  deleteAction?: typeof deleteVideoAction;
+  deleteAction: typeof deleteVideoAction;
   loadTargets: typeof loadTargetsAction;
 }
 
@@ -53,6 +52,7 @@ export function EditForm({
   destinations,
   saveAction,
   recheckAction,
+  deleteAction,
   loadTargets,
 }: EditFormProps) {
   const t = useTranslations('admin.videosManage');
@@ -72,7 +72,9 @@ export function EditForm({
   const [seenItem, setSeenItem] = useState(item);
   const [saving, startSave] = useTransition();
   const [rechecking, startRecheck] = useTransition();
+  const [removeOpen, setRemoveOpen] = useState(false);
   const busy = useRef(false);
+  const removing = useRef(false);
 
   // A refresh hands over a new item: the server decides whether the video is still flagged.
   if (seenItem !== item) {
@@ -147,6 +149,26 @@ export function EditForm({
         toast.show({ tone: 'error', message: t('toast.recheckFailed') });
       }
     });
+  };
+
+  /** The confirmed removal: the dialog owns the pending state, so this has none of its own. */
+  const remove = async () => {
+    if (removing.current) return;
+    removing.current = true;
+    try {
+      const res = await deleteAction(item.id);
+      if (!res.ok) {
+        toast.show({
+          tone: 'error',
+          message: res.code === 'forbidden' ? ta('forbidden') : t('toast.removeFailed'),
+        });
+        return;
+      }
+      toast.show({ tone: 'success', message: t('toast.removed') });
+      router.push('/videos/gerenciar');
+    } finally {
+      removing.current = false;
+    }
   };
 
   return (
@@ -253,9 +275,35 @@ export function EditForm({
         </Card>
       ) : null}
 
-      <Button type="submit" fullWidth loading={saving} disabled={!canSave}>
-        {t('edit.save')}
-      </Button>
+      <div className="flex flex-col gap-3">
+        <Button type="submit" fullWidth loading={saving} disabled={!canSave}>
+          {t('edit.save')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          fullWidth
+          disabled={saving}
+          className="border-danger/40 text-danger"
+          onClick={() => setRemoveOpen(true)}
+        >
+          <Trash2 aria-hidden size={18} />
+          {t('remove.button')}
+        </Button>
+      </div>
+
+      <ConfirmDialog
+        open={removeOpen}
+        tone="danger"
+        icon={Trash2}
+        title={t('remove.title')}
+        body={t('remove.body', { n: item.linkRows.length })}
+        confirmLabel={t('remove.confirm')}
+        cancelLabel={t('remove.cancel')}
+        onConfirm={remove}
+        onClose={() => setRemoveOpen(false)}
+        onError={() => toast.show({ tone: 'error', message: t('toast.removeFailed') })}
+      />
     </form>
   );
 }

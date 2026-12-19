@@ -344,9 +344,15 @@ export async function recheckVideoRequest(id: string): Promise<RecheckVideoResul
 /** What a removal answers: done, or a closed refusal (a 404 means it was already gone). */
 export type DeleteVideoResult = { ok: true } | { ok: false; code: VideoRefusal };
 
-/** RED-PHASE STUB (plan 12 Task 3): inert; the GREEN commit replaces this with the real `DELETE`. */
-export async function deleteVideoRequest(_id: string): Promise<DeleteVideoResult> {
-  return { ok: false, code: 'generic' };
+/**
+ * `DELETE /v1/videos/manage/{id}`: the video leaves the library and every place it appeared (the API owns that
+ * cascade). A 200 (`{deleted:true}`) or a 204 is `ok`; a 404 is `not_found` (the action treats it as already done);
+ * a Short answers 409 `short_uses_post`.
+ */
+export async function deleteVideoRequest(id: string): Promise<DeleteVideoResult> {
+  const res = await apiFetch(manageUrl(id), { method: 'DELETE' });
+  if (res.ok) return { ok: true };
+  return writeRefusal(res, 'videos.manage.delete_failed');
 }
 
 /**

@@ -120,6 +120,7 @@ describe('profileMenuGroups', () => {
       ['members', '/configuracoes/membros'],
       ['moderation', '/configuracoes/moderacao'],
       ['store', '/loja/gerenciar'],
+      ['videos', '/videos/gerenciar'],
       ['settings', '/configuracoes'],
       ['support', '/suporte'],
     ]);

@@ -1,0 +1,12 @@
+{
+  "profile": {
+    "menu": {
+      "rows": {
+        "videos": {
+          "label": "Vídeos",
+          "hint": "Importar e organizar vídeos do YouTube"
+        }
+      }
+    }
+  }
+}
