@@ -1,0 +1,25 @@
+{
+  "name": "@rede-social/module-videos",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Videos module (VID-01..): the tenant admin's library of YouTube videos imported from the customer's channel, shown in the Videos list and attachable to lessons, lives and events; a Short becomes a Reels post. This skeleton holds the manifest and the permission names; routes, tables and UI arrive in later plans of Phase 12.12.",
+  "exports": {
+    "./module": "./module.ts",
+    "./contracts": "./contracts/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@rede-social/contracts": "workspace:*",
+    "@rede-social/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@rede-social/config": "workspace:*",
+    "@types/node": "24.13.4",
+    "vitest": "5.0.0"
+  }
+}

@@ -19,6 +19,7 @@ import {
   SOCIAL_PERMISSIONS,
 } from '@rede-social/module-social/contracts';
 import { STORE_PERMISSIONS } from '@rede-social/module-store/contracts';
+import { VIDEOS_PERMISSIONS } from '@rede-social/module-videos/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   effectiveKeys,
@@ -77,7 +78,7 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
     // 04-10 removed the throwaway reference module's entry with its package (D-19), leaving `feed`
     // — the first REAL module — as the only registration; 05-01 added `communities`, 05-05 added
     // `stories`, 05.3-01 added `reels`, 06-01 added `events`, 07-01 `notifications`, 07-08 `chat`,
-    // 08.2-01 `store`, 08.3-01 `courses`, 09-01 `social`, 09.1-09 `payments` and 12-02 `profile_form`. The list is sorted so a new entry is one line, and this
+    // 08.2-01 `store`, 08.3-01 `courses`, 09-01 `social`, 09.1-09 `payments`, 12-02 `profile_form` and 12.12-01 `videos`. The list is sorted so a new entry is one line, and this
     // assertion is what makes a silently-dropped registration fail rather than pass.
     expect(keys.sort()).toEqual([
       'chat',
@@ -92,6 +93,7 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
       'social',
       'store',
       'stories',
+      'videos',
     ]);
     // D-482 (09-01): `social` is the module switch for member authoring. It spends no tab (D-479),
     // requires `feed` (D-121) and composes `social.participate` for the member role only. 12.9-02 (D-956) adds the
@@ -262,7 +264,7 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
     ).toEqual(['communities', 'feed', 'notifications', 'stories']);
   });
 
-  it('4. the key VOCABULARY is the seven default modules plus store, courses, social, payments and profile_form, and it refuses an unknown key', () => {
+  it('4. the key VOCABULARY is the seven default modules plus store, courses, social, payments, profile_form and videos, and it refuses an unknown key', () => {
     expect(REAL_TENANT_DEFAULT_MODULES).toHaveLength(7);
     expect([...REAL_TENANT_DEFAULT_MODULES].sort()).toEqual([
       'chat',
@@ -282,7 +284,7 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
     // 09-01 (D-482, SOCIAL-01, EP-03): `social` is the third, appended LAST in turn and absent from
     // the default list, so a new tenant starts with it off and no existing tenant gets a row.
     // 09.1-02 (D-501): `payments` is the fourth, appended LAST the same way. 12-02 (D-596):
-    // `profile_form` is the fifth.
+    // `profile_form` is the fifth. 12.12-01 (D-1001): `videos` is the sixth.
     expect([...TOGGLEABLE_MODULES].sort()).toEqual(
       [
         ...REAL_TENANT_DEFAULT_MODULES,
@@ -291,9 +293,10 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
         'social',
         'payments',
         'profile_form',
+        'videos',
       ].sort(),
     );
-    expect(TOGGLEABLE_MODULES.at(-1)).toBe('profile_form');
+    expect(TOGGLEABLE_MODULES.at(-1)).toBe('videos');
     expect(REAL_TENANT_DEFAULT_MODULES).not.toContain('store');
     expect(REAL_TENANT_DEFAULT_MODULES).not.toContain('courses');
     expect(REAL_TENANT_DEFAULT_MODULES).not.toContain('social');
@@ -738,6 +741,28 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
     // `permissionsFor('admin_tenant', {profile_form})` is the tracer's last hop.
     expect(permissionsFor('admin_tenant', new Set<ModuleKey>(['profile_form']))).toEqual(
       expect.arrayContaining([PROFILE_FORM_PERMISSIONS.manage, PROFILE_FORM_PERMISSIONS.read]),
+    );
+  });
+  it('22b. 12.12-01 D-989/D-1001/T-12.12-03: videos.manage is admin_tenant ONLY and nothing while the module is off', () => {
+    const everything = new Set<ModuleKey>(TOGGLEABLE_MODULES);
+    const withoutVideos = new Set<ModuleKey>(TOGGLEABLE_MODULES.filter((key) => key !== 'videos'));
+    const generous = settingsFor([['videos', { managers: ['support_tenant', 'member'] }]]);
+    for (const role of TENANT_ROLES) {
+      for (const settings of [new Map<ModuleKey, Record<string, unknown>>(), generous]) {
+        const composed = permissionsFor(role, everything, settings);
+        expect(composed.includes(VIDEOS_PERMISSIONS.manage), `${role}: manage`).toBe(
+          role === 'admin_tenant',
+        );
+      }
+      // Off (a missing row reads as disabled): the permission is not composed, even for the admin.
+      expect(permissionsFor(role, withoutVideos).includes(VIDEOS_PERMISSIONS.manage)).toBe(false);
+    }
+    const manifest = MODULE_REGISTRY.videos;
+    expect(manifest?.key).toBe('videos');
+    expect(manifest).not.toHaveProperty('nav');
+    expect(manifest?.requires).toBeUndefined();
+    expect(permissionsFor('admin_tenant', new Set<ModuleKey>(['videos']))).toEqual(
+      expect.arrayContaining([VIDEOS_PERMISSIONS.manage]),
     );
   });
 });

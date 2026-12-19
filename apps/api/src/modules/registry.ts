@@ -50,6 +50,7 @@ import { socialModule } from '@rede-social/module-social/module';
 import { storeModule } from '@rede-social/module-store/module';
 import { STORY_PERMISSIONS } from '@rede-social/module-stories/contracts';
 import { storiesModule } from '@rede-social/module-stories/module';
+import { videosModule } from '@rede-social/module-videos/module';
 
 /**
  * MOD-02: the registry lives in the APP tier, not in `@rede-social/core`. The kernel defines the manifest
@@ -73,6 +74,7 @@ export const MODULE_REGISTRY: Partial<Record<ModuleKey, ModuleManifest>> = {
   social: socialModule,
   store: storeModule,
   stories: storiesModule,
+  videos: videosModule,
 };
 
 /**

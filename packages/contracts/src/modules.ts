@@ -2,7 +2,7 @@
  * Feature modules that can be toggled per tenant (rows in `tenant_modules`, D-16). Seven since 05.3
  * appended the `reels` key (D-122); eight since 08.2 appended `store` (STORE-01); nine since 08.3
  * appended `courses` (COURSE-01, D-400); ten since Phase 9 appended `social` (SOCIAL-01, D-482); eleven since Phase 09.1 appended
- * `payments` (D-501); twelve since Phase 12 appended `profile_form` (D-596).
+ * `payments` (D-501); twelve since Phase 12 appended `profile_form` (D-596); thirteen since Phase 12.12 appended `videos` (D-1001).
  * `tenant_modules_key_chk` is GENERATED from this list in this order, so a new key is appended LAST
  * and ships with the migration that widens the CHECK.
  */
@@ -19,6 +19,7 @@ export const TOGGLEABLE_MODULES = [
   'social',
   'payments',
   'profile_form',
+  'videos',
 ] as const;
 export type ModuleKey = (typeof TOGGLEABLE_MODULES)[number];
 

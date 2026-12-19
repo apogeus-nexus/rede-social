@@ -34,6 +34,7 @@
     "@rede-social/module-social": "workspace:*",
     "@rede-social/module-store": "workspace:*",
     "@rede-social/module-stories": "workspace:*",
+    "@rede-social/module-videos": "workspace:*",
     "@t3-oss/env-core": "0.13.11",
     "drizzle-orm": "0.45.2",
     "hono": "4.13.7",

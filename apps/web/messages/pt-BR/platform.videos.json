@@ -1,0 +1,10 @@
+{
+  "platform": {
+    "moduleNames": {
+      "videos": "Vídeos do YouTube"
+    },
+    "moduleDescriptions": {
+      "videos": "Importe vídeos do canal do YouTube e mostre na lista de Vídeos, em aulas, lives e eventos; um Short vira publicação no Reels"
+    }
+  }
+}

@@ -35,6 +35,7 @@
     "@rede-social/module-social": "workspace:*",
     "@rede-social/module-stories": "workspace:*",
     "@rede-social/module-store": "workspace:*",
+    "@rede-social/module-videos": "workspace:*",
     "@rede-social/ui": "workspace:*",
     "clsx": "2.1.1",
     "hono": "4.13.7",
