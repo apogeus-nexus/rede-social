@@ -836,11 +836,12 @@ describe('12.12-07 admin edit reads: the library video of a lesson or a live, re
   });
 
   it('a member never receives the key or the library id from any member route or admin route', async () => {
+    const text = async (path: string) => (await get(path, tokens.member)).text();
     const raws = await Promise.all([
-      get(`/v1/courses/learn/lessons/${fixture.freeLessonId}`, tokens.member).then((r) => r.text()),
-      get(`/v1/courses/learn/courses/${fixture.courseId}`, tokens.member).then((r) => r.text()),
-      get(`/v1/courses/learn/lives/${liveId}`, tokens.member).then((r) => r.text()),
-      get('/v1/courses/learn/lives', tokens.member).then((r) => r.text()),
+      text(`/v1/courses/learn/lessons/${fixture.freeLessonId}`),
+      text(`/v1/courses/learn/courses/${fixture.courseId}`),
+      text(`/v1/courses/learn/lives/${liveId}`),
+      text('/v1/courses/learn/lives'),
     ]);
     for (const raw of raws) expect(raw).not.toContain(sharedUuid);
     // The learn lesson and live carry the member shape: no `id` inside the card.
