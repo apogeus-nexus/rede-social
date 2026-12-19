@@ -37,7 +37,9 @@ const PAGE = {
   nextCursor: 'c3',
 };
 
-beforeEach(() => mocks.loadVideosPage.mockReset());
+beforeEach(() => {
+  mocks.loadVideosPage.mockReset();
+});
 
 describe('loadMoreVideosAction', () => {
   it.each([
@@ -91,10 +93,10 @@ describe('loadMoreVideosAction', () => {
   });
 
   it('does not swallow a navigation the loader performs', async () => {
-    mocks.loadVideosPage.mockRejectedValue(
-      Object.assign(new Error('redirect:/entrar'), { to: '/entrar' }),
-    );
-    await expect(actions.loadMoreVideosAction('c2')).rejects.toMatchObject({ to: '/entrar' });
+    mocks.loadVideosPage.mockImplementation(async () => {
+      throw new Error('navigated');
+    });
+    await expect(actions.loadMoreVideosAction('c2')).rejects.toThrow('navigated');
   });
 });
 

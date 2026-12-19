@@ -1,9 +1,16 @@
-import { cn } from '@rede-social/ui';
+import { cn, Skeleton } from '@rede-social/ui';
 import { Play } from 'lucide-react';
 import Link from 'next/link';
 import { VideoUnavailable } from '@/components/videos/VideoUnavailable';
 import { YouTubeCover } from '@/components/videos/YouTubeCover';
 import type { VideoCardView } from '@/lib/videos-view';
+
+/**
+ * One column on a phone, two from `md`, three from `xl`; 16px of side padding (UI-D-1015). Lives here, in a
+ * directive-less module, because `loading.tsx` (a Server Component) reads it too: a constant exported from a
+ * `'use client'` module reaches a Server Component as a client reference, never as its string.
+ */
+export const VIDEOS_GRID = 'grid grid-cols-1 gap-x-4 gap-y-6 px-4 md:grid-cols-2 xl:grid-cols-3';
 
 /** The thumb of a card and of its skeleton: one geometry, so nothing shifts when the list swaps in. */
 export const VIDEO_CARD_THUMB =
@@ -56,5 +63,26 @@ export function VideoCard({ view }: { view: VideoCardView }) {
         </p>
       ) : null}
     </Link>
+  );
+}
+
+/**
+ * A card at rest: the 16:9 thumb and two bars in the places of the title and the description, through the same
+ * classes the card uses (UI-D-1017), so the list swaps in with nothing moving. Used by `loading.tsx` and by the
+ * sentinel while a page is in flight.
+ */
+export function VideoCardSkeleton() {
+  return (
+    <div data-video-card-skeleton className="flex min-w-0 flex-col">
+      <div className={VIDEO_CARD_THUMB}>
+        <Skeleton variant="rect" className="h-full w-full rounded-none" />
+      </div>
+      <div data-skeleton-bar className="mt-2">
+        <Skeleton className="h-4 w-3/4" />
+      </div>
+      <div data-skeleton-bar className="mt-1">
+        <Skeleton className="h-3 w-1/2" />
+      </div>
+    </div>
   );
 }

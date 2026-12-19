@@ -2,6 +2,7 @@ import { PageHeader } from '@rede-social/ui';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
+import { ReadMoreText } from '@/app/(app)/cursos/ReadMoreText';
 import { YouTubePlayer } from '@/components/videos/YouTubePlayer';
 import { loadVideo } from '@/lib/videos';
 
@@ -14,7 +15,7 @@ import { loadVideo } from '@/lib/videos';
  * other failure is thrown to the segment's `error.tsx`.
  *
  * The header carries only the back link (the page's single `h1` is the video's title). Then, in one column: the
- * player in embed mode, the title (it wraps, never truncated) and the description. No like, comment, share, count,
+ * player in embed mode, the title (it wraps in full) and the description. No like, comment, share, count,
  * "next video" or link out to YouTube.
  */
 export default async function VideoPage({ params }: { params: Promise<{ videoId: string }> }) {
@@ -41,9 +42,13 @@ export default async function VideoPage({ params }: { params: Promise<{ videoId:
           {video.title}
         </h1>
         {description ? (
-          <p className="whitespace-pre-line text-sm font-normal leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
-            {description}
-          </p>
+          <ReadMoreText
+            id="video-description"
+            text={description}
+            clampLines={4}
+            moreLabel={t('page.more')}
+            lessLabel={t('page.less')}
+          />
         ) : null}
       </div>
     </div>

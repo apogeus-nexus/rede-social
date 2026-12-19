@@ -21,6 +21,12 @@ export interface ReadMoreTextProps {
   moreLabel: string;
   lessLabel: string;
   id: string;
+  /**
+   * 2026-12-19 (12.12-10, UI-D-1018): how many lines the collapsed text keeps. `3` (the default) is what every
+   * courses page has always drawn; the page of a YouTube video passes `4`. Both class names are written out
+   * whole below so the style compiler sees them.
+   */
+  clampLines?: 3 | 4;
   'data-testid'?: string;
 }
 
@@ -29,6 +35,7 @@ export function ReadMoreText({
   moreLabel,
   lessLabel,
   id,
+  clampLines = 3,
   'data-testid': testId,
 }: ReadMoreTextProps) {
   const ref = useRef<HTMLParagraphElement>(null);
@@ -50,7 +57,7 @@ export function ReadMoreText({
         data-testid={testId}
         className={cn(
           'whitespace-pre-line text-sm font-normal leading-relaxed text-text-secondary [overflow-wrap:anywhere]',
-          !expanded && 'line-clamp-3',
+          !expanded && (clampLines === 4 ? 'line-clamp-4' : 'line-clamp-3'),
         )}
       >
         {text}
