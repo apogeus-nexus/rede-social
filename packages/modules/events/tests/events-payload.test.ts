@@ -110,6 +110,15 @@ vi.mock('@rede-social/core/db/tenant-tx', () => ({
   withTenantTx: <T>(_ctx: unknown, fn: (t: unknown) => Promise<T>): Promise<T> => fn(tx),
 }));
 
+/**
+ * Phase 12.12-08: `getEvent` reads the tenant's module flags before its statement. The flag cache reads
+ * through the (mocked) transaction, so it is mocked at its own boundary with the `videos` module OFF: every
+ * statement below is then the one that predates the YouTube card (its own cases are in `youtube-card.test.ts`).
+ */
+vi.mock('@rede-social/core/server/modules/flags-cache', () => ({
+  moduleFlags: { enabledKeys: async () => new Set<string>() },
+}));
+
 /** 07-05: every reminder the service armed, in order (the pg-boss wrapper is the seam). */
 const armed = vi.hoisted(() => [] as { name: string; payload: unknown; opts: unknown }[]);
 vi.mock('@rede-social/core/server/jobs/boss', () => ({

@@ -1,8 +1,10 @@
+import type { YoutubeCard } from '@rede-social/contracts/youtube';
 import { type Tx, withTenantTx } from '@rede-social/core/db/tenant-tx';
 import type { RequestContext } from '@rede-social/core/server/auth/context';
 import { emit } from '@rede-social/core/server/events/bus';
 import { ApiError } from '@rede-social/core/server/http/api-error';
 import { moduleLogger } from '@rede-social/core/server/logging';
+import { moduleFlags } from '@rede-social/core/server/modules/flags-cache';
 import { decodeCursor, encodeCursor, keysetComparison } from '@rede-social/core/server/paging';
 import { sql } from 'drizzle-orm';
 import type {
@@ -145,6 +147,14 @@ type EventDetailRow = EventRow & {
   sale_ready?: boolean | null;
   /** 2026-10-07. A jsonb array off the driver; `unknown` because only `toSchedule` may read it. */
   schedule?: unknown;
+  /**
+   * Phase 12.12-08 (VID-24): the three columns of the kernel's event card function, present only
+   * when the `videos` module is on and the event has a link; `youtube_video_id` null (the left join missed)
+   * or absent (the module is off) means no card.
+   */
+  youtube_video_id?: string | null;
+  youtube_title?: string | null;
+  youtube_unavailable?: boolean | null;
 };
 
 /**
@@ -658,6 +668,19 @@ export async function createEvent(ctx: RequestContext, input: EventInput): Promi
  * `tenant_id` predicate both exclude it) and a moderated one are indistinguishable (D-23, T-06-14).
  */
 export async function getEvent(ctx: RequestContext, eventId: string): Promise<EventDetail> {
+  // Phase 12.12-08 (VID-24; D-1001): the module is read BEFORE the statement, the way the feed does. Off, both
+  // fragments are empty strings, so the statement text is byte-identical to the one that predates the card.
+  const videosOn = (await moduleFlags.enabledKeys(ctx)).has('videos');
+  const youtubeColumns = videosOn
+    ? sql`,
+             yv.video_id as youtube_video_id,
+             yv.title as youtube_title,
+             yv.unavailable as youtube_unavailable`
+    : sql``;
+  const youtubeJoin = videosOn
+    ? sql`
+      left join lateral app.youtube_destination_card('event', e.id) yv on true`
+    : sql``;
   const rows = await withTenantTx(ctx, (tx) =>
     tx.execute<EventDetailRow>(sql`
       select ${eventColumns},
@@ -665,8 +688,8 @@ export async function getEvent(ctx: RequestContext, eventId: string): Promise<Ev
              e.schedule,
              to_char(me.responded_at at time zone 'utc', ${ISO_MICROSECONDS}) as viewer_responded_at,
              app.event_checkout_url(e.id) as checkout_url,
-             app.event_sale_ready(e.id) as sale_ready
-      ${eventSource(ctx.userId)}
+             app.event_sale_ready(e.id) as sale_ready${youtubeColumns}
+      ${eventSource(ctx.userId)}${youtubeJoin}
        where e.tenant_id = ${ctx.tenantId}::uuid
          and e.id = ${eventId}::uuid
          and e.deleted_at is null
@@ -674,6 +697,7 @@ export async function getEvent(ctx: RequestContext, eventId: string): Promise<Ev
   );
   const row = rows[0];
   if (!row) throw new ApiError(404, 'NOT_FOUND');
+  const youtube = youtubeOf(row);
   return {
     ...toEvent(row),
     description: row.description,
@@ -687,6 +711,32 @@ export async function getEvent(ctx: RequestContext, eventId: string): Promise<Ev
     ...(row.paid === true && typeof row.sale_ready === 'boolean'
       ? { saleReady: row.sale_ready }
       : {}),
+    // Phase 12.12-08 (VID-24; D-992, D-994): the card only as the definer function answered it, to whoever the
+    // event read already admits; the key is left out (never null) for no link or the module off.
+    ...(youtube === undefined ? {} : { youtube }),
+  };
+}
+
+/**
+ * Phase 12.12-08 (VID-24; D-992, D-994, D-998): the three card columns of the detail statement as the member
+ * contract's `youtube` key. `title` only when it holds text, `unavailable` only as the literal `true` (absence
+ * means available), nothing else ever: never the library uuid and never a description. `undefined` for no
+ * link, the module off or a row that carries none of the columns, so the key is left out and never `null`.
+ */
+export function youtubeOf(
+  row:
+    | Pick<EventDetailRow, 'youtube_video_id' | 'youtube_title' | 'youtube_unavailable'>
+    | null
+    | undefined,
+): YoutubeCard | undefined {
+  if (!row || typeof row.youtube_video_id !== 'string' || row.youtube_video_id === '') {
+    return undefined;
+  }
+  const title = row.youtube_title?.trim() ? row.youtube_title : undefined;
+  return {
+    videoId: row.youtube_video_id,
+    ...(title === undefined ? {} : { title }),
+    ...(row.youtube_unavailable === true ? { unavailable: true as const } : {}),
   };
 }
 

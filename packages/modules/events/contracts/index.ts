@@ -1,3 +1,4 @@
+import { youtubeCardSchema } from '@rede-social/contracts/youtube';
 import { z } from 'zod';
 
 /**
@@ -579,6 +580,13 @@ export const eventDetailSchema = eventSummarySchema
      * `serverNow`. Optional, absent on a free event.
      */
     saleReady: z.boolean().optional(),
+    /**
+     * Phase 12.12 (VID-24; D-992, D-994, D-1000): the YouTube video that serves the event, to whoever the event
+     * read already admits: `{ videoId, title?, unavailable?: true }`, never the library uuid and never a
+     * description. Present only while the tenant's `videos` module is on AND the event has a link; absent
+     * otherwise (never null, never false). The DETAIL's alone: the list and the next-event card never carry it.
+     */
+    youtube: youtubeCardSchema.optional(),
   })
   .strict();
 export type EventDetail = z.infer<typeof eventDetailSchema>;
