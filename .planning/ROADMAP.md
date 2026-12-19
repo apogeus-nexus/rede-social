@@ -62,7 +62,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 12.9: Banner configurável no topo do Explorar (INSERTED)** - The tenant admin sets one banner (image, text, and a button with its own label and link, external or inside the app) that members see at the top of Explorar; off or empty, Explorar is unchanged
 - [ ] **Phase 12.10: Botão de redirecionamento em posts e stories (INSERTED)** - The tenant admin adds a redirect button to a post (own label and a destination, external https link or app page, like the Explorar banner of 12.9) and to a story (text and URL the admin chooses); members tap it and land on the destination; no button, nothing changes
 - [ ] **Phase 12.11: Ajustes de tela (INSERTED)** - The screen changes of the 2026-12-15 change request: top and menu, Explorar on its own page, Mensagens, Eventos and Perfil (timebox 2 days)
-- [ ] **Phase 12.12: Vídeos do canal do YouTube do cliente (INSERTED)** - The tenant imports videos from its own YouTube channel and the app only embeds them (views keep counting on the channel, nothing is hosted); a Short goes to Reels, a long video goes to one of the home filter options (Cursos, Podcasts, Eventos, Lives); carries the filter row under the stories (A5)
+- [ ] **Phase 12.12: Vídeos do canal do YouTube do cliente (INSERTED)** - The tenant imports videos from its own YouTube channel and the app only embeds them (views keep counting on the channel, nothing is hosted); a Short is a feed post that plays in the feed and in Reels, a long video goes to the Vídeos section and, at the admin's choice, to a lesson, a live recording or an event; carries the filter row under the stories (A5)
 - [ ] **Phase 13: App nativo iOS e Android por tenant (white-label)** - Post-MVP, additive: each tenant gets its own native iOS and Android app (stage 1: a native shell around the web's own screens), fixed to the tenant's host, with every feature of the web app (member area and tenant admin), native push and links that open the app; the web, the PWA and the API stay as they are for a browser
 
 **MVP scope** (user decision 2026-09-25): the MVP is the pilot going live, closed by the go-live gate (D-344, 2026-10-01: Phase 8 runs the full gate, and the MVP is declared closed at 08.1's exit gate). It covers Phases 1-8 and their decimal insertions (01.1, 05.1, 05.2, 05.3). The "Rede social" module (Phases 9-11) is V2 scope promoted into this milestone; it is post-MVP, runs after Phase 8, and no MVP phase may depend on it.
@@ -2705,16 +2705,84 @@ Plans:
 ### Phase 12.12: Vídeos do canal do YouTube do cliente (INSERTED)
 
 **Goal:** O tenant importa vídeos do próprio canal do YouTube e o app só embeda o vídeo na tela: a visualização continua contando no canal e a plataforma não hospeda nada. Um YouTube Short importado vai para o Reels; um vídeo longo vai para uma das opções de conteúdo do filtro da tela inicial (Tudo, Cursos, Podcasts, Eventos, Lives; "Podcasts" foi só uma sugestão de nome). Substitui a linha "Podcasts" do cronograma de dezembro (N3: episódios com player de áudio e barra de progresso) e leva junto o A5, a fila de filtros abaixo dos stories.
-**Requirements**: TBD (to be written in `/gsd-discuss-phase 12.12`)
+**Requirements**: VID-01..VID-40 (the library and link tables, the Short as a feed post kind, the module key and its backfill, the pasted-link read with the kind suggestion, the availability re-read without a scheduled job, the admin-only import, edit, destinations and removal, the member Section, home and gated destinations for lesson, live and event, the one player and the unavailable state, the pills row and the featured card, the Reels stage with nothing in front of the YouTube player, the admin screens and the gated notice, the catalogs, the CSP, the module-off and old-API rules, the proofs and the owner's ledger)
 **Depends on:** Phase 05.3 (Reels), Phase 08.3 (lives and courses already embed YouTube), Phase 05 (feed), Phase 12.11 (A5 was left out of it on purpose, "ships with the podcasts")
 **Source:** the owner's message of 2026-12-18 and row "Podcasts" (28/12) of the schedule page "Cronograma das mudanças do app" (https://claude.ai/artifact/6i6hz2sVRvBrGG9UYpR6iU); the request's items A5 and N3 (`mudancas-do-aplicativo.docx`, repo root, never committed)
 **Timebox (schedule page):** 28/12 for the build, test and publish on 29/12
 **UI hint**: yes
-**Plans:** 0 plans
+**Success Criteria** (what must be TRUE; decisions D-988..D-1002 in `12.12-CONTEXT.md`):
+
+  1. Import (D-988 to D-991): the tenant admin, and only the admin, pastes ONE public YouTube link; the app reads the id, reads the title from YouTube's open oEmbed endpoint with no Google key and no account connection, suggests Short or long video and the admin confirms; the library has a management screen (list, edit, remove) reached from Configurações, the profile menu and the Vídeos header button, and no `/criar` entry.
+  2. Where a long video shows (D-992 to D-998): the admin chooses, independently, the Vídeos Section (a page of its own, `/videos`, with the pills row Tudo, Cursos, Vídeos, Eventos, Lives on Início and one featured card), a course lesson, a live's recording and an event; a lesson is concluded only by the member's own button, never by watching; a paid, locked or ticketed destination shows the video to whoever the destination admits and the admin is told the YouTube link itself is public (use an unlisted video); only title and description are shown.
+  3. A Short (D-999, D-1002): it is a feed post of a new kind that plays in the feed and on its Reels page, muted, looping, one iframe at a time, with nothing drawn in front of the YouTube player; every place that shows a video post shows a Short without error.
+  4. A video gone from YouTube (D-1000): it shows "Vídeo indisponível no YouTube" wherever it appears, decided from the server's own oEmbed answer at import, at edit, on "Verificar de novo" and on a member's player error, with no scheduled job and no raw YouTube message.
+  5. Module and release (D-1001): the module "Vídeos" is on for every tenant by backfill and the super administrator can switch it off per tenant; with it off no route, page, pill or card exists and published Shorts keep showing as posts; every new response key is optional, the migrations are expand-only, and the web, the migrations and the API release in that order.
+  6. Proof (VID-39, VID-40): every spec of the phase is written and listed but never run by an agent, the exit gate ran in order with its results recorded, and the proofs only the owner can run (the real YouTube iframe, the production policy, real phones, the policy review of the Reels stage, the real import) are ledger rows, all pending.
+
+**Cut order if the timebox forces it** (each is independent of the rest): plan 15 (the Reels stage) first, then plan 13 (the lesson, live and event blocks), then plan 14 (the pills row and the featured card). A cut plan's id leaves plan 16's `depends_on` and its spec is not registered.
+
+**Plans:** 16 plans
 
 Plans:
 
-- [ ] TBD (run /gsd-plan-phase 12.12 to break down)
+**Wave 1**
+
+- [ ] 12.12-01-PLAN.md — The `videos` module key, manifest and registries, the shared YouTube contract and the feed contract widened to `youtube` with a degrading web (VID-04, VID-07, VID-08)
+
+**Wave 2** *(blocked on 12.12-01)*
+
+- [ ] 12.12-02-PLAN.md — The two kernel tables, the Short column and kind check, the module key migration with its backfill, the gate and availability functions, the Reels index, pgTAP 250; opens with a one-way-door decision checkpoint (VID-01 to VID-06)
+- [ ] 12.12-09-PLAN.md — The one YouTube player, the cover, the unavailable component, the IFrame API loader and the CSP host (VID-12, VID-28, VID-29)
+
+**Wave 3** *(blocked on 12.12-01 and 12.12-02)*
+
+- [ ] 12.12-03-PLAN.md — The kernel reader: the oEmbed read, the Short suggestion, the availability re-check and the registration helper (VID-09, VID-10, VID-11)
+- [ ] 12.12-07-PLAN.md — A lesson and a live recording served from YouTube through their own gate, with the lesson concluded only by the member's button (VID-22, VID-23)
+- [ ] 12.12-08-PLAN.md — An event served from YouTube through the event read, and the admin edit read (VID-24)
+
+**Wave 4** *(blocked on 12.12-03)*
+
+- [ ] 12.12-04-PLAN.md — The staff-only routes: read a pasted link, list, open, edit, remove and re-check, with the guard matrix (VID-09, VID-11, VID-15, VID-16, VID-19)
+
+**Wave 5** *(blocked on 12.12-04)*
+
+- [ ] 12.12-05-PLAN.md — Import of a long video with its destinations, the destinations engine, featuring, the member Section reads, home facts and the member re-check (VID-13, VID-17, VID-18, VID-20, VID-21, VID-37)
+
+**Wave 6** *(blocked on 12.12-03 and 12.12-05)*
+
+- [ ] 12.12-06-PLAN.md — Publish a Short as a post and carry it through every read of a post and the Reels page (VID-14, VID-25, VID-26)
+
+**Wave 7** *(blocked on 12.12-06 and 12.12-09)*
+
+- [ ] 12.12-11-PLAN.md — The admin import screen: paste, read, confirm the kind, title, description, destinations and the gated notice (VID-33, VID-34)
+
+**Wave 8** *(blocked on 12.12-11)*
+
+- [ ] 12.12-10-PLAN.md — The member Vídeos list and video page, and a Short as a post in the feed, the post page and the profile grid (VID-25, VID-32, VID-37)
+
+**Wave 9** *(blocked on 12.12-10)*
+
+- [ ] 12.12-12-PLAN.md — The admin library list and edit screen, the removal and the three entries (VID-33, VID-19)
+- [ ] 12.12-14-PLAN.md — The pills row under the stories and the featured video card on Início, with the old API tolerated (VID-30, VID-31, VID-38)
+- [ ] 12.12-15-PLAN.md — The Short on its Reels page with nothing in front of the YouTube player; opens with a design approval checkpoint and is the first cut candidate (VID-27)
+
+**Wave 10** *(blocked on 12.12-07, 12.12-08, 12.12-09 and 12.12-12)*
+
+- [ ] 12.12-13-PLAN.md — The YouTube video inside the lesson, the finished live and the event, and the linked-video line on the three admin forms (VID-22, VID-23, VID-24)
+
+**Wave 11** *(blocked on 12.12-12, 12.12-13, 12.12-14 and 12.12-15)*
+
+- [ ] 12.12-16-PLAN.md — The member and admin specs (written and listed, not run), the CSP additions, the affected map, the catalog proof, the release notes, the owner's ledger and the exit gate (VID-35, VID-36, VID-39, VID-40)
+
+**Cross-cutting constraints:**
+
+- Every database command carries `--local`; migrations are applied locally only; pgTAP runs before integration; no `db reset` without the owner's word
+- The repository is public: no client name, no print and nothing from the request document appear in any tracked file; tenant examples are fictitious
+- One YouTube link at a time, the id validated by the pattern before any request, constant hosts only, no redirect followed, the oEmbed `html` field never read; no Google key and no new package
+- Every new response key is optional; the web, the migrations and the API release in that order; the module is on for every tenant by backfill
+- The UI follows the UI-SPEC and sketch 032 as drawn, except Reels (D-1002); module packages carry no language and `scripts/check-ui-literals.sh` gates it
+- Executors never write an approval into a sketch and never stage anything under `.planning/sketches/`; no Playwright spec is run by an agent
+- No push, no deploy, no co-author trailer, path-scoped commits; execution is sequential
 
 ### Phase 13: App nativo iOS e Android por tenant (white-label)
 
@@ -2846,7 +2914,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.8. Busca de publicações pela lupa do header (INSERTED) | 13/13 | In Progress|  |
 | 12.9. Banner configurável no topo do Explorar (INSERTED) | 9/9 | In Progress|  |
 | 12.11. Ajustes de tela (INSERTED) | 8/8 | In Progress|  |
-| 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 0/0 | Not started|  |
+| 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 0/16 | Not started|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 
 ---
