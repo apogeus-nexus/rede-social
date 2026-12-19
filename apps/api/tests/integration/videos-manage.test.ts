@@ -262,3 +262,306 @@ describe('12.12-04 tracer: an admin pastes a link and reads it', () => {
     expect(body).not.toHaveProperty('title');
   });
 });
+
+/** The stored columns of a library row, read as the table owner so the assertion never depends on a lane. */
+async function stored(id: string) {
+  const [row] = await adminSql<
+    {
+      title: string;
+      description: string;
+      kind: string;
+      unavailable_at: string | null;
+      deleted_at: string | null;
+    }[]
+  >`
+    select title, description, kind, unavailable_at::text as unavailable_at, deleted_at::text as deleted_at
+      from public.youtube_videos where id = ${id}::uuid`;
+  if (!row) throw new Error(`video ${id} is gone`);
+  return row;
+}
+
+/** A row that sorts before every real one: created in 2099, so a page of the list starts with this file's rows. */
+async function insertFuture(
+  tenantId: string,
+  videoId: string,
+  createdAt: string,
+  options: { kind?: 'long' | 'short'; deleted?: boolean; title?: string } = {},
+): Promise<string> {
+  const id = await insertVideo(tenantId, videoId, options);
+  await adminSql`
+    update public.youtube_videos
+       set created_at = ${createdAt}::timestamptz,
+           deleted_at = ${options.deleted ? createdAt : null}::timestamptz
+     where id = ${id}::uuid`;
+  return id;
+}
+
+type ListBody = {
+  items: Array<Record<string, unknown> & { id: string }>;
+  nextCursor: string | null;
+};
+
+const list = (token: string | null, query = '', host?: string) =>
+  call('GET', `/v1/videos/manage${query}`, token, undefined, host);
+
+describe('12.12-04 task 2: the management list, one video and the edit', () => {
+  it('a tenant with no library video lists `items: []` and no cursor', async () => {
+    const [counted] = await adminSql<{ n: string }[]>`
+      select count(*)::text as n from public.youtube_videos
+       where tenant_id = ${tenantIds.lab}::uuid and deleted_at is null`;
+    const res = await list(tokens.labAdmin);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ListBody;
+    if (counted?.n === '0') expect(body).toEqual({ items: [], nextCursor: null });
+    else expect(body.items.length).toBeGreaterThan(0);
+  });
+
+  it('three rows with the same created_at page through a limit of 2 with no repeat and no gap', async () => {
+    const at = '2099-01-01T10:00:00.123456Z';
+    const ids = [
+      await insertFuture(tenantIds.lab, vid('Page0001'), at),
+      await insertFuture(tenantIds.lab, vid('Page0002'), at),
+      await insertFuture(tenantIds.lab, vid('Page0003'), at),
+    ];
+    const expected = [...ids].sort().reverse();
+
+    const first = (await (await list(tokens.labAdmin, '?limit=2')).json()) as ListBody;
+    expect(first.items.map((item) => item.id)).toEqual(expected.slice(0, 2));
+    expect(first.nextCursor).toEqual(expect.any(String));
+    const second = (await (
+      await list(tokens.labAdmin, `?limit=2&cursor=${encodeURIComponent(first.nextCursor ?? '')}`)
+    ).json()) as ListBody;
+    expect(second.items[0]?.id).toBe(expected[2]);
+    const all = [...first.items, ...second.items].map((item) => item.id);
+    expect(new Set(all).size).toBe(all.length);
+
+    // A tampered cursor is page 1, never a 500.
+    const tampered = await list(tokens.labAdmin, '?limit=2&cursor=not-a-cursor');
+    expect(tampered.status).toBe(200);
+    expect(((await tampered.json()) as ListBody).items.map((item) => item.id)).toEqual(
+      expected.slice(0, 2),
+    );
+    // limit clamps: a crafted value never asks for more than 50 and never errors.
+    expect((await list(tokens.labAdmin, '?limit=100000')).status).toBe(200);
+    expect((await list(tokens.labAdmin, '?limit=abc')).status).toBe(200);
+    expect((await list(tokens.labAdmin, '?bogus=1')).status).toBe(400);
+  });
+
+  it('a soft-deleted row and a row of the other tenant never appear', async () => {
+    const at = '2099-02-01T10:00:00Z';
+    const live = await insertFuture(tenantIds.lab, vid('Vis00001'), at);
+    const removed = await insertFuture(tenantIds.lab, vid('Vis00002'), at, { deleted: true });
+    const foreign = await insertFuture(tenantIds.demo, vid('Vis00003'), at);
+    const body = (await (await list(tokens.labAdmin, '?limit=50')).json()) as ListBody;
+    const ids = body.items.map((item) => item.id);
+    expect(ids).toContain(live);
+    expect(ids).not.toContain(removed);
+    expect(ids).not.toContain(foreign);
+    // The other tenant's admin sees his own row on his own host, and not the lab's.
+    const demo = (await (await list(tokens.demoAdmin, '?limit=50', HOSTS.demo)).json()) as ListBody;
+    expect(demo.items.map((item) => item.id)).toContain(foreign);
+    expect(demo.items.map((item) => item.id)).not.toContain(live);
+  });
+
+  it('a Short carries its post id and the first 120 characters of its caption; a long video carries neither', async () => {
+    const at = '2099-03-01T10:00:00Z';
+    const short = await insertFuture(tenantIds.lab, vid('Short002'), at, { kind: 'short' });
+    const bare = await insertFuture(tenantIds.lab, vid('Short003'), at, { kind: 'short' });
+    const long = await insertFuture(tenantIds.lab, vid('Long0002'), at);
+    const caption = `${'ação '.repeat(40)}fim`;
+    const [post] = await adminSql<{ id: string }[]>`
+      insert into public.feed_posts (tenant_id, author_user_id, caption, media_kind, youtube_video_id)
+      select ${tenantIds.lab}::uuid, m.user_id, ${caption}, 'youtube', ${short}::uuid
+        from public.memberships m
+       where m.tenant_id = ${tenantIds.lab}::uuid and m.role = 'admin_tenant'
+       order by m.joined_at limit 1
+      returning id::text as id`;
+    const [barePost] = await adminSql<{ id: string }[]>`
+      insert into public.feed_posts (tenant_id, author_user_id, caption, media_kind, youtube_video_id)
+      select ${tenantIds.lab}::uuid, m.user_id, '', 'youtube', ${bare}::uuid
+        from public.memberships m
+       where m.tenant_id = ${tenantIds.lab}::uuid and m.role = 'admin_tenant'
+       order by m.joined_at limit 1
+      returning id::text as id`;
+    const body = (await (await list(tokens.labAdmin, '?limit=50')).json()) as ListBody;
+    const byId = new Map(body.items.map((item) => [item.id, item]));
+    const shortItem = byId.get(short);
+    expect(shortItem?.postId).toBe(post?.id);
+    expect([...String(shortItem?.captionExcerpt)].length).toBe(120);
+    expect(caption.startsWith(String(shortItem?.captionExcerpt).trimEnd())).toBe(true);
+    expect(byId.get(bare)?.postId).toBe(barePost?.id);
+    expect(byId.get(bare)).not.toHaveProperty('captionExcerpt');
+    expect(byId.get(long)).not.toHaveProperty('postId');
+    expect(byId.get(long)).not.toHaveProperty('captionExcerpt');
+    expect(byId.get(long)?.links).toEqual({ lesson: 0, live: 0, event: 0 });
+  });
+
+  it('open returns the link rows and the counts; a foreign, removed, unknown or malformed id is not served', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Open0001'), '2099-04-01T10:00:00Z');
+    const lesson = crypto.randomUUID();
+    const event = crypto.randomUUID();
+    await adminSql`
+      insert into public.youtube_video_links (tenant_id, video_uuid, target_kind, target_id)
+      values (${tenantIds.lab}::uuid, ${id}::uuid, 'lesson', ${lesson}::uuid),
+             (${tenantIds.lab}::uuid, ${id}::uuid, 'event', ${event}::uuid)`;
+    const res = await call('GET', `/v1/videos/manage/${id}`, tokens.labAdmin);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      links: Record<string, number>;
+      linkRows: { kind: string; targetId: string }[];
+      description: string;
+    };
+    expect(body.links).toEqual({ lesson: 1, live: 0, event: 1 });
+    expect(body.linkRows.map((row) => `${row.kind}:${row.targetId}`).sort()).toEqual(
+      [`lesson:${lesson}`, `event:${event}`].sort(),
+    );
+    expect(body.description).toBe('');
+
+    const foreign = await insertFuture(tenantIds.demo, vid('Open0002'), '2099-04-01T10:00:00Z');
+    const removed = await insertFuture(tenantIds.lab, vid('Open0003'), '2099-04-01T10:00:00Z', {
+      deleted: true,
+    });
+    for (const missing of [foreign, removed, crypto.randomUUID()]) {
+      const miss = await call('GET', `/v1/videos/manage/${missing}`, tokens.labAdmin);
+      expect(miss.status).toBe(404);
+      const envelopeBody = (await miss.json()) as Envelope;
+      expect(envelopeBody.error.code).toBe('NOT_FOUND');
+      expect(Object.hasOwn(envelopeBody.error, 'details')).toBe(false);
+    }
+    // The word `manage` can never be taken for an id: a non-uuid is a 400, never a row.
+    expect((await call('GET', '/v1/videos/manage/youtube', tokens.labAdmin)).status).toBe(400);
+  });
+
+  it('patch: 100 characters of title are accepted and 101 refused, 1000 of description accepted and 1001 refused', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Patch001'), '2099-05-01T10:00:00Z');
+    const patch = (body: unknown) =>
+      call('PATCH', `/v1/videos/manage/${id}`, tokens.labAdmin, body);
+
+    const ok = await patch({ title: 'x'.repeat(100) });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { title: string }).title).toBe('x'.repeat(100));
+    const long = await patch({ title: 'x'.repeat(101) });
+    expect(long.status).toBe(400);
+    expect((await envelope(long)).details).toEqual({ videos: 'too_long' });
+    expect((await patch({ title: '😀'.repeat(100) })).status).toBe(200);
+    expect((await patch({ title: '😀'.repeat(101) })).status).toBe(400);
+
+    expect((await patch({ description: 'y'.repeat(1000) })).status).toBe(200);
+    expect((await patch({ description: 'y'.repeat(1001) })).status).toBe(400);
+    expect((await stored(id)).description).toBe('y'.repeat(1000));
+
+    // An empty description is stored empty; an empty long title is refused and nothing changes.
+    const cleared = await patch({ description: '   ' });
+    expect(cleared.status).toBe(200);
+    expect((await stored(id)).description).toBe('');
+    expect((await patch({ title: '   ' })).status).toBe(400);
+    expect((await stored(id)).title).toBe('😀'.repeat(100));
+  });
+
+  it('patch: `{}` and a body naming the kind or any other key are 400, and the stored row is untouched', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Patch002'), '2099-05-02T10:00:00Z', {
+      title: 'Título fixo',
+    });
+    const patch = (body: unknown) =>
+      call('PATCH', `/v1/videos/manage/${id}`, tokens.labAdmin, body);
+    const empty = await patch({});
+    expect(empty.status).toBe(400);
+    expect((await envelope(empty)).details).toEqual({ videos: 'nothing_to_change' });
+    for (const extra of [
+      { kind: 'short' },
+      { inSection: true },
+      { featured: true },
+      { videoId: vid('Other001') },
+    ]) {
+      expect((await patch({ title: 'Outro', ...extra })).status).toBe(400);
+    }
+    expect(await stored(id)).toMatchObject({ title: 'Título fixo', kind: 'long' });
+  });
+
+  it('patch: a Short is refused short_uses_post and nothing changes', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Patch003'), '2099-05-03T10:00:00Z', {
+      kind: 'short',
+    });
+    const res = await call('PATCH', `/v1/videos/manage/${id}`, tokens.labAdmin, { title: 'Novo' });
+    expect(res.status).toBe(409);
+    const body = await envelope(res);
+    expect(body.code).toBe('CONFLICT');
+    expect(body.details).toEqual({ videos: 'short_uses_post' });
+    expect((await stored(id)).title).toBe('');
+  });
+
+  it('patch re-reads availability from the server’s own oEmbed answer: 404 sets the flag, 200 clears it, 503 leaves it', async () => {
+    const videoId = vid('Patch004');
+    const id = await insertFuture(tenantIds.lab, videoId, '2099-05-04T10:00:00Z');
+    const patch = (title: string) =>
+      call('PATCH', `/v1/videos/manage/${id}`, tokens.labAdmin, { title });
+
+    youtube.state.oembed.set(videoId, 404);
+    const gone = await patch('Sem vídeo');
+    expect(gone.status).toBe(200);
+    expect(((await gone.json()) as { unavailable?: true }).unavailable).toBe(true);
+    expect((await stored(id)).unavailable_at).not.toBeNull();
+
+    // 503: the text is saved and the flag stays exactly as it was.
+    youtube.state.oembed.set(videoId, 503);
+    const down = await patch('Fora do ar');
+    expect(down.status).toBe(200);
+    expect(await stored(id)).toMatchObject({ title: 'Fora do ar' });
+    expect((await stored(id)).unavailable_at).not.toBeNull();
+
+    youtube.state.oembed.set(videoId, 200);
+    const back = await patch('De volta');
+    expect(back.status).toBe(200);
+    expect(((await back.json()) as Record<string, unknown>).unavailable).toBeUndefined();
+    expect((await stored(id)).unavailable_at).toBeNull();
+  });
+
+  it('patch with the same stored values answers 200 with the same body; with the module off it is 404 and changes nothing', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Patch005'), '2099-05-05T10:00:00Z', {
+      title: 'Igual',
+    });
+    const patch = (body: unknown) =>
+      call('PATCH', `/v1/videos/manage/${id}`, tokens.labAdmin, body);
+    const first = await (await patch({ title: 'Igual' })).text();
+    const second = await (await patch({ title: 'Igual' })).text();
+    expect(second).toBe(first);
+
+    const restore = await labModule(false);
+    try {
+      const off = await patch({ title: 'Mudou' });
+      expect(off.status).toBe(404);
+      expect((await envelope(off)).code).toBe('MODULE_DISABLED');
+    } finally {
+      await restore();
+    }
+    expect((await stored(id)).title).toBe('Igual');
+  });
+
+  it('patch: a refused limiter attempt still saves the text and leaves the flag', async () => {
+    const videoId = vid('Patch006');
+    const id = await insertFuture(tenantIds.lab, videoId, '2099-05-06T10:00:00Z');
+    await adminSql`update public.youtube_videos set unavailable_at = now() where id = ${id}::uuid`;
+    // The tenant's whole outbound budget is spent: 30 reads, so the 31st attempt is refused.
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      youtubeReadLimiter.consume([`youtube-read:${tenantIds.lab}`]);
+    }
+    const before = youtubeCalls();
+    const res = await call('PATCH', `/v1/videos/manage/${id}`, tokens.labAdmin, {
+      title: 'Sem leitura',
+    });
+    expect(res.status).toBe(200);
+    expect(youtubeCalls()).toBe(before);
+    expect(await stored(id)).toMatchObject({ title: 'Sem leitura' });
+    expect((await stored(id)).unavailable_at).not.toBeNull();
+  });
+
+  it('two patches racing the same row both answer 200 and the stored title is one of the two', async () => {
+    const id = await insertFuture(tenantIds.lab, vid('Patch007'), '2099-05-07T10:00:00Z');
+    const [a, b] = await Promise.all([
+      call('PATCH', `/v1/videos/manage/${id}`, tokens.labAdmin, { title: 'Corrida A' }),
+      call('PATCH', `/v1/videos/manage/${id}`, tokens.labAdmin, { title: 'Corrida B' }),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(['Corrida A', 'Corrida B']).toContain((await stored(id)).title);
+  });
+});

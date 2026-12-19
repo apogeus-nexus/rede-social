@@ -15162,6 +15162,10 @@ describe('phase 12.9 sweep (12.9-03)', () => {
     // |----------------------------------------|---------------------------------------------------------------------|
     // | POST /v1/videos/manage/youtube/read    | demo admin on the lab host: 403 TENANT_HOST_MISMATCH, no YouTube    |
     // |                                        | request made; the lab admin's own read is 200                       |
+    // | GET  /v1/videos/manage                 | each admin's list names his own row only; lab host: 403             |
+    // | GET  /v1/videos/manage/:id             | a lab id on the demo host: the bare 404; lab host: 403              |
+    // | PATCH /v1/videos/manage/:id            | a lab id on the demo host: the bare 404; lab host: 403; lab row     |
+    // |                                        | unchanged; the demo admin's own patch is 200                        |
     //
     // The network is replaced for www.youtube.com only; every other request (sign-in, Supabase) passes through.
     const youtube = installYoutubeFetch();
@@ -15185,7 +15189,100 @@ describe('phase 12.9 sweep (12.9-03)', () => {
       expect(youtube.state.calls.length, 'a refused session never reaches YouTube').toBe(
         callsBefore,
       );
+
+      // A lab video and a demo video: the same title in both tenants, so only the id tells them apart.
+      const addVideo = async (tenantId: string, videoId: string) => {
+        const [row] = await adminSql<{ id: string }[]>`
+          insert into public.youtube_videos
+            (tenant_id, video_id, kind, title, description, in_section, created_by_user_id)
+          select ${tenantId}::uuid, ${videoId}, 'long', 'Mesmo título 12.12', '', false, m.user_id
+            from public.memberships m
+           where m.tenant_id = ${tenantId}::uuid and m.role = 'admin_tenant'
+           order by m.joined_at limit 1
+          returning id::text as id`;
+        if (!row) throw new Error('could not insert the isolation video');
+        return row.id;
+      };
+      const labVideo = await addVideo(tenantIds.lab, 'iso1204LAB1');
+      const demoVideo = await addVideo(tenantIds.demo, 'iso1204DEM1');
+      const labRow = async () =>
+        (
+          await adminSql<{ title: string; description: string; deleted_at: string | null }[]>`
+            select title, description, deleted_at::text as deleted_at
+              from public.youtube_videos where id = ${labVideo}::uuid`
+        )[0];
+      const labBefore = await labRow();
+
+      // GET /v1/videos/manage: each admin's list names only his own tenant's row.
+      const labList = await send('GET', '/v1/videos/manage?limit=50', tokens.labAdmin, HOSTS.lab);
+      expect(labList.status).toBe(200);
+      const labListText = await labList.text();
+      expect(labListText).toContain(labVideo);
+      expect(labListText).not.toContain(demoVideo);
+      const demoList = await send(
+        'GET',
+        '/v1/videos/manage?limit=50',
+        tokens.demoAdmin,
+        HOSTS.demo,
+      );
+      expect(demoList.status).toBe(200);
+      const demoListText = await demoList.text();
+      expect(demoListText).toContain(demoVideo);
+      expect(demoListText).not.toContain(labVideo);
+      await expectHostRefused(
+        await send('GET', '/v1/videos/manage', tokens.demoAdmin, HOSTS.lab),
+        'demo admin on the lab host, GET /v1/videos/manage',
+      );
+
+      // GET /v1/videos/manage/:id: the lab id on the demo host is the bare 404; on the lab host the lab admin reads it.
+      const open = await send('GET', `/v1/videos/manage/${labVideo}`, tokens.labAdmin, HOSTS.lab);
+      expect(open.status).toBe(200);
+      expect(await open.text()).toContain(labVideo);
+      await expectBareNotFound(
+        await send('GET', `/v1/videos/manage/${labVideo}`, tokens.demoAdmin, HOSTS.demo),
+        'lab video id from the demo admin on the demo host, GET',
+      );
+      await expectHostRefused(
+        await send('GET', `/v1/videos/manage/${labVideo}`, tokens.demoAdmin, HOSTS.lab),
+        'demo admin on the lab host, GET /v1/videos/manage/:id',
+      );
+
+      // PATCH /v1/videos/manage/:id: positive control on the demo video, negatives on the lab video.
+      const patchBody = { title: 'Alterado pelo outro tenant' };
+      const ownPatch = await send(
+        'PATCH',
+        `/v1/videos/manage/${demoVideo}`,
+        tokens.demoAdmin,
+        HOSTS.demo,
+        patchBody,
+      );
+      expect(ownPatch.status, await ownPatch.clone().text()).toBe(200);
+      await expectBareNotFound(
+        await send(
+          'PATCH',
+          `/v1/videos/manage/${labVideo}`,
+          tokens.demoAdmin,
+          HOSTS.demo,
+          patchBody,
+        ),
+        'lab video id from the demo admin on the demo host, PATCH',
+      );
+      await expectHostRefused(
+        await send(
+          'PATCH',
+          `/v1/videos/manage/${labVideo}`,
+          tokens.demoAdmin,
+          HOSTS.lab,
+          patchBody,
+        ),
+        'demo admin on the lab host, PATCH /v1/videos/manage/:id',
+      );
+      expect(await labRow()).toEqual(labBefore);
     } finally {
+      await adminSql`
+        delete from public.youtube_video_links
+         where video_uuid in (select id from public.youtube_videos where video_id like 'iso1204%')`;
+      await adminSql`delete from public.youtube_videos where video_id like 'iso1204%'`;
       youtubeReadLimiter.reset();
       youtube.restore();
       await restoreLab();
