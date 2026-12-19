@@ -25,6 +25,7 @@ export type ProfileMenuRowKey =
   | 'members'
   | 'moderation'
   | 'store'
+  | 'videos'
   | 'settings'
   | 'support';
 

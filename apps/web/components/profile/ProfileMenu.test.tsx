@@ -142,3 +142,25 @@ describe('ProfileMenu: Sair da conta (AJU-18, UI-D-1002, T-12.11-13)', () => {
     expect(mocks.logout).not.toHaveBeenCalled();
   });
 });
+
+describe('ProfileMenu: Vídeos (12.12-12, VID-19)', () => {
+  it('draws the Vídeos row in Gestão for an administrator with the permission and the module', () => {
+    render(
+      <NextIntlClientProvider locale="pt-BR" messages={messages}>
+        <ProfileMenu
+          groups={profileMenuGroups({
+            role: 'admin_tenant',
+            permissions: ['videos.manage'],
+            modules: [{ key: 'videos' }],
+          })}
+        />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(trigger());
+    const link = within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', {
+      name: /Vídeos/,
+    });
+    expect(link.getAttribute('href')).toBe('/videos/gerenciar');
+    expect(link.textContent).toContain('Importar e organizar vídeos do YouTube');
+  });
+});

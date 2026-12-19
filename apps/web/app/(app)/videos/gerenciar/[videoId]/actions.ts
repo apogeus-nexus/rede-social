@@ -86,3 +86,10 @@ export async function recheckVideoAction(id: string): Promise<RecheckVideoAction
     generic,
   );
 }
+
+export type DeleteVideoActionResult = { ok: true } | { ok: false; code: VideoRefusal };
+
+/** RED-PHASE STUB (plan 12 Task 3): inert; the GREEN commit replaces this with the real removal. */
+export async function deleteVideoAction(_id: string): Promise<DeleteVideoActionResult> {
+  return { ok: false, code: 'generic' };
+}

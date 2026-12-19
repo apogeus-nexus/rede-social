@@ -341,6 +341,14 @@ export async function recheckVideoRequest(id: string): Promise<RecheckVideoResul
   return writeRefusal(res, 'videos.manage.recheck_failed');
 }
 
+/** What a removal answers: done, or a closed refusal (a 404 means it was already gone). */
+export type DeleteVideoResult = { ok: true } | { ok: false; code: VideoRefusal };
+
+/** RED-PHASE STUB (plan 12 Task 3): inert; the GREEN commit replaces this with the real `DELETE`. */
+export async function deleteVideoRequest(_id: string): Promise<DeleteVideoResult> {
+  return { ok: false, code: 'generic' };
+}
+
 /**
  * Runs a staff call for a server action: a refusal the shell knows (`bootstrapRedirectPath`) becomes a navigation
  * PERFORMED OUTSIDE the try block (Next 16: `redirect()` throws and a catch would swallow it); anything else logs

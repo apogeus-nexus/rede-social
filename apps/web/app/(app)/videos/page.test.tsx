@@ -84,6 +84,24 @@ describe('/videos: the gate and the header', () => {
   });
 });
 
+describe('/videos: the "Gerenciar vídeos" header button (12.12-12, VID-19)', () => {
+  it('is drawn in the trailing slot only for a viewer holding videos.manage, as a 44px link to the list', async () => {
+    mocks.permissions = ['videos.manage'];
+    const { header } = parts((await Page()) as ReactElement);
+    const trailing = header.props.trailing as ReactElement<Record<string, unknown>>;
+    expect(trailing).toBeTruthy();
+    expect(trailing.props.href).toBe('/videos/gerenciar');
+    expect(trailing.props['aria-label']).toBe('Gerenciar vídeos');
+    expect(String(trailing.props.className)).toContain('size-11');
+  });
+
+  it('is not drawn for a viewer without the permission', async () => {
+    mocks.permissions = ['videos.read'];
+    const { header } = parts((await Page()) as ReactElement);
+    expect(header.props.trailing).toBeUndefined();
+  });
+});
+
 describe('/videos: the list', () => {
   it('hands the list the finished card views of page one, the cursor and the tenant name', async () => {
     mocks.page = {

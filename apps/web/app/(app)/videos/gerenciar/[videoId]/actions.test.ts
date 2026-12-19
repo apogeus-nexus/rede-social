@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api';
-import { recheckVideoAction, saveVideoAction } from './actions';
+import { deleteVideoAction, recheckVideoAction, saveVideoAction } from './actions';
 
 /**
  * 12.12-12 Task 2 (VID-33; D-990, D-992, D-1000; T-12.12-69, T-12.12-71, T-12.12-72, T-12.12-73): the edit screen's
@@ -196,9 +196,47 @@ describe('recheckVideoAction', () => {
   });
 });
 
+describe('deleteVideoAction (12.12-12 task 3)', () => {
+  it('DELETEs once and answers ok', async () => {
+    mocked.mockReset();
+    mocked.mockResolvedValue(json(200, { deleted: true }));
+    expect(await deleteVideoAction(ID)).toEqual({ ok: true });
+    expect(calls()).toEqual([
+      { path: `/v1/videos/manage/${ID}`, method: 'DELETE', body: undefined },
+    ]);
+  });
+
+  it('treats a 404 as done: a second removal of the same video is not a failure', async () => {
+    mocked.mockReset();
+    mocked.mockResolvedValue(refusal(404, 'NOT_FOUND'));
+    expect(await deleteVideoAction(ID)).toEqual({ ok: true });
+  });
+
+  it('refuses a non-uuid id with no request and maps 403, 409 and a failure to closed results', async () => {
+    mocked.mockReset();
+    expect(await deleteVideoAction('nope')).toEqual({ ok: false, code: 'generic' });
+    expect(mocked).not.toHaveBeenCalled();
+    mocked.mockResolvedValueOnce(refusal(403, 'FORBIDDEN'));
+    expect(await deleteVideoAction(ID)).toEqual({ ok: false, code: 'forbidden' });
+    mocked.mockResolvedValueOnce(refusal(409, 'CONFLICT', { videos: 'short_uses_post' }));
+    expect(await deleteVideoAction(ID)).toEqual({ ok: false, code: 'short_uses_post' });
+    mocked.mockResolvedValueOnce(json(500, { error: { code: 'BOOM' } }));
+    expect(await deleteVideoAction(ID)).toEqual({ ok: false, code: 'generic' });
+  });
+
+  it('navigates for a refusal the shell knows', async () => {
+    mocked.mockResolvedValueOnce(refusal(401, 'UNAUTHORIZED'));
+    await expect(deleteVideoAction(ID)).rejects.toThrow('redirect:/entrar');
+  });
+});
+
 describe('module surface', () => {
   it('exports exactly the actions of the edit screen', async () => {
     const actions = await import('./actions');
-    expect(Object.keys(actions).sort()).toEqual(['recheckVideoAction', 'saveVideoAction']);
+    expect(Object.keys(actions).sort()).toEqual([
+      'deleteVideoAction',
+      'recheckVideoAction',
+      'saveVideoAction',
+    ]);
   });
 });

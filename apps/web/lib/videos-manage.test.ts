@@ -3,6 +3,7 @@ import { apiFetch } from '@/lib/api';
 import { ApiClientError } from '@/lib/bootstrap';
 import {
   callStaff,
+  deleteVideoRequest,
   getManageDestinations,
   getManageVideo,
   getManageVideosPage,
@@ -409,5 +410,36 @@ describe('recheckVideoRequest (12.12-12 task 2)', () => {
     expect(await recheckVideoRequest(UUID)).toEqual({ ok: false, code: 'rate_limited' });
     mocked.mockResolvedValueOnce(json(200, { status: 'weird' }));
     expect(await recheckVideoRequest(UUID)).toEqual({ ok: false, code: 'generic' });
+  });
+});
+
+describe('deleteVideoRequest (12.12-12 task 3)', () => {
+  it('DELETEs the id with no body and answers ok on 200 and on 204', async () => {
+    mocked.mockResolvedValueOnce(json(200, { deleted: true }));
+    expect(await deleteVideoRequest(UUID)).toEqual({ ok: true });
+    mocked.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await deleteVideoRequest(UUID)).toEqual({ ok: true });
+    const [path, init] = mocked.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe(`/v1/videos/manage/${UUID}`);
+    expect(init.method).toBe('DELETE');
+    expect(init.body).toBeUndefined();
+  });
+
+  it('maps 404, 403, 409 and 429 to closed results and never throws for them', async () => {
+    mocked.mockResolvedValueOnce(refusal(404, 'NOT_FOUND'));
+    expect(await deleteVideoRequest(UUID)).toEqual({ ok: false, code: 'not_found' });
+    mocked.mockResolvedValueOnce(refusal(403, 'FORBIDDEN'));
+    expect(await deleteVideoRequest(UUID)).toEqual({ ok: false, code: 'forbidden' });
+    mocked.mockResolvedValueOnce(refusal(409, 'CONFLICT', { videos: 'short_uses_post' }));
+    expect(await deleteVideoRequest(UUID)).toEqual({ ok: false, code: 'short_uses_post' });
+    mocked.mockResolvedValueOnce(refusal(429, 'RATE_LIMITED'));
+    expect(await deleteVideoRequest(UUID)).toEqual({ ok: false, code: 'rate_limited' });
+    mocked.mockResolvedValueOnce(json(500, { error: { code: 'BOOM' } }));
+    expect(await deleteVideoRequest(UUID)).toEqual({ ok: false, code: 'generic' });
+  });
+
+  it('throws for a 401 so the caller can navigate', async () => {
+    mocked.mockResolvedValueOnce(refusal(401, 'UNAUTHORIZED'));
+    await expect(deleteVideoRequest(UUID)).rejects.toThrow();
   });
 });

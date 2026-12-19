@@ -9,7 +9,16 @@ import { profileMenuGroups } from './profile-menu';
 
 /** 12.11-05 (AJU-14, UI-D-1001): the profile menu's groups and rows, per role and per module. */
 
-const MODULES = ['notifications', 'store', 'events', 'communities', 'courses', 'chat', 'social'];
+const MODULES = [
+  'notifications',
+  'store',
+  'events',
+  'communities',
+  'courses',
+  'chat',
+  'social',
+  'videos',
+];
 
 const PERMISSIONS: Record<string, string[]> = {
   member: [CHAT_PERMISSIONS.contact],
@@ -18,6 +27,7 @@ const PERMISSIONS: Record<string, string[]> = {
     KERNEL_PERMISSIONS.moderationManage,
     STORE_PERMISSIONS.manage,
     CHAT_PERMISSIONS.answer,
+    'videos.manage',
   ],
   support_tenant: [CHAT_PERMISSIONS.answer],
 };
@@ -47,7 +57,7 @@ const FULL: Record<string, [string, string[]][]> = {
     ['account', ['editProfile', 'insights', 'notifications']],
     ['wallet', ['purchased']],
     ['participation', ['events', 'communities', 'courses']],
-    ['management', ['members', 'moderation', 'store']],
+    ['management', ['members', 'moderation', 'store', 'videos']],
     ['app', ['settings', 'support']],
   ],
   support_tenant: [
@@ -62,6 +72,7 @@ const FULL: Record<string, [string, string[]][]> = {
 const BY_MODULE: Record<string, string[]> = {
   notifications: ['account:notifications'],
   store: ['wallet:purchased', 'management:store'],
+  videos: ['management:videos'],
   events: ['participation:events'],
   communities: ['participation:communities'],
   courses: ['participation:courses'],
@@ -154,5 +165,50 @@ describe('profileMenuGroups', () => {
       ...group.rows.flatMap((row) => [row.label, row.hint]),
     ]);
     expect(named.filter((key) => !t.has(key))).toEqual([]);
+  });
+});
+
+describe('profileMenuGroups: Vídeos (12.12-12, VID-19)', () => {
+  const rowsOf = (groups: ReturnType<typeof profileMenuGroups>, group: string) =>
+    groups.find((entry) => entry.key === group)?.rows.map((entry) => entry.key) ?? [];
+
+  it('is the LAST row of Gestão for the administrator who holds videos.manage with the module on, pointing at the list', () => {
+    const groups = menu('admin_tenant');
+    expect(rowsOf(groups, 'management')).toEqual(['members', 'moderation', 'store', 'videos']);
+    const row = groups.flatMap((group) => group.rows).find((entry) => entry.key === 'videos');
+    expect(row).toMatchObject({
+      href: '/videos/gerenciar',
+      icon: 'videos',
+      label: 'rows.videos.label',
+      hint: 'rows.videos.hint',
+    });
+  });
+
+  it('is absent without the module, without the permission, and for every role but the administrator', () => {
+    expect(rowsOf(menu('admin_tenant', { off: ['videos'] }), 'management')).not.toContain('videos');
+    expect(
+      rowsOf(
+        menu('admin_tenant', {
+          permissions: PERMISSIONS.admin_tenant?.filter((key) => key !== 'videos.manage'),
+        }),
+        'management',
+      ),
+    ).not.toContain('videos');
+    for (const role of ['member', 'support_tenant']) {
+      const groups = menu(role, { permissions: ['videos.manage'] });
+      expect(groups.flatMap((group) => group.rows.map((entry) => entry.key))).not.toContain(
+        'videos',
+      );
+    }
+  });
+
+  it('has its label and hint in the real catalog', () => {
+    const t = createTranslator({
+      locale: 'pt-BR',
+      messages: loadMessages(join(process.cwd(), 'messages', 'pt-BR')),
+      namespace: 'profile.menu',
+    }) as unknown as (key: string) => string;
+    expect(t('rows.videos.label')).toBe('Vídeos');
+    expect(t('rows.videos.hint')).toBe('Importar e organizar vídeos do YouTube');
   });
 });

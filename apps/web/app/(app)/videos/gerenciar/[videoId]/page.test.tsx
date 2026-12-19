@@ -165,12 +165,14 @@ describe('/videos/gerenciar/{id}: a long video', () => {
       destinations: unknown;
       saveAction: unknown;
       recheckAction: unknown;
+      deleteAction: unknown;
       loadTargets: unknown;
     }>;
     expect(form.props.item).toEqual(ITEM);
     expect(form.props.destinations).toEqual(VIEW);
     expect(typeof form.props.saveAction).toBe('function');
     expect(typeof form.props.recheckAction).toBe('function');
+    expect(typeof form.props.deleteAction).toBe('function');
     expect(typeof form.props.loadTargets).toBe('function');
     expect(mocks.loadVideo).toHaveBeenCalledWith(ID);
   });

@@ -21,7 +21,7 @@ import {
 import { YouTubeCover } from '@/components/videos/YouTubeCover';
 import { youtubeWatchUrl } from '@/lib/videos-manage-view';
 import type { loadTargetsAction } from '../targets-action';
-import type { recheckVideoAction, saveVideoAction } from './actions';
+import type { deleteVideoAction, recheckVideoAction, saveVideoAction } from './actions';
 
 export interface EditFormProps {
   /** The library video as the API answered it (a long video: a Short is edited as its post). */
@@ -30,6 +30,8 @@ export interface EditFormProps {
   destinations: DestinationsView;
   saveAction: typeof saveVideoAction;
   recheckAction: typeof recheckVideoAction;
+  /** RED-PHASE (plan 12 Task 3): accepted and unused until the GREEN commit wires the removal. */
+  deleteAction?: typeof deleteVideoAction;
   loadTargets: typeof loadTargetsAction;
 }
 

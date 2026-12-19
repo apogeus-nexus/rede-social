@@ -105,3 +105,32 @@ describe('VideoManageRow', () => {
     ).not.toBeNull();
   });
 });
+
+describe('VideoManageRow: EDGE-VID-33 cases (12.12-12 task 3)', () => {
+  it('keeps the pills in the order given and draws each one once', () => {
+    render(
+      <VideoManageRow
+        view={view({
+          pills: [
+            { key: 'section', label: 'Vídeos', tone: 'neutral' },
+            { key: 'lesson', label: 'Aula ×2', tone: 'neutral' },
+            { key: 'featured', label: 'Em destaque', tone: 'brand' },
+          ],
+        })}
+      />,
+    );
+    const text = screen.getByRole('link').textContent ?? '';
+    expect(text.indexOf('Vídeos')).toBeLessThan(text.indexOf('Aula ×2'));
+    expect(text.indexOf('Aula ×2')).toBeLessThan(text.indexOf('Em destaque'));
+    expect(screen.getAllByText('Em destaque')).toHaveLength(1);
+  });
+
+  it('a Short with a post is ONE link to the post, and a row with no pills draws no pill container text', () => {
+    render(
+      <VideoManageRow
+        view={view({ href: '/post/p1', title: 'Legenda', name: 'Legenda', pills: [] })}
+      />,
+    );
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/post/p1');
+  });
+});

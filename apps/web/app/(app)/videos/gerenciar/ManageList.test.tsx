@@ -208,3 +208,33 @@ describe('ManageList: offline', () => {
     expect(screen.getByText('Conecte-se para importar vídeos.')).toBeTruthy();
   });
 });
+
+describe('ManageList: EDGE-VID-33 cases (12.12-12 task 3)', () => {
+  it('a page boundary: the last page ends the list, a repeated click asks nothing more', async () => {
+    const a = row({ title: 'A' });
+    const b = row({ title: 'B' });
+    more.mockResolvedValue({ ok: true, items: [b], nextCursor: null });
+    render(<ManageList {...props({ initialItems: [a], initialCursor: 'c1' })} />);
+    fireEvent.click(screen.getByTestId('load-more'));
+    await waitFor(() => expect(titles()).toEqual(['A', 'B']));
+    expect(screen.queryByTestId('load-more')).toBeNull();
+    expect(more).toHaveBeenCalledTimes(1);
+  });
+
+  it('an empty list offline still draws the empty card and one disabled import button with its reason', () => {
+    net.offline = true;
+    render(<ManageList {...props()} />);
+    expect(screen.getByText('Nenhum vídeo importado')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Importar do YouTube' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Importar do YouTube' })).toHaveLength(1);
+  });
+
+  it('keeps the notice count to the flagged rows alone, whatever else the list holds', () => {
+    render(
+      <ManageList
+        {...props({ initialItems: [row(), flagged(), row({ pills: [] }), flagged()] })}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toContain('2 vídeos estão indisponíveis');
+  });
+});

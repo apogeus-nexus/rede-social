@@ -10,6 +10,7 @@ import {
   LogOut,
   type LucideIcon,
   Menu,
+  MonitorPlay,
   Pencil,
   Settings,
   ShieldCheck,
@@ -38,6 +39,7 @@ const ICONS: Record<ProfileMenuRowKey, LucideIcon> = {
   members: UserCog,
   moderation: ShieldCheck,
   store: Store,
+  videos: MonitorPlay,
   settings: Settings,
   support: LifeBuoy,
 };

@@ -98,10 +98,12 @@ function setup(
     destinations?: unknown;
     save?: ReturnType<typeof vi.fn>;
     recheck?: ReturnType<typeof vi.fn>;
+    remove?: ReturnType<typeof vi.fn>;
   } = {},
 ) {
   const saveAction = options.save ?? vi.fn().mockResolvedValue({ ok: true, destinations: VIEW });
   const recheckAction = options.recheck ?? vi.fn().mockResolvedValue({ ok: true, status: 'ok' });
+  const deleteAction = options.remove ?? vi.fn().mockResolvedValue({ ok: true });
   const loadTargets = vi.fn().mockResolvedValue({ ok: true, items: [] });
   const element = (it: unknown = options.item ?? item()) => (
     <EditForm
@@ -109,6 +111,7 @@ function setup(
       destinations={(options.destinations ?? view()) as never}
       saveAction={saveAction as never}
       recheckAction={recheckAction as never}
+      deleteAction={deleteAction as never}
       loadTargets={loadTargets as never}
     />
   );
@@ -116,6 +119,7 @@ function setup(
   return {
     saveAction,
     recheckAction,
+    deleteAction,
     loadTargets,
     rerender: (it: unknown) => rendered.rerender(element(it)),
   };
@@ -452,5 +456,139 @@ describe('EditForm: nothing besides title, description, places and featured can 
     const cover = document.querySelector('img');
     expect(cover?.getAttribute('src')).toContain('i.ytimg.com');
     expect(within(document.body).getByText('Aula de abertura', { selector: 'p' })).toBeTruthy();
+  });
+});
+
+const removeButton = () =>
+  screen.getByRole('button', { name: 'Remover vídeo' }) as HTMLButtonElement;
+const dialog = () => screen.getByRole('dialog');
+
+describe('EditForm: removing the video', () => {
+  it('draws a full-width danger "Remover vídeo" button under the save button', () => {
+    setup();
+    expect(removeButton().className).toContain('text-danger');
+    expect(removeButton().className).toContain('w-full');
+    expect(
+      saveButton().compareDocumentPosition(removeButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the confirmation with the plural body counting the places the video is attached to', () => {
+    setup();
+    fireEvent.click(removeButton());
+    expect(within(dialog()).getByText('Remover este vídeo?')).toBeTruthy();
+    expect(dialog().textContent).toContain(
+      'Ele sai da seção Vídeos e dos lugares onde aparece: 2 aulas, lives e eventos voltam a ficar sem vídeo. O vídeo continua no YouTube.',
+    );
+  });
+
+  it('uses the singular for one place and the "nenhum outro lugar" form for none', () => {
+    const { rerender } = setup({
+      item: item({ linkRows: [{ kind: 'lesson', targetId: LESSON }] }),
+    });
+    fireEvent.click(removeButton());
+    expect(dialog().textContent).toContain('1 aula, live ou evento volta a ficar sem vídeo');
+    cleanup();
+    setup({ item: item({ linkRows: [] }) });
+    fireEvent.click(removeButton());
+    expect(dialog().textContent).toContain('nenhum outro lugar');
+    expect(rerender).toBeTruthy();
+  });
+
+  it('cancel closes the dialog and sends nothing', async () => {
+    const { deleteAction } = setup();
+    fireEvent.click(removeButton());
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(deleteAction).not.toHaveBeenCalled();
+  });
+
+  it('confirming deletes once, toasts, and goes back to the list', async () => {
+    const { deleteAction } = setup();
+    fireEvent.click(removeButton());
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Remover vídeo' }));
+    await waitFor(() => expect(deleteAction).toHaveBeenCalledTimes(1));
+    expect(deleteAction).toHaveBeenCalledWith(ID);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/videos/gerenciar'));
+    expect(toast.show).toHaveBeenCalledWith({ tone: 'success', message: 'Vídeo removido.' });
+  });
+
+  it('two clicks on the confirm button are ONE request', async () => {
+    const pending = deferred<{ ok: true }>();
+    const remove = vi.fn().mockReturnValue(pending.promise);
+    setup({ remove });
+    fireEvent.click(removeButton());
+    const confirm = within(dialog()).getByRole('button', { name: 'Remover vídeo' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(remove).toHaveBeenCalledTimes(1);
+    await act(async () => pending.resolve({ ok: true }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['a refusal', { ok: false, code: 'generic' }],
+    ['a forbidden', { ok: false, code: 'forbidden' }],
+  ])(
+    'shows the failure toast for %s, stays on the screen and keeps the values',
+    async (_name, answer) => {
+      const remove = vi.fn().mockResolvedValue(answer);
+      setup({ remove });
+      fireEvent.change(titleField(), { target: { value: 'Fica' } });
+      fireEvent.click(removeButton());
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Remover vídeo' }));
+      await waitFor(() => expect(toast.show).toHaveBeenCalled());
+      const call = toast.show.mock.calls[0]?.[0] as { tone: string; message: string };
+      expect(call.tone).toBe('error');
+      expect(call.message).toBe(
+        (answer as { code: string }).code === 'forbidden'
+          ? 'Você não tem mais permissão para esta ação.'
+          : 'Não foi possível remover o vídeo. Tente novamente.',
+      );
+      expect(router.push).not.toHaveBeenCalled();
+      expect(titleField().value).toBe('Fica');
+    },
+  );
+
+  it('shows the failure toast when the action rejects', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const remove = vi.fn().mockRejectedValue(new TypeError('network'));
+    setup({ remove });
+    fireEvent.click(removeButton());
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Remover vídeo' }));
+    await waitFor(() =>
+      expect(toast.show).toHaveBeenCalledWith({
+        tone: 'error',
+        message: 'Não foi possível remover o vídeo. Tente novamente.',
+      }),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditForm: EDGE-VID-33 cases of the edit screen', () => {
+  it('draws an empty description as an empty field and saves it as an empty string', async () => {
+    const save = vi.fn().mockResolvedValue({ ok: true, destinations: VIEW });
+    setup({ item: item({ description: '' }), save });
+    expect(descriptionField().value).toBe('');
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0]?.[1]).toMatchObject({ description: '' });
+  });
+
+  it('a repeated save after a finished one is a second, separate request', async () => {
+    const save = vi.fn().mockResolvedValue({ ok: true, destinations: VIEW });
+    setup({ save });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  });
+
+  it('never draws the remove button as the submit of the form', () => {
+    setup();
+    expect(removeButton().getAttribute('type')).toBe('button');
   });
 });
