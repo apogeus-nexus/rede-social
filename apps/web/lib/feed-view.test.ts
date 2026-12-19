@@ -1,7 +1,9 @@
 import type { FeedComment, FeedPost } from '@rede-social/module-feed/contracts';
 import { createTranslator } from 'next-intl';
 import type { getTranslations } from 'next-intl/server';
+import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { YouTubePlayer } from '@/components/videos/YouTubePlayer';
 import { loadMessages } from '@/i18n/messages';
 import type { AdminIconChoice } from '@/lib/admin-icon';
 import {
@@ -90,29 +92,106 @@ function comment(): FeedComment {
   } satisfies FeedComment;
 }
 
-describe('postCardView — a YouTube post degrades to no media until plan 10 (12.12-01, D-999, VID-25)', () => {
+describe('postCardView — a YouTube post with no youtube object degrades to no media (12.12-01, D-999, VID-25)', () => {
   const youtubePost = (): FeedPost => ({
     ...post(),
     mediaKind: 'youtube',
     youtube: { videoId: 'abcDEF123_-' },
   });
 
-  it('maps to a view with no media frame and does not throw', () => {
-    const view = postCardView(youtubePost(), NOW, tf, null, SP);
+  it('degrades to a card with no media and does not throw when the youtube object is absent', () => {
+    const bare = { ...youtubePost(), youtube: undefined };
+    const view = postCardView(bare, NOW, tf, null, SP);
     expect(view.media.mediaKind).toBe('none');
     expect(view.media.images).toEqual([]);
     expect(view.media.video).toBeUndefined();
     expect(view.media.attachments).toEqual([]);
   });
+});
 
-  it('degrades the same way when the youtube object is absent or unavailable', () => {
-    const bare = { ...youtubePost(), youtube: undefined };
-    expect(postCardView(bare, NOW, tf, null, SP).media.mediaKind).toBe('none');
-    const gone = {
-      ...youtubePost(),
-      youtube: { videoId: 'abcDEF123_-', unavailable: true as const },
-    };
-    expect(postCardView(gone, NOW, tf, null, SP).media.mediaKind).toBe('none');
+describe("postCardView — a Short is the facade player in the card's video branch (12.12-10, VID-25, D-999, UI-D-1026)", () => {
+  const short = (over: Partial<FeedPost> = {}): FeedPost => ({
+    ...post(),
+    mediaKind: 'youtube',
+    youtube: { videoId: 'abcDEF123_-' },
+    ...over,
+  });
+  const videoOf = (view: ReturnType<typeof postCardView>) =>
+    view.media.video as ReactElement<Record<string, unknown>>;
+
+  it('maps to the video branch with no images and the YouTubePlayer element in facade mode', () => {
+    const view = postCardView(short(), NOW, tf, null, SP);
+    expect(view.media.mediaKind).toBe('video');
+    expect(view.media.images).toEqual([]);
+    expect(view.media.attachments).toEqual([]);
+    const element = videoOf(view);
+    expect(element.type).toBe(YouTubePlayer);
+    expect(element.props).toMatchObject({
+      videoId: 'abcDEF123_-',
+      mode: 'facade',
+      badge: 'short',
+      unavailableVariant: 'pill',
+      unavailable: false,
+      coverSize: 'mqdefault',
+    });
+  });
+
+  it('the frame is the 4:5 one', () => {
+    const element = videoOf(postCardView(short(), NOW, tf, null, SP));
+    expect(String(element.props.aspectClassName)).toContain('aspect-[4/5]');
+  });
+
+  it('the title is the caption excerpt; an empty caption is the empty string (the player says "Reproduzir Short")', () => {
+    const withCaption = videoOf(
+      postCardView(short({ caption: '  Uma   legenda\ncurta  ' }), NOW, tf, null, SP),
+    );
+    expect(withCaption.props.title).toBe('Uma legenda curta');
+    const without = videoOf(postCardView(short({ caption: '' }), NOW, tf, null, SP));
+    expect(without.props.title).toBe('');
+  });
+
+  it('the server flag becomes `unavailable`', () => {
+    const flagged = short({ youtube: { videoId: 'abcDEF123_-', unavailable: true } });
+    expect(videoOf(postCardView(flagged, NOW, tf, null, SP)).props.unavailable).toBe(true);
+  });
+
+  it('passes the id through untouched: the player and the cover gate it, nothing is built here', () => {
+    const element = videoOf(
+      postCardView(short({ youtube: { videoId: 'curto' } }), NOW, tf, null, SP),
+    );
+    expect(element.props.videoId).toBe('curto');
+    expect(JSON.stringify(element.props)).not.toContain('http');
+  });
+
+  it('keeps the link preview mapping unchanged', () => {
+    const withPreview = short({
+      linkPreview: {
+        status: 'resolved',
+        url: 'https://example.com/a',
+        title: 'Titulo',
+        description: null,
+        siteName: null,
+        hostname: 'example.com',
+        provider: null,
+        imageAssetId: null,
+      },
+    });
+    expect(postCardView(withPreview, NOW, tf, null, SP).media.linkPreview?.preview.url).toBe(
+      'https://example.com/a',
+    );
+  });
+
+  it('reads no module flag: the mapping takes no such input and one post gives one view', () => {
+    // The function's signature has no module list: the same post draws the same frame whatever the viewer's
+    // modules (VID-37, T-12.12-60). Two calls are two equal views.
+    const a = videoOf(postCardView(short(), NOW, tf, null, SP));
+    const b = videoOf(postCardView(short(), NOW, tf, null, SP));
+    expect(a.props).toEqual(b.props);
+  });
+
+  it('every older kind maps exactly as before', () => {
+    expect(postCardView(post(), NOW, tf, null, SP).media.mediaKind).toBe('none');
+    expect(postCardView(post(), NOW, tf, null, SP).media.video).toBeUndefined();
   });
 });
 
@@ -685,5 +764,27 @@ describe('composerDraft - the edit screen pre-fill of the button (12.10-09, REDI
     // Even the published button alone never invents a draft: the draft is the only source.
     const readerOnly = { ...post(), redirect: { label: 'x', href: '/loja', external: false } };
     expect(composerDraft(readerOnly as FeedPost, tf).redirect).toBeNull();
+  });
+});
+
+describe('composerDraft - a Short keeps its video id for the edit screen (12.12-10, VID-25, D-999)', () => {
+  const shortWire = (over: Partial<FeedPost> = {}): FeedPost => ({
+    ...post(),
+    mediaKind: 'youtube',
+    youtube: { videoId: 'abcDEF123_-' },
+    ...over,
+  });
+
+  it('sets youtubeVideoId for a youtube post that carries its object, and leaves video and images empty', () => {
+    const draft = composerDraft(shortWire(), tf);
+    expect(draft.youtubeVideoId).toBe('abcDEF123_-');
+    expect(draft.video).toBeNull();
+    expect(draft.images).toEqual([]);
+    expect(draft.attachments).toEqual([]);
+  });
+
+  it('leaves the key absent for a youtube post with no object and for every other post', () => {
+    expect('youtubeVideoId' in composerDraft(shortWire({ youtube: undefined }), tf)).toBe(false);
+    expect('youtubeVideoId' in composerDraft(post(), tf)).toBe(false);
   });
 });

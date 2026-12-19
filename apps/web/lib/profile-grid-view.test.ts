@@ -608,3 +608,51 @@ describe('the pinned tile (12.7, D-919, D-925, UIC-12, UIC-13)', () => {
     expect(source).not.toMatch(/pinnedCount|countPinned|\.length[^;\n]*pinned/);
   });
 });
+
+describe('a Short on the grid (12.12-10, VID-25, D-999, UI-D-1026)', () => {
+  const ID = 'abcDEF123_-';
+  const short = (over: Partial<FeedPost> = {}) =>
+    post({ mediaKind: 'youtube', youtube: { videoId: ID }, ...over });
+
+  it('tileKind of a youtube post that carries its object is video', () => {
+    expect(tileKind(short())).toBe('video');
+    expect(tileKind(short({ caption: 'com legenda' }))).toBe('video');
+  });
+
+  it('gridTileView draws the video tile with the mqdefault cover as the poster, no photo and no excerpt', () => {
+    const view = gridTileView(short({ caption: 'com legenda' }), t);
+    expect(view).toMatchObject({
+      kind: 'video',
+      posterSrc: `https://i.ytimg.com/vi/${ID}/mqdefault.jpg`,
+      photo: null,
+      excerpt: '',
+    });
+    expect(view.href).toBe(`/post/${POST_ID}`);
+    expect(view.name).toBe('Publicação de Helena Küster, vídeo: com legenda');
+  });
+
+  it('the poster is null for an id that fails the 11-character rule (never a made-up address)', () => {
+    expect(gridTileView(short({ youtube: { videoId: 'curto' } }), t).posterSrc).toBeNull();
+    expect(gridTileView(short({ youtube: { videoId: '../../x' } }), t).posterSrc).toBeNull();
+  });
+
+  it('a youtube post with no object stays the text tile', () => {
+    const bare = post({ mediaKind: 'youtube', caption: 'sem objeto' });
+    expect(tileKind(bare)).toBe('text');
+    expect(gridTileView(bare, t)).toMatchObject({
+      kind: 'text',
+      posterSrc: null,
+      excerpt: 'sem objeto',
+    });
+  });
+
+  it('a flagged Short is still the cover tile, and the pinned chip logic is untouched', () => {
+    const view = gridTileView(
+      short({ youtube: { videoId: ID, unavailable: true }, pinned: true }),
+      t,
+    );
+    expect(view.kind).toBe('video');
+    expect(view.pinned).toBe(true);
+    expect(view.name).toContain('fixada');
+  });
+});
