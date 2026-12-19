@@ -328,3 +328,228 @@ describe('YouTubePlayer: offline and the server flag (task 2)', () => {
     expect(recheck).not.toHaveBeenCalled();
   });
 });
+
+/** The frames and script elements in the document, whatever the number of players. */
+const frames = () => document.querySelectorAll('iframe');
+const apiScripts = () =>
+  [...document.querySelectorAll('script')].filter((node) => node.src.includes('iframe_api'));
+
+describe('YouTubePlayer: the facade (task 3)', () => {
+  it('draws one button named "Reproduzir {title}", the cover, the 48px circle and the badge, and NO frame and NO script before the tap', () => {
+    const append = vi.spyOn(document.head, 'appendChild');
+    const { container } = render(
+      <YouTubePlayer videoId={ID} title="Receita de bolo" mode="facade" badge="short" />,
+    );
+    expect(frames()).toHaveLength(0);
+    expect(apiScripts()).toHaveLength(0);
+    expect(append).not.toHaveBeenCalled();
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.getAttribute('aria-label')).toBe('Reproduzir Receita de bolo');
+    expect(container.querySelector('img')).not.toBeNull();
+    const circle = container.querySelector('button > span:last-child') as HTMLElement;
+    expect(circle.className).toContain('h-12');
+    expect(circle.className).toContain('w-12');
+    expect(circle.className).toContain('bg-black/55');
+    expect(circle.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(circle.querySelector('svg')?.getAttribute('width')).toBe('20');
+    const badge = screen.getByText('Short');
+    expect(badge.className).toContain('bg-black/70');
+    expect(badge.className).toContain('text-white');
+  });
+
+  it('an empty or whitespace title names the facade with "Reproduzir Short"', () => {
+    for (const blank of ['', '   ', '\n\t']) {
+      const { unmount } = render(<YouTubePlayer videoId={ID} title={blank} mode="facade" />);
+      expect(screen.getByRole('button').getAttribute('aria-label')).toBe('Reproduzir Short');
+      unmount();
+    }
+  });
+
+  it('a tap mounts the frame with autoplay in the address and the allow list, and moves focus to the box', async () => {
+    const onPlayStart = vi.fn();
+    const { container } = render(
+      <YouTubePlayer videoId={ID} title="x" mode="facade" onPlayStart={onPlayStart} />,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+    const frame = container.querySelector('iframe') as HTMLIFrameElement;
+    expect(frame).not.toBeNull();
+    expect(frame.getAttribute('src')).toContain('autoplay=1');
+    expect(frame.getAttribute('allow')).toContain('autoplay');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(onPlayStart).toHaveBeenCalledTimes(1);
+    const box = container.firstChild as HTMLElement;
+    expect(box.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('a server-flagged facade has no tap target: the slot by default, the cover with the pill as a variant', () => {
+    const slot = render(<YouTubePlayer videoId={ID} title="x" mode="facade" unavailable />);
+    expect(screen.getByText(SENTENCE)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(frames()).toHaveLength(0);
+    slot.unmount();
+
+    const pill = render(
+      <YouTubePlayer videoId={ID} title="x" mode="facade" unavailable unavailableVariant="pill" />,
+    );
+    expect(screen.getByText('Indisponível no YouTube')).toBeTruthy();
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(pill.container.querySelector('.opacity-60')).not.toBeNull();
+    expect(frames()).toHaveLength(0);
+  });
+
+  it('two facades: tapping the first then the second leaves one frame and the first back at its facade', async () => {
+    render(
+      <>
+        <YouTubePlayer videoId={ID} title="Um" mode="facade" />
+        <YouTubePlayer videoId="ZZZZZZZZZZZ" title="Dois" mode="facade" />
+      </>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reproduzir Um' }));
+    });
+    expect(frames()).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reproduzir Dois' }));
+    });
+    expect(frames()).toHaveLength(1);
+    expect(frames()[0]?.getAttribute('src')).toContain('ZZZZZZZZZZZ');
+    expect(screen.getByRole('button', { name: 'Reproduzir Um' })).toBeTruthy();
+  });
+
+  it('two taps in one act leave exactly the last one mounted', async () => {
+    render(
+      <>
+        <YouTubePlayer videoId={ID} title="Um" mode="facade" />
+        <YouTubePlayer videoId="ZZZZZZZZZZZ" title="Dois" mode="facade" />
+      </>,
+    );
+    const first = screen.getByRole('button', { name: 'Reproduzir Um' });
+    const second = screen.getByRole('button', { name: 'Reproduzir Dois' });
+    await act(async () => {
+      fireEvent.click(first);
+      fireEvent.click(second);
+    });
+    expect(frames()).toHaveLength(1);
+    expect(frames()[0]?.getAttribute('src')).toContain('ZZZZZZZZZZZ');
+    expect(screen.getByRole('button', { name: 'Reproduzir Um' })).toBeTruthy();
+  });
+
+  it('unmounting the first after the second is active does not unmount the second', async () => {
+    const view = render(
+      <>
+        <YouTubePlayer videoId={ID} title="Um" mode="facade" />
+        <YouTubePlayer videoId="ZZZZZZZZZZZ" title="Dois" mode="facade" />
+      </>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reproduzir Um' }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reproduzir Dois' }));
+    });
+    view.rerender(<YouTubePlayer videoId="ZZZZZZZZZZZ" title="Dois" mode="facade" />);
+    expect(frames()).toHaveLength(1);
+    expect(frames()[0]?.getAttribute('src')).toContain('ZZZZZZZZZZZ');
+  });
+
+  it('a facade that lost the slot forgets its local error state', async () => {
+    installFakeYT();
+    render(
+      <>
+        <YouTubePlayer videoId={ID} title="Um" mode="facade" />
+        <YouTubePlayer videoId="ZZZZZZZZZZZ" title="Dois" mode="facade" />
+      </>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reproduzir Um' }));
+    });
+    await loadFrame(document.body);
+    await fireError(100);
+    expect(screen.getByText(SENTENCE)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reproduzir Dois' }));
+    });
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reproduzir Um' })).toBeTruthy();
+  });
+
+  it('two players mounting in one tick append ONE script element and attach two controllers', async () => {
+    // The script is owned by the test: appended nowhere, so only the loader's own call count matters.
+    const append = vi
+      .spyOn(document.head, 'appendChild')
+      .mockImplementation(<T extends Node>(node: T): T => node);
+    const view = render(
+      <>
+        <YouTubePlayer videoId={ID} title="Um" />
+        <YouTubePlayer videoId="ZZZZZZZZZZZ" title="Dois" />
+      </>,
+    );
+    const both = [...frames()];
+    expect(both).toHaveLength(2);
+    await act(async () => {
+      for (const frame of both) fireEvent.load(frame);
+    });
+    const scripts = append.mock.calls.filter(([node]) => node instanceof HTMLScriptElement);
+    expect(scripts).toHaveLength(1);
+    const script = scripts[0]?.[0] as HTMLScriptElement | undefined;
+    expect(script?.src).toBe('https://www.youtube.com/iframe_api');
+    expect(players).toHaveLength(0);
+    installFakeYT();
+    await act(async () => {
+      w.onYouTubeIframeAPIReady?.();
+    });
+    expect(players).toHaveLength(2);
+    view.unmount();
+  });
+
+  it('reduced motion: no transition class on the facade swap lacks its motion-reduce guard', () => {
+    const { container } = render(<YouTubePlayer videoId={ID} title="x" mode="facade" />);
+    const animated = container.querySelectorAll('[class*="transition"]');
+    expect(animated.length).toBeGreaterThan(0);
+    for (const node of animated) {
+      expect(node.className).toContain('motion-reduce:transition-none');
+    }
+  });
+});
+
+describe('YouTubePlayer: titles, encodings and the empty id (task 3)', () => {
+  const TRICKY = 'Ele disse "oi" <b>negrito</b> 🎉 é fim';
+
+  it('a title with a quote, markup, an emoji and a combining mark is read back unchanged from the frame title and the facade name', async () => {
+    const embed = render(<YouTubePlayer videoId={ID} title={TRICKY} />);
+    expect(embed.container.querySelector('iframe')?.getAttribute('title')).toBe(TRICKY);
+    expect(embed.container.querySelector('b')).toBeNull();
+    embed.unmount();
+
+    const facade = render(<YouTubePlayer videoId={ID} title={TRICKY} mode="facade" />);
+    expect(screen.getByRole('button').getAttribute('aria-label')).toBe(`Reproduzir ${TRICKY}`);
+    expect(facade.container.querySelector('b')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+    expect(facade.container.querySelector('iframe')?.getAttribute('title')).toBe(TRICKY);
+    expect(facade.container.querySelector('b')).toBeNull();
+  });
+
+  it('an empty or whitespace title never leaves the frame untitled', () => {
+    for (const blank of ['', '   ']) {
+      const { container, unmount } = render(<YouTubePlayer videoId={ID} title={blank} />);
+      expect(container.querySelector('iframe')?.getAttribute('title')).toBe('Reproduzir Short');
+      unmount();
+    }
+  });
+
+  it('a facade with an id that fails the rule draws the dark fill and, after a tap, no frame', async () => {
+    const { container } = render(<YouTubePlayer videoId="  " title="x" mode="facade" />);
+    expect(container.querySelector('img')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+    expect(frames()).toHaveLength(0);
+  });
+});
