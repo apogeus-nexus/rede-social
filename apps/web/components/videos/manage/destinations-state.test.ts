@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addTarget,
   type DestinationTarget,
+  destinationsStateFromView,
   emptyDestinations,
   gatedKinds,
   hasAnyDestination,
@@ -132,5 +133,61 @@ describe('gatedKinds', () => {
     state = addTarget(state, 'lesson', target('a', { gated: true }));
     expect(gatedKinds(removeTarget(state, 'lesson', 'a'))).toEqual([]);
     expect(gatedKinds(setKindEnabled(state, 'lesson', false))).toEqual([]);
+  });
+});
+
+describe('destinationsStateFromView (12.12-12: the edit screen seeds the SAME state from what the server saved)', () => {
+  const view = {
+    section: false,
+    items: [
+      { kind: 'lesson' as const, id: 'l1', title: 'Aula 1', context: 'Curso A', gated: true },
+      { kind: 'lesson' as const, id: 'l2', title: 'Aula 2', gated: false },
+      {
+        kind: 'event' as const,
+        id: 'e1',
+        title: 'Encontro',
+        startsAt: '2026-12-21T15:00:00.000Z',
+        gated: false,
+        hasVideo: true as const,
+      },
+    ],
+  };
+
+  it('keeps the Section flag, switches on only the kinds that have rows and keeps the API order', () => {
+    const state = destinationsStateFromView(view);
+    expect(state.section).toBe(false);
+    expect(state.enabled).toEqual({ lesson: true, live: false, event: true });
+    expect(state.targets.lesson.map((item) => item.id)).toEqual(['l1', 'l2']);
+    expect(state.targets.live).toEqual([]);
+    expect(state.targets.event.map((item) => item.id)).toEqual(['e1']);
+  });
+
+  it('labels a lesson "Curso › Aula" and a live or an event "Título · data", carrying gated and hasVideo', () => {
+    const state = destinationsStateFromView(view);
+    expect(state.targets.lesson[0]).toMatchObject({ label: 'Curso A › Aula 1', gated: true });
+    expect(state.targets.lesson[1]?.label).toBe('Aula 2');
+    expect(state.targets.event[0]).toMatchObject({
+      label: expect.stringMatching(/^Encontro · \d{2}\/\d{2}\/2026$/),
+      hasVideo: true,
+    });
+  });
+
+  it('round-trips through the body: what the server said is what a save would send', () => {
+    expect(toDestinationsBody(destinationsStateFromView(view))).toEqual({
+      section: false,
+      lessons: ['l1', 'l2'],
+      lives: [],
+      events: ['e1'],
+    });
+  });
+
+  it('feeds the gated notices from the loaded rows', () => {
+    expect(gatedKinds(destinationsStateFromView(view))).toEqual(['lesson']);
+  });
+
+  it('an empty answer is a Section-only state with nothing switched on', () => {
+    const state = destinationsStateFromView({ section: true, items: [] });
+    expect(state).toEqual(emptyDestinations(true));
+    expect(hasAnyDestination(state)).toBe(true);
   });
 });

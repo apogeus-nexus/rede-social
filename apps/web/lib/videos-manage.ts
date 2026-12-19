@@ -1,7 +1,14 @@
 import {
+  type DestinationsView,
+  destinationsViewSchema,
   type ImportVideoBody,
+  type ManageVideoDetail,
   type ManageVideoList,
+  manageVideoDetailSchema,
   manageVideoListSchema,
+  type PatchVideoBody,
+  type RecheckResult,
+  type SetDestinationsBody,
   type TargetOptions,
   targetOptionsSchema,
   type YoutubeLinkRead,
@@ -199,6 +206,48 @@ export async function loadManageVideosPage(
   }
   if (path) redirect(path);
   return page;
+}
+
+// ── Plan 12 Task 2: the edit screen's requests (RED-PHASE STUBS: inert, replaced in full by the GREEN commit) ──────
+
+export type ManageVideoLoad = { status: 'ok'; video: ManageVideoDetail } | { status: 'not_found' };
+export type DestinationsLoad = { status: 'ok'; view: DestinationsView } | { status: 'not_found' };
+export type SaveDestinationsResult =
+  | { ok: true; view: DestinationsView }
+  | { ok: false; code: VideoRefusal };
+export type PatchVideoResult =
+  | { ok: true; video: ManageVideoDetail }
+  | { ok: false; code: VideoRefusal };
+export type RecheckVideoResult =
+  | { ok: true; status: RecheckResult['status'] }
+  | { ok: false; code: VideoRefusal };
+
+export async function getManageVideo(_id: string): Promise<ManageVideoLoad> {
+  return { status: 'not_found' };
+}
+export async function getManageDestinations(_id: string): Promise<DestinationsLoad> {
+  return { status: 'not_found' };
+}
+export async function loadManageVideo(_id: string): Promise<ManageVideoLoad> {
+  return { status: 'not_found' };
+}
+export async function loadManageDestinations(_id: string): Promise<DestinationsLoad> {
+  return { status: 'not_found' };
+}
+export async function putDestinationsRequest(
+  _id: string,
+  _body: SetDestinationsBody,
+): Promise<SaveDestinationsResult> {
+  return { ok: false, code: 'generic' };
+}
+export async function patchVideoRequest(
+  _id: string,
+  _body: PatchVideoBody,
+): Promise<PatchVideoResult> {
+  return { ok: false, code: 'generic' };
+}
+export async function recheckVideoRequest(_id: string): Promise<RecheckVideoResult> {
+  return { ok: false, code: 'generic' };
 }
 
 /**

@@ -3,12 +3,19 @@ import { apiFetch } from '@/lib/api';
 import { ApiClientError } from '@/lib/bootstrap';
 import {
   callStaff,
+  getManageDestinations,
+  getManageVideo,
   getManageVideosPage,
   getTargets,
   importLongVideoRequest,
+  loadManageDestinations,
+  loadManageVideo,
   loadManageVideosPage,
+  patchVideoRequest,
   publishShortRequest,
+  putDestinationsRequest,
   readYouTubeLinkRequest,
+  recheckVideoRequest,
 } from './videos-manage';
 
 /**
@@ -257,5 +264,150 @@ describe('loadManageVideosPage (12.12-12)', () => {
   it('answers the page on success', async () => {
     mocked.mockResolvedValue(json(200, { items: [ROW], nextCursor: null }));
     expect(await loadManageVideosPage({})).toMatchObject({ items: [{ id: UUID }] });
+  });
+});
+
+const DETAIL = { ...ROW, description: 'texto', linkRows: [{ kind: 'lesson', targetId: UUID }] };
+const VIEW = {
+  section: true,
+  featured: false,
+  items: [
+    { kind: 'lesson', id: UUID, title: 'Aula 1', context: 'Curso A', gated: true, hasVideo: true },
+    {
+      kind: 'event',
+      id: UUID,
+      title: 'Encontro',
+      startsAt: '2026-12-21T15:00:00.000Z',
+      gated: false,
+    },
+  ],
+};
+const PUT_BODY = { section: true, lessons: [UUID], lives: [], events: [], featured: false };
+
+describe('getManageVideo and getManageDestinations (12.12-12 task 2)', () => {
+  it('reads one video from /v1/videos/manage/{id} and parses the detail', async () => {
+    mocked.mockResolvedValue(json(200, DETAIL));
+    expect(await getManageVideo(UUID)).toEqual({ status: 'ok', video: DETAIL });
+    expect(mocked.mock.calls[0]?.[0]).toBe(`/v1/videos/manage/${UUID}`);
+  });
+
+  it('reads the labelled destinations with their gated and hasVideo facts', async () => {
+    mocked.mockResolvedValue(json(200, VIEW));
+    const out = await getManageDestinations(UUID);
+    expect(out).toEqual({ status: 'ok', view: VIEW });
+    expect(mocked.mock.calls[0]?.[0]).toBe(`/v1/videos/manage/${UUID}/destinations`);
+  });
+
+  it('answers not_found for a 404 on both reads', async () => {
+    mocked.mockResolvedValue(refusal(404, 'NOT_FOUND'));
+    expect(await getManageVideo(UUID)).toEqual({ status: 'not_found' });
+    expect(await getManageDestinations(UUID)).toEqual({ status: 'not_found' });
+  });
+
+  it('throws an ApiClientError for any other failure and a parse error for a wrong shape', async () => {
+    mocked.mockResolvedValueOnce(refusal(500, 'BOOM'));
+    await expect(getManageVideo(UUID)).rejects.toMatchObject({ status: 500 });
+    mocked.mockResolvedValueOnce(json(200, { nope: true }));
+    await expect(getManageDestinations(UUID)).rejects.toBeTruthy();
+  });
+});
+
+describe('loadManageVideo and loadManageDestinations (12.12-12 task 2)', () => {
+  it('answers the loads, navigates for a known refusal and rethrows anything else after a shape-only log', async () => {
+    mocked.mockResolvedValueOnce(json(200, DETAIL));
+    expect(await loadManageVideo(UUID)).toMatchObject({ status: 'ok' });
+    mocked.mockResolvedValueOnce(refusal(404, 'NOT_FOUND'));
+    expect(await loadManageDestinations(UUID)).toEqual({ status: 'not_found' });
+    mocked.mockResolvedValueOnce(refusal(401, 'UNAUTHORIZED'));
+    await expect(loadManageVideo(UUID)).rejects.toThrow('redirect:/entrar');
+    mocked.mockResolvedValueOnce(refusal(500, 'BOOM'));
+    await expect(loadManageDestinations(UUID)).rejects.toMatchObject({ status: 500 });
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).toContain('videos.manage.read_failed');
+    expect(logged).not.toContain(UUID);
+  });
+});
+
+describe('putDestinationsRequest (12.12-12 task 2)', () => {
+  it('PUTs the body as given and answers the server view on 200', async () => {
+    mocked.mockResolvedValue(json(200, VIEW));
+    expect(await putDestinationsRequest(UUID, PUT_BODY)).toEqual({ ok: true, view: VIEW });
+    const [path, init] = mocked.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe(`/v1/videos/manage/${UUID}/destinations`);
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(String(init.body))).toEqual(PUT_BODY);
+  });
+
+  it.each([
+    [400, 'no_destination'],
+    [400, 'unknown_target'],
+    [409, 'short_uses_post'],
+  ])('maps %s %s to its closed code', async (status, word) => {
+    mocked.mockResolvedValue(refusal(status, 'X', { videos: word }));
+    expect(await putDestinationsRequest(UUID, PUT_BODY)).toEqual({ ok: false, code: word });
+  });
+
+  it('maps 403, 404 and 429 and surfaces a 401', async () => {
+    mocked.mockResolvedValueOnce(refusal(403, 'FORBIDDEN'));
+    expect(await putDestinationsRequest(UUID, PUT_BODY)).toEqual({ ok: false, code: 'forbidden' });
+    mocked.mockResolvedValueOnce(refusal(404, 'NOT_FOUND'));
+    expect(await putDestinationsRequest(UUID, PUT_BODY)).toEqual({ ok: false, code: 'not_found' });
+    mocked.mockResolvedValueOnce(refusal(429, 'RATE_LIMITED'));
+    expect(await putDestinationsRequest(UUID, PUT_BODY)).toEqual({
+      ok: false,
+      code: 'rate_limited',
+    });
+    mocked.mockResolvedValueOnce(refusal(401, 'UNAUTHORIZED'));
+    await expect(putDestinationsRequest(UUID, PUT_BODY)).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe('patchVideoRequest (12.12-12 task 2)', () => {
+  it('PATCHes exactly the body it is given and answers the detail on 200', async () => {
+    mocked.mockResolvedValue(json(200, DETAIL));
+    const out = await patchVideoRequest(UUID, { title: 'Novo', description: '' });
+    expect(out).toEqual({ ok: true, video: DETAIL });
+    const [path, init] = mocked.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe(`/v1/videos/manage/${UUID}`);
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(String(init.body))).toEqual({ title: 'Novo', description: '' });
+  });
+
+  it('maps 400 details.videos, 403, 404, 409 and 429 to closed results and never throws for them', async () => {
+    const body = { title: 'Novo' };
+    mocked.mockResolvedValueOnce(refusal(400, 'X', { videos: 'too_long' }));
+    expect(await patchVideoRequest(UUID, body)).toEqual({ ok: false, code: 'generic' });
+    mocked.mockResolvedValueOnce(refusal(403, 'FORBIDDEN'));
+    expect(await patchVideoRequest(UUID, body)).toEqual({ ok: false, code: 'forbidden' });
+    mocked.mockResolvedValueOnce(refusal(404, 'NOT_FOUND'));
+    expect(await patchVideoRequest(UUID, body)).toEqual({ ok: false, code: 'not_found' });
+    mocked.mockResolvedValueOnce(refusal(409, 'CONFLICT', { videos: 'short_uses_post' }));
+    expect(await patchVideoRequest(UUID, body)).toEqual({ ok: false, code: 'short_uses_post' });
+    mocked.mockResolvedValueOnce(refusal(429, 'RATE_LIMITED'));
+    expect(await patchVideoRequest(UUID, body)).toEqual({ ok: false, code: 'rate_limited' });
+  });
+});
+
+describe('recheckVideoRequest (12.12-12 task 2)', () => {
+  it('POSTs with no body to /recheck and answers the server verdict', async () => {
+    for (const status of ['ok', 'still_unavailable', 'could_not_read', 'unchanged']) {
+      mocked.mockResolvedValueOnce(json(200, { status }));
+      expect(await recheckVideoRequest(UUID)).toEqual({ ok: true, status });
+    }
+    const [path, init] = mocked.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe(`/v1/videos/manage/${UUID}/recheck`);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBeUndefined();
+  });
+
+  it('maps 404, 403 and 429 and answers generic for a wrong shape', async () => {
+    mocked.mockResolvedValueOnce(refusal(404, 'NOT_FOUND'));
+    expect(await recheckVideoRequest(UUID)).toEqual({ ok: false, code: 'not_found' });
+    mocked.mockResolvedValueOnce(refusal(403, 'FORBIDDEN'));
+    expect(await recheckVideoRequest(UUID)).toEqual({ ok: false, code: 'forbidden' });
+    mocked.mockResolvedValueOnce(refusal(429, 'RATE_LIMITED'));
+    expect(await recheckVideoRequest(UUID)).toEqual({ ok: false, code: 'rate_limited' });
+    mocked.mockResolvedValueOnce(json(200, { status: 'weird' }));
+    expect(await recheckVideoRequest(UUID)).toEqual({ ok: false, code: 'generic' });
   });
 });

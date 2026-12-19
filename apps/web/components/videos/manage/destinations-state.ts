@@ -105,3 +105,22 @@ export function gatedKinds(state: DestinationsState): DestinationKind[] {
     (kind) => state.enabled[kind] && state.targets[kind].some((item) => item.gated),
   );
 }
+
+/** What the API answers for a video's destinations (`GET`/`PUT /v1/videos/manage/{id}/destinations`). */
+export interface DestinationsViewInput {
+  section: boolean;
+  items: ReadonlyArray<{
+    kind: DestinationKind;
+    id: string;
+    title: string;
+    context?: string;
+    startsAt?: string;
+    gated: boolean;
+    hasVideo?: true;
+  }>;
+}
+
+/** RED-PHASE STUB (plan 12): inert, replaced in full by the GREEN commit. */
+export function destinationsStateFromView(_view: DestinationsViewInput): DestinationsState {
+  return emptyDestinations(false);
+}
