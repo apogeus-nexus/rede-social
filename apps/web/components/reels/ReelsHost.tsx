@@ -25,6 +25,8 @@ import {
   ReelsPager,
   type ReelsPagerItem,
   type ReelsPagerSlots,
+  type ReelsShortGeometry,
+  type ReelsShortStage,
   ReelsStage,
 } from '@rede-social/module-reels/ui';
 import { Button, cn, EmptyState, IconButton, useMediaQuery, useToast } from '@rede-social/ui';
@@ -63,6 +65,7 @@ import type { HostedReelView, ReelView } from '@/lib/reels';
 import { type ReelBinder, ReelOverlay, type ReelOverlayLabels } from './ReelOverlay';
 import { ReelVideo, type ReelVideoController } from './ReelVideo';
 import { ShortReelStage } from './ShortReelStage';
+import { SHORT_REEL, shortReelClearance, shortReelGeometry } from './short-reel-layout';
 
 /**
  * The Reels host (05.3-08) — THE composition point of the phase: the pager, the lanes, the video
@@ -484,6 +487,11 @@ export function ReelsHost({
   const [, setTokenVersion] = useState(0);
 
   const blockedCurrent = currentId !== null && blocked[currentId] === true;
+  /**
+   * 12.12-15 (D-1002): the current page is a YouTube Short. Its player is YouTube's, so the host draws
+   * no pause, badge, spinner or sound for it and its tap, double tap and hold do nothing.
+   */
+  const currentIsShort = items[index]?.kind === 'short';
   const failedCurrent = currentId !== null && failed[currentId] === true;
 
   /** The latest render, for callbacks that must not change identity (they reach the pager). */
@@ -501,6 +509,7 @@ export function ReelsHost({
     otherPaused: documentHidden || commentsPause || holding,
     blockedCurrent,
     failed,
+    currentIsShort,
   });
   latest.current = {
     laneStates,
@@ -516,6 +525,7 @@ export function ReelsHost({
     otherPaused: documentHidden || commentsPause || holding,
     blockedCurrent,
     failed,
+    currentIsShort,
   };
 
   /* ── Controllers (ReelVideo) ──────────────────────────────────────────────────────────────── */
@@ -799,6 +809,7 @@ export function ReelsHost({
 
   /** A press held still on the video (the story viewer's hold): paused on that frame, no badge. */
   const onHoldStart = useCallback(() => {
+    if (latest.current.currentIsShort) return;
     holdingRef.current = true;
     setHolding(true);
   }, []);
@@ -834,7 +845,7 @@ export function ReelsHost({
   const onTogglePause = useCallback(() => {
     const state = latest.current;
     const postId = state.currentId;
-    if (postId === null) return;
+    if (postId === null || state.currentIsShort) return;
     pendingResume.current = null;
     if (state.viewerPaused || state.blockedCurrent) {
       setBlocked((record) => without(record, postId));
@@ -856,6 +867,7 @@ export function ReelsHost({
    * choice at its next play. The choice is the visit's, every video's (`video-sound`).
    */
   const toggleSound = useCallback(() => {
+    if (latest.current.currentIsShort) return;
     setVideoSoundWanted(!videoSoundAudible());
   }, []);
 
@@ -867,7 +879,7 @@ export function ReelsHost({
   }, []);
   const onDoubleTap = useCallback(() => {
     const postId = latest.current.currentId;
-    if (postId !== null) binders.current.get(postId)?.likeOnly();
+    if (postId !== null && !latest.current.currentIsShort) binders.current.get(postId)?.likeOnly();
   }, []);
 
   /* ── Comments and share (UI-D-90, UI-D-91) ────────────────────────────────────────────────── */
@@ -1092,7 +1104,13 @@ export function ReelsHost({
 
   const views = useMemo(() => new Map(items.map((view) => [view.id, view])), [items]);
   const pagerItems = useMemo<ReelsPagerItem[]>(
-    () => items.map((view) => ({ id: view.id, authorName: view.author.displayName })),
+    () =>
+      items.map((view) => ({
+        id: view.id,
+        authorName: view.author.displayName,
+        // 12.12-15: only a Short is marked; a hosted item keeps the shape it always had.
+        ...(view.kind === 'short' ? { kind: 'short' as const } : {}),
+      })),
     [items],
   );
 
@@ -1174,6 +1192,8 @@ export function ReelsHost({
         // one like engine drives the rail there and the double tap alike.
         desktopRail={desktop ? state.slots.rail : null}
         desktopInfo={desktop ? state.slots.info : null}
+        // 12.12-15 — a Short's bar under its player box (the pager's slot); a hosted page has none.
+        bar={state.slots.bar ?? null}
       />
     );
   };
@@ -1189,6 +1209,36 @@ export function ReelsHost({
       panelId={PANEL_ID}
     />
   ) : null;
+
+  /**
+   * 12.12-15 — a Short's box and bar, from the frame's numbers. The pager measures the strip and the
+   * room under the page; a measured value only ever GROWS the frame's own (a notch, a home bar), so a
+   * browser with no safe area gets exactly the approved geometry.
+   */
+  const shortVariant = overlay ? 'overlay' : 'tab';
+  const shortLayout = (size: ReelsShortStage): ReelsShortGeometry =>
+    shortReelGeometry(
+      {
+        ...size,
+        stripPx: size.stripPx ? Math.max(size.stripPx, SHORT_REEL.stripPx) : undefined,
+        clearancePx: size.clearancePx
+          ? Math.max(size.clearancePx, shortReelClearance(shortVariant, size.desktop))
+          : undefined,
+      },
+      shortVariant,
+    );
+  /** The lane row of a Short page: in the strip above its box, never over the player. */
+  const topShort = (where: 'strip' | 'side'): ReactNode =>
+    multiLane ? (
+      <ReelsLanes
+        lanes={laneList}
+        activeKey={activeLane}
+        onSelect={selectLane}
+        label={labels.lanesLabel}
+        panelId={PANEL_ID}
+        placement={where}
+      />
+    ) : null;
 
   const soundButton = (
     <IconButton
@@ -1221,6 +1271,8 @@ export function ReelsHost({
       data-reels-back=""
       className={cn(
         'absolute top-[calc(var(--safe-top)+8px)] right-4 z-[5] bg-black/35 text-white hover:bg-black/50 active:bg-black/60 focus-visible:ring-white focus-visible:ring-offset-0',
+        // 12.12-15: over a Short the arrow shrinks into the 52 px strip above the player box.
+        currentIsShort && 'top-[var(--safe-top)] size-8',
         // 2026-10-23 — from md it sits on the stage's ground, in the member's theme.
         'md:top-4 md:bg-bg-tertiary md:text-text md:hover:bg-[color-mix(in_oklch,var(--theme-bg-tertiary),var(--theme-text)_8%)] md:focus-visible:ring-brand md:focus-visible:ring-offset-2',
       )}
@@ -1320,9 +1372,14 @@ export function ReelsHost({
             {soundButton}
           </>
         }
-        paused={viewerPaused || blockedCurrent}
-        showPlayBadge={(viewerPaused || blockedCurrent) && !failedCurrent}
-        showSpinner={spinner && !effectivePaused && !blockedCurrent && !failedCurrent}
+        // A Short's player is YouTube's: none of the hosted chrome is drawn for it (D-1002).
+        paused={!currentIsShort && (viewerPaused || blockedCurrent)}
+        showPlayBadge={!currentIsShort && (viewerPaused || blockedCurrent) && !failedCurrent}
+        showSpinner={
+          !currentIsShort && spinner && !effectivePaused && !blockedCurrent && !failedCurrent
+        }
+        shortLayout={shortLayout}
+        topShort={topShort}
         onTogglePause={onTogglePause}
         onDoubleTap={onDoubleTap}
         onHoldStart={onHoldStart}

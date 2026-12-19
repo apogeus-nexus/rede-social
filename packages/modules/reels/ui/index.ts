@@ -17,6 +17,8 @@ export {
   type ReelsPagerLabels,
   type ReelsPagerProps,
   type ReelsPagerSlots,
+  type ReelsShortGeometry,
+  type ReelsShortStage,
 } from './ReelsPager';
 export {
   ReelsFrame,

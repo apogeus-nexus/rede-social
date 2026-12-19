@@ -43,6 +43,12 @@ import { useReelsBottomClearance } from './ReelsStage';
  * comment, the share's own name under share (`aria-hidden`, the disc already carries it). The host
  * passes a `like` built for a disc (the feed's `LikeButton tone="disc"`). `"over"` (the default) is
  * the phone's rail over the video, unchanged.
+ *
+ * **In the bar under a Short's player** (`placement="bar"`, 12.12-15, D-1002, UI-D-1028): the same
+ * controls as ONE horizontal row, each count beside its glyph, drawn into the caption block's
+ * `trailing`. It is a plain flow element, not positioned and with no pointer stoppers: nothing is
+ * layered over the player, and a swipe that starts on the row still pages. No author link here (the
+ * caption row beside it carries the author). The host's `like` is the over-media heart at 24 px.
  */
 export type ReelRailProps = {
   author: {
@@ -69,7 +75,7 @@ export type ReelRailProps = {
   /** Absent → no share control at all (T-04-51). */
   onShare?: () => void;
   /** 2026-10-23: `"side"`, the desktop rail beside the player; `"over"` (default), over the video. */
-  placement?: 'over' | 'side';
+  placement?: 'over' | 'side' | 'bar';
 };
 
 /** The story caption's shipped text shadow, so white ink stays legible over a bright frame. */
@@ -88,6 +94,8 @@ const GLYPH = 28;
 const SIDE_DISC =
   'size-12 bg-bg-tertiary text-text hover:bg-[color-mix(in_oklch,var(--theme-bg-tertiary),var(--theme-text)_8%)] active:bg-[color-mix(in_oklch,var(--theme-bg-tertiary),var(--theme-text)_14%)]';
 const SIDE_GLYPH = 22;
+/** 12.12-15 — the glyph of the actions in the bar under a Short's player. */
+const BAR_GLYPH = 24;
 
 function stopPointer(event: ReactPointerEvent) {
   event.stopPropagation();
@@ -125,6 +133,19 @@ function SideCount({ which, value }: { which: 'like' | 'comment'; value: string 
   );
 }
 
+/** The number beside a glyph in the bar: empty at zero, never announced. */
+function BarCount({ which, value }: { which: 'like' | 'comment'; value: string | null }) {
+  return (
+    <span
+      aria-hidden
+      data-reel-count={which}
+      className="min-w-4 pr-1 text-xs leading-5 font-bold text-white tabular-nums"
+    >
+      {value ?? ''}
+    </span>
+  );
+}
+
 export function ReelRail({
   author,
   like,
@@ -139,6 +160,39 @@ export function ReelRail({
   const clearance = useReelsBottomClearance();
   // 11.1-15: nothing to draw when the viewer may do none of the three (the hooks above ran already).
   if (!like && !onComment && !onShare) return null;
+  if (placement === 'bar') {
+    return (
+      <div data-reel-rail="bar" className="flex shrink-0 items-center gap-1">
+        {like ? (
+          <div className="flex items-center">
+            {like}
+            <BarCount which="like" value={likeCount} />
+          </div>
+        ) : null}
+        {onComment ? (
+          <div className="flex items-center">
+            <IconButton
+              icon={MessageCircle}
+              size={BAR_GLYPH}
+              label={commentLabel}
+              onClick={onComment}
+              className={OVER_MEDIA_BUTTON}
+            />
+            <BarCount which="comment" value={commentCount} />
+          </div>
+        ) : null}
+        {onShare ? (
+          <IconButton
+            icon={Send}
+            size={BAR_GLYPH}
+            label={shareLabel}
+            onClick={onShare}
+            className={OVER_MEDIA_BUTTON}
+          />
+        ) : null}
+      </div>
+    );
+  }
   if (placement === 'side') {
     return (
       <div

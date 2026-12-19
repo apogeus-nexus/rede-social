@@ -10,7 +10,7 @@ import {
   useOptimisticLike,
 } from '@rede-social/module-feed/ui';
 import { compactCount, ReelCaption, ReelRail } from '@rede-social/module-reels/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReelView } from '@/lib/reels';
 import { announcedCount } from '@/lib/reels-count';
@@ -65,6 +65,14 @@ import { announcedCount } from '@/lib/reels-count';
  * stage's bottom left (`desktopInfo`) while there is room, and stays over the video otherwise. They
  * are PORTALS rendered by this page, so its one like engine drives the rail there, the double tap
  * and the count alike, and its caption keeps one expanded state. The phone renders as before.
+ *
+ * **A Short** (12.12-15, VID-27; D-1002, UI-D-1028): its YouTube player takes nothing in front of it,
+ * so the page's overlay is never drawn in place. Under the player box (phone, or a desktop without
+ * room beside it) the author, the caption and the three actions are ONE bar, portalled into the
+ * pager's `bar` slot; beside it, the same desktop blocks a hosted page has. With no slot yet (the
+ * stage is not measured, or a neighbour) nothing is drawn. A Short registers no double-tap binder:
+ * the heart in the bar is the only like path, through the same optimistic engine and the same
+ * refusal toast.
  */
 
 export type ReelOverlayLabels = {
@@ -100,6 +108,8 @@ export type ReelOverlayProps = {
   desktopRail?: HTMLElement | null;
   /** 2026-10-23: the pager's slot at the stage's bottom left, while there is room; else none. */
   desktopInfo?: HTMLElement | null;
+  /** 12.12-15: a Short page's bar under its player box (`slots.bar`); `null` until it is drawn. */
+  bar?: HTMLElement | null;
 };
 
 export function ReelOverlay({
@@ -115,7 +125,9 @@ export function ReelOverlay({
   bind,
   desktopRail = null,
   desktopInfo = null,
+  bar = null,
 }: ReelOverlayProps) {
+  const isShort = view.kind === 'short';
   // The refusal envelope becomes a rejection — the one signal the engine reverts on (the card's rule).
   const toggleRequest = useCallback(
     async (nextLiked: boolean): Promise<LikeState> => {
@@ -154,6 +166,8 @@ export function ReelOverlay({
   toggleRef.current = toggle;
 
   useEffect(() => {
+    // 12.12-15: a Short has no double tap (its player is YouTube's), so it registers no binder.
+    if (isShort) return;
     bind(view.id, {
       likeOnly: () => {
         // 11.1-15: without the `like` fact the double tap does nothing (no request, no heart).
@@ -165,16 +179,17 @@ export function ReelOverlay({
       },
     });
     return () => bind(view.id, null);
-  }, [bind, view.id]);
+  }, [bind, view.id, isShort]);
 
   const shareUrl = view.shareUrl;
   const authorName = view.author.displayName;
   /** The host already merged this visit's sheet deltas into `view` (CR-01). */
   const commentCount = Math.max(0, view.commentCount);
 
-  const caption = (placement: 'over' | 'side') => (
+  const caption = (placement: 'over' | 'side' | 'bar', trailing?: ReactNode) => (
     <ReelCaption
       placement={placement}
+      trailing={trailing}
       author={{
         name: authorName,
         href: view.author.profileHref,
@@ -193,7 +208,7 @@ export function ReelOverlay({
     </ReelCaption>
   );
 
-  const rail = (placement: 'over' | 'side') => (
+  const rail = (placement: 'over' | 'side' | 'bar') => (
     <ReelRail
       placement={placement}
       author={{
@@ -207,7 +222,7 @@ export function ReelOverlay({
         canLike ? (
           <LikeButton
             tone={placement === 'side' ? 'disc' : 'overMedia'}
-            glyphSize={placement === 'side' ? 22 : 28}
+            glyphSize={placement === 'side' ? 22 : placement === 'bar' ? 24 : 28}
             liked={state.liked}
             countLabel={announcedCount(state.likeCount, labels.likes, locale)}
             likeLabel={labels.like}
@@ -225,6 +240,19 @@ export function ReelOverlay({
       onShare={canShare && shareUrl ? () => onShare({ postId: view.id, url: shareUrl }) : undefined}
     />
   );
+
+  if (isShort) {
+    // D-1002: never a layer over the player. Under the box (phone, or a desktop without room) the
+    // author, the caption and the actions are ONE bar; beside it they are the hosted page's own
+    // desktop blocks. With no slot yet (before the stage is measured, a neighbour) nothing is drawn.
+    return (
+      <>
+        {bar ? createPortal(caption('bar', rail('bar')), bar) : null}
+        {desktopInfo ? createPortal(caption('side'), desktopInfo) : null}
+        {desktopRail && hasRail ? createPortal(rail('side'), desktopRail) : null}
+      </>
+    );
+  }
 
   return (
     <>

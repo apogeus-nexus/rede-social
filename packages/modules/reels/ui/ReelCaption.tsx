@@ -60,6 +60,15 @@ import { useReelsBottomClearance } from './ReelsStage';
  * (a window too narrow for that slot, or the comments panel open) the block shows the author's
  * photo beside the name too, since the rail beside the player carries none; the phone's block is
  * unchanged.
+ *
+ * **In the bar under a Short's player** (`placement="bar"`, 12.12-15, D-1002, UI-D-1028): a Short's
+ * YouTube player takes no overlay, so its author, caption and actions live in a strip UNDER the box.
+ * One 44 px row holds the author's photo and name and, at the right, the host's actions
+ * (`trailing`); under it the caption, two lines, with the shipped "… mais" and "menos" (expanded it
+ * scrolls inside an 80 px box, so the bar grows to its 132 px ceiling and never further). The block
+ * is a plain flow element: no position, no veil, no pointer stoppers (a swipe that starts in the bar
+ * pages, as the frame draws it), and no community chip or Instagram line (the strip is the author,
+ * the caption and the actions).
  */
 export type ReelCaptionProps = {
   /**
@@ -82,7 +91,9 @@ export type ReelCaptionProps = {
   expanded: boolean;
   onExpandedChange(next: boolean): void;
   /** 2026-10-23: `"side"`, the desktop block beside the player; `"over"` (default), over the video. */
-  placement?: 'over' | 'side';
+  placement?: 'over' | 'side' | 'bar';
+  /** 12.12-15: the actions the bar draws at the right of the author's row (`placement="bar"` only). */
+  trailing?: ReactNode;
 };
 
 /** The story caption's shipped text shadow, so white ink stays legible over a bright frame. */
@@ -121,6 +132,7 @@ export function ReelCaption({
   expanded,
   onExpandedChange,
   placement = 'over',
+  trailing,
 }: ReelCaptionProps) {
   const textRef = useRef<HTMLParagraphElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -148,6 +160,71 @@ export function ReelCaption({
     if (!expanded && !overflowing) return;
     onExpandedChange(!expanded);
   };
+
+  if (placement === 'bar') {
+    return (
+      <div data-reel-caption="bar" className="flex flex-col px-4 py-1 text-white">
+        <div data-reel-bar-row className="flex h-11 min-w-0 items-center gap-3">
+          {author.avatarUrl !== undefined ? (
+            <span aria-hidden className="shrink-0">
+              <Avatar src={author.avatarUrl} alt="" size="sm" />
+            </span>
+          ) : null}
+          <a
+            href={author.href}
+            className={cn('block min-w-0 flex-1 truncate text-sm font-bold text-white', RING)}
+          >
+            {author.name}
+          </a>
+          {trailing}
+        </div>
+
+        {withText ? (
+          <div className="relative">
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: a pointer shortcut; "mais"/"menos" are the keyboard path. */}
+            <p
+              ref={textRef}
+              data-reel-caption-text
+              onClick={onTextClick}
+              className={cn(
+                'whitespace-pre-wrap break-words text-sm leading-5 font-normal text-white',
+                '[&_a]:font-bold [&_a]:text-white [&_a]:underline',
+                expanded ? 'max-h-20 overflow-y-auto overscroll-contain' : 'line-clamp-2',
+              )}
+            >
+              {children}
+              {expanded ? (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    aria-expanded="true"
+                    onClick={() => onExpandedChange(false)}
+                    className={TOGGLE}
+                  >
+                    {lessLabel}
+                  </button>
+                </>
+              ) : null}
+            </p>
+            {!expanded && overflowing ? (
+              <button
+                type="button"
+                aria-expanded="false"
+                onClick={() => onExpandedChange(true)}
+                className={cn(
+                  'absolute right-0 bottom-0 bg-gradient-to-r from-transparent to-black to-30% pl-6',
+                  TOGGLE,
+                )}
+              >
+                {moreLabel}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 
   if (placement === 'side') {
     return (

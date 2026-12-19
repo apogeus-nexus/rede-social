@@ -1073,7 +1073,8 @@ describe('ReelsPager — a Short page: nothing in front of the player (D-1002, T
   });
 
   it('the media box carries the approved geometry, one box per Short page, and no handler of the app on it or below it', () => {
-    render(<ReelsPager {...shortProps()} />);
+    // Index 1: the hosted page is current and both Shorts are its neighbours, all three mounted.
+    render(<ReelsPager {...shortProps({ index: 1 })} />);
     expect(shortLayout).toHaveBeenCalledWith(
       expect.objectContaining({ width: 360, height: 740, desktop: false }),
     );
@@ -1140,7 +1141,8 @@ describe('ReelsPager — a Short page: nothing in front of the player (D-1002, T
     );
     render(<ReelsPager {...shortProps({ index: 0, renderOverlay })} />);
     const bars = document.querySelectorAll('[data-reels-bar-slot]');
-    expect(bars).toHaveLength(2);
+    // Index 0 mounts p0 and p1: one Short page, so one bar.
+    expect(bars).toHaveLength(1);
     const bar = bars[0] as HTMLElement;
     expect(bar.style.left).toBe('0px');
     expect(bar.style.top).toBe('511px');
@@ -1149,7 +1151,6 @@ describe('ReelsPager — a Short page: nothing in front of the player (D-1002, T
     const last = (id: string) =>
       renderOverlay.mock.calls.filter(([item]) => (item as ReelsPagerItem).id === id).at(-1)?.[1];
     expect(last('p0')?.slots.bar).toBe(bar);
-    expect(last('p2')?.slots.bar).toBe(bars[1]);
     // The hosted page's slots keep today's exact shape.
     expect(last('p1')?.slots).toEqual({ rail: null, info: null });
   });

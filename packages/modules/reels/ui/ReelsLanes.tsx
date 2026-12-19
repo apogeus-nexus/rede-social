@@ -36,6 +36,12 @@ import {
  * **Pointers stop here.** The row sits over the pager's tap surface; a tap on a lane must never
  * also count as a tap (pause) or a double tap (like) on the video behind it.
  *
+ * **Where it is drawn** (`placement`, 12.12-15, D-1002). `"over"` (default) is the row over the video,
+ * as above. A Short's player takes nothing in front of it, so its row goes where no player is:
+ * `"strip"` is the 52 px strip above the player box (phone), `"side"` is a plain block at the top of
+ * the left column beside the player (desktop). Both use 32 px tabs: a 44 px tab would reach into
+ * the box.
+ *
  * Props-only: every string, including "Todos" and the tablist's name, arrives from the host's
  * catalog (PWA-03).
  */
@@ -55,6 +61,8 @@ export type ReelsLanesProps = {
   label: string;
   /** The pager's panel id, named by every tab's `aria-controls`. */
   panelId: string;
+  /** 12.12-15: `"strip"` above a Short's player, `"side"` beside it; `"over"` (default) over the video. */
+  placement?: 'over' | 'strip' | 'side';
 };
 
 /** The story caption's shipped text shadow, so labels stay legible over a bright frame. */
@@ -66,7 +74,22 @@ function stopPointer(event: ReactPointerEvent) {
   event.stopPropagation();
 }
 
-export function ReelsLanes({ lanes, activeKey, onSelect, label, panelId }: ReelsLanesProps) {
+const ROW_PLACEMENT = {
+  // From md (2026-10-23) the player's play/pause and sound take its top left: the row starts
+  // after them.
+  over: 'absolute top-[calc(var(--safe-top)+8px)] right-16 left-16 z-[3] md:top-4 md:left-[120px]',
+  strip: 'absolute top-[var(--safe-top)] right-16 left-16 z-[3]',
+  side: 'relative w-full',
+} as const;
+
+export function ReelsLanes({
+  lanes,
+  activeKey,
+  onSelect,
+  label,
+  panelId,
+  placement = 'over',
+}: ReelsLanesProps) {
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const tabs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -114,9 +137,7 @@ export function ReelsLanes({ lanes, activeKey, onSelect, label, panelId }: Reels
 
   return (
     <div
-      // From md (2026-10-23) the player's play/pause and sound take its top left: the row starts
-      // after them.
-      className="absolute top-[calc(var(--safe-top)+8px)] right-16 left-16 z-[3] md:top-4 md:left-[120px]"
+      className={ROW_PLACEMENT[placement]}
       onPointerDown={stopPointer}
       onPointerMove={stopPointer}
       onPointerUp={stopPointer}
@@ -142,9 +163,16 @@ export function ReelsLanes({ lanes, activeKey, onSelect, label, panelId }: Reels
                 onClick={() => select(lane.key)}
                 onKeyDown={(event) => onKeyDown(event, index)}
                 className={cn(
-                  'inline-flex h-11 max-w-40 shrink-0 items-center px-1 text-sm',
-                  active ? 'font-bold text-white' : 'font-normal text-white/70',
-                  SHADOW,
+                  'inline-flex max-w-40 shrink-0 items-center px-1 text-sm',
+                  placement === 'over' ? 'h-11' : 'h-8',
+                  placement === 'side'
+                    ? active
+                      ? 'font-bold text-text'
+                      : 'font-normal text-text-secondary'
+                    : active
+                      ? 'font-bold text-white'
+                      : 'font-normal text-white/70',
+                  placement === 'side' ? '' : SHADOW,
                   RING,
                 )}
               >
@@ -153,7 +181,11 @@ export function ReelsLanes({ lanes, activeKey, onSelect, label, panelId }: Reels
                 <span
                   className={cn(
                     'min-w-0 truncate border-b-2 pb-1',
-                    active ? 'border-white' : 'border-transparent',
+                    active
+                      ? placement === 'side'
+                        ? 'border-text'
+                        : 'border-white'
+                      : 'border-transparent',
                   )}
                 >
                   {lane.label}

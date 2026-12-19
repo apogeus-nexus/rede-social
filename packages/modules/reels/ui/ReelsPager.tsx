@@ -19,7 +19,7 @@ import {
   REELS_WHEEL_LOCK_MS,
   REELS_WHEEL_THRESHOLD_PX,
 } from '../contracts/index';
-import { REELS_COLUMN, REELS_ROW } from './ReelsStage';
+import { REELS_COLUMN, REELS_ROW, useReelsBottomClearance } from './ReelsStage';
 import { ticksWindow } from './ticks';
 
 /**
@@ -90,6 +90,19 @@ import { ticksWindow } from './ticks';
  * `preventDefault` would be ignored): it accumulates to `REELS_WHEEL_THRESHOLD_PX`, moves exactly
  * one video and locks for `REELS_WHEEL_LOCK_MS`, so one inertial trackpad fling is one video.
  *
+ * **A Short's page (12.12-15, VID-27; D-1002, UI-D-1028..1030).** An item with `kind: 'short'` is a
+ * YouTube Short, whose player belongs to YouTube: nothing may be drawn in front of any part of it and
+ * no handler of ours may sit over it. Its page therefore has NO veil, NO `DoubleTapHeart`, NO long-press
+ * menu guard, NO pause control, NO overlay layer stopping pointers, and the root draws NO play badge,
+ * spinner, desktop play/pause, "Tela cheia" or `top` row (the sound button) while one is current;
+ * Space and M do nothing there. The media goes into a box of its own whose geometry the host computes
+ * (`shortLayout`, from the page's measured size, the strip above it and the clearance under it) and
+ * the page's overlay into a bar slot UNDER the box (`slots.bar`); on a desktop with room beside the
+ * box the page is the box and the overlay uses the same `rail` and `info` slots a hosted page has.
+ * The page's gestures (swipe, keys, wheel, lane steps, the ↑/↓ buttons) are the stack's and still
+ * work from every place that is not the player: the bar, the margins beside the box, the strip. The
+ * lane row of a Short comes from `topShort`. The player's own gestures belong to YouTube.
+ *
  * **It ships no words (PWA-03) and imports no other module (MOD-02).** Every string is a label; the
  * media, the overlay and the top row are built by the host in `apps/web`.
  */
@@ -98,6 +111,8 @@ import { ticksWindow } from './ticks';
 export interface ReelsPagerItem {
   id: string;
   authorName: string;
+  /** 12.12-15: `'short'` is a YouTube Short (no overlay over its player); absent or `'video'`, hosted. */
+  kind?: 'video' | 'short';
 }
 
 export interface ReelsPagerLabels {
@@ -125,6 +140,29 @@ export interface ReelsPagerLabels {
 export interface ReelsPagerSlots {
   rail: HTMLElement | null;
   info: HTMLElement | null;
+  /**
+   * 12.12-15: a Short's bar under its player box (phone, or a desktop without room beside the box);
+   * only a Short page carries it, and `null` until the bar is in the document.
+   */
+  bar?: HTMLElement | null;
+}
+
+/** What the pager measures of the stage a Short page is drawn in (12.12-15). */
+export interface ReelsShortStage {
+  /** The page's width and height in pixels. */
+  width: number;
+  height: number;
+  /** From md. */
+  desktop: boolean;
+  /** Measured, safe-area-aware: the strip above the box and the room under the bar; absent, none. */
+  stripPx?: number;
+  clearancePx?: number;
+}
+
+/** The host's answer: the player box and the bar, both in the page's coordinates. */
+export interface ReelsShortGeometry {
+  box: { left: number; top: number; width: number; height: number };
+  bar: { left: number; top: number; width: number; height: number; maxHeight: number };
 }
 
 export interface ReelsPagerProps {
@@ -178,6 +216,13 @@ export interface ReelsPagerProps {
   labelledBy?: string;
   /** 2026-10-23: the comments panel is open beside the player (xl): the box moves left for it. */
   shifted?: boolean;
+  /** 12.12-15: where a Short's player box and bar go in a page of the measured size. */
+  shortLayout?: (stage: ReelsShortStage) => ReelsShortGeometry;
+  /**
+   * 12.12-15: the lane row of a Short page, drawn instead of `top`: `'strip'` in the strip above the
+   * player box, `'side'` at the top of the left column beside it (desktop with room).
+   */
+  topShort?: (where: 'strip' | 'side') => ReactNode;
   labels: ReelsPagerLabels;
 }
 
@@ -261,6 +306,75 @@ function scrollsNatively(target: EventTarget | null, deltaY: number, root: HTMLE
   return false;
 }
 
+/**
+ * A Short's page (12.12-15, D-1002): the media in a box of its own, the overlay in a bar under it (or
+ * in the desktop slots beside it). Nothing here is layered over the player and no handler of the app
+ * is attached to the box or below it; the stack above this page still hears every gesture that
+ * starts outside the box, which is what lets the bar and the margins page.
+ */
+function ShortPage({
+  item,
+  current,
+  beside,
+  geometry,
+  slots,
+  renderMedia,
+  renderOverlay,
+}: {
+  item: ReelsPagerItem;
+  current: boolean;
+  beside: boolean;
+  geometry: ReelsShortGeometry | null;
+  slots: ReelsPagerSlots;
+  renderMedia: ReelsPagerProps['renderMedia'];
+  renderOverlay: ReelsPagerProps['renderOverlay'];
+}) {
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  const media = renderMedia(item, { current });
+  const own: ReelsPagerSlots = current ? slots : NO_SLOTS;
+
+  if (beside || !geometry) {
+    // Side by side the page is the box. Before the stage is measured the box fills the page too, so
+    // the player never mounts at a size it will not keep for long.
+    return (
+      <>
+        <div data-reel-short-box="" className="absolute inset-0 overflow-hidden bg-black">
+          {media}
+        </div>
+        {renderOverlay(item, { current, slots: own })}
+      </>
+    );
+  }
+  return (
+    <>
+      <div
+        data-reel-short-box=""
+        className="absolute overflow-hidden rounded-xl bg-black"
+        style={{
+          left: geometry.box.left,
+          top: geometry.box.top,
+          width: geometry.box.width,
+          height: geometry.box.height,
+        }}
+      >
+        {media}
+      </div>
+      <div
+        ref={setBar}
+        data-reels-bar-slot=""
+        className="absolute overflow-hidden bg-black"
+        style={{
+          left: geometry.bar.left,
+          top: geometry.bar.top,
+          width: geometry.bar.width,
+          maxHeight: geometry.bar.maxHeight,
+        }}
+      />
+      {renderOverlay(item, { current, slots: { ...own, bar } })}
+    </>
+  );
+}
+
 export function ReelsPager({
   items,
   index,
@@ -285,6 +399,8 @@ export function ReelsPager({
   panelId,
   labelledBy,
   shifted = false,
+  shortLayout,
+  topShort,
   labels,
 }: ReelsPagerProps) {
   const [drag, setDrag] = useState<Drag>(IDLE);
@@ -311,8 +427,23 @@ export function ReelsPager({
   };
 
   /** The window listeners read the latest render through this ref instead of re-registering. */
-  const latest = useRef({ go, index, gesturesDisabled, onTogglePause, onToggleSound });
-  latest.current = { go, index, gesturesDisabled, onTogglePause, onToggleSound };
+  const currentIsShort = items[index]?.kind === 'short';
+  const latest = useRef({
+    go,
+    index,
+    gesturesDisabled,
+    onTogglePause,
+    onToggleSound,
+    currentIsShort,
+  });
+  latest.current = {
+    go,
+    index,
+    gesturesDisabled,
+    onTogglePause,
+    onToggleSound,
+    currentIsShort,
+  };
 
   /* ── One frame without the slide after a lane change (UI-D-84) ───────────────────────────────── */
 
@@ -353,12 +484,15 @@ export function ReelsPager({
         case 'Spacebar': {
           // Space is also the activation key: on a focused control it belongs to that control.
           if (onControl(event.target)) return;
+          // A Short has no pause of ours: its player is YouTube's.
+          if (state.currentIsShort) return;
           event.preventDefault();
           state.onTogglePause();
           return;
         }
         case 'm':
         case 'M': {
+          if (state.currentIsShort) return;
           state.onToggleSound();
           return;
         }
@@ -503,6 +637,60 @@ export function ReelsPager({
     };
   }, [shifted]);
 
+  /* ── A Short's player box and bar (12.12-15) ──────────────────────────────────────────────────── */
+
+  const hasShort = items.some((item) => item.kind === 'short');
+  const clearanceClass = useReelsBottomClearance();
+  const stripProbe = useRef<HTMLSpanElement>(null);
+  const clearanceProbe = useRef<HTMLSpanElement>(null);
+  const [shortStage, setShortStage] = useState<ReelsShortStage | null>(null);
+  // The strip and the clearance are measured through two invisible probes so a notch or a home bar
+  // moves the box instead of overlapping it; a probe that reads nonsense (no layout) is ignored and
+  // the frame's own numbers hold.
+  useLayoutEffect(() => {
+    const column = columnRef.current;
+    if (!hasShort || !column) return;
+    const measure = () => {
+      const width = column.clientWidth;
+      const height = column.clientHeight;
+      if (!(width > 0 && height > 0)) {
+        setShortStage(null);
+        return;
+      }
+      const strip = stripProbe.current?.offsetHeight ?? 0;
+      const probeTop = clearanceProbe.current?.offsetTop ?? 0;
+      const clearance = height - probeTop;
+      const next: ReelsShortStage = {
+        width,
+        height,
+        desktop,
+        ...(strip > 0 && strip < height / 3 ? { stripPx: strip } : {}),
+        // On a desktop the bar goes under the box with its own room: only the phone measures it.
+        ...(!desktop && probeTop > 0 && clearance > 0 && clearance < height / 2
+          ? { clearancePx: clearance }
+          : {}),
+      };
+      setShortStage((previous) =>
+        previous &&
+        previous.width === next.width &&
+        previous.height === next.height &&
+        previous.desktop === next.desktop &&
+        previous.stripPx === next.stripPx &&
+        previous.clearancePx === next.clearancePx
+          ? previous
+          : next,
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, [hasShort, desktop]);
+  const shortGeometry = shortStage && shortLayout ? shortLayout(shortStage) : null;
+  // Side by side: the page IS the box and the overlay uses the slots a hosted page has.
+  const shortBeside = desktop && infoBox !== null;
+
   // "Tela cheia" takes the STAGE full screen, so the rail, the caption block, the ↑/↓ and the
   // comments panel stay around the player; Escape (the browser's) or the same control leaves it.
   const [canFullscreen, setCanFullscreen] = useState(false);
@@ -545,6 +733,8 @@ export function ReelsPager({
       : {};
   // The current page's desktop slots (2026-10-23); the caption block's only while there is room.
   const slots: ReelsPagerSlots = { rail: railSlot, info: infoBox ? infoSlot : null };
+  // 12.12-15: a Short current has none of the hosted chrome (nothing may sit over its player).
+  const hostedChrome = !currentIsShort;
 
   return (
     <div
@@ -601,7 +791,17 @@ export function ReelsPager({
                     className="absolute inset-x-0 h-full overflow-hidden bg-black md:rounded-xl"
                     style={{ top: `calc(${k * 100}% + ${k} * var(--reels-gap, 0px))` }}
                   >
-                    {mounted ? (
+                    {mounted && item.kind === 'short' ? (
+                      <ShortPage
+                        item={item}
+                        current={isCurrent}
+                        beside={shortBeside}
+                        geometry={shortGeometry}
+                        slots={slots}
+                        renderMedia={renderMedia}
+                        renderOverlay={renderOverlay}
+                      />
+                    ) : mounted ? (
                       <>
                         {/* WCAG 2.2.2: pause without a gesture. The first focusable in the page;
                             visible as the centre badge only while it has focus. From md the
@@ -659,16 +859,27 @@ export function ReelsPager({
           </div>
 
           {/* The lane row and the sound button: they do not slide with the pages. */}
-          <div
-            className="pointer-events-none absolute inset-0 z-[3] *:pointer-events-auto"
-            {...STOP_POINTER}
-          >
-            {top}
-          </div>
+          {hostedChrome ? (
+            <div
+              className="pointer-events-none absolute inset-0 z-[3] *:pointer-events-auto"
+              {...STOP_POINTER}
+            >
+              {top}
+            </div>
+          ) : !shortBeside && topShort ? (
+            // The Short's lane row, in the strip above its player box (never over it).
+            <div
+              data-reels-strip=""
+              className="pointer-events-none absolute inset-x-0 top-0 z-[3] *:pointer-events-auto"
+              {...STOP_POINTER}
+            >
+              {topShort('strip')}
+            </div>
+          ) : null}
 
           {/* 2026-10-23 — the desktop player's own controls (YouTube's): play/pause at the top left
               (the host's sound button sits beside it) and "Tela cheia" at the top right. */}
-          {desktop ? (
+          {desktop && hostedChrome ? (
             <div
               className="pointer-events-none absolute inset-x-3 top-3 z-[4] flex items-start justify-between *:pointer-events-auto"
               {...STOP_POINTER}
@@ -704,7 +915,7 @@ export function ReelsPager({
             </div>
           ) : null}
 
-          {showSpinner ? (
+          {showSpinner && hostedChrome ? (
             <div
               data-testid="reels-spinner"
               aria-hidden
@@ -717,7 +928,7 @@ export function ReelsPager({
             </div>
           ) : null}
 
-          {showPlayBadge ? (
+          {showPlayBadge && hostedChrome ? (
             // A sibling of the tap surface, occupying only its own box: one tap resumes, and the
             // area around it stays a live swipe and tap surface.
             <button
@@ -761,6 +972,27 @@ export function ReelsPager({
           </span>
         </div>
 
+        {hasShort ? (
+          <>
+            {/* 12.12-15 — two invisible probes: the strip above a Short's box (the safe area plus
+                its 40 px) and the room the stage keeps under the page's bottom edge. */}
+            <span
+              ref={stripProbe}
+              aria-hidden
+              className="pointer-events-none invisible absolute top-0 left-0 w-0"
+              style={{ height: 'calc(var(--safe-top, 12px) + 40px)' }}
+            />
+            <span
+              ref={clearanceProbe}
+              aria-hidden
+              className={cn(
+                'pointer-events-none invisible absolute left-0 h-0 w-0 md:hidden',
+                clearanceClass,
+              )}
+            />
+          </>
+        ) : null}
+
         {/* 2026-10-23 — the rail's desktop slot: right of the box, level with its bottom. */}
         <div
           ref={setRailSlot}
@@ -778,6 +1010,18 @@ export function ReelsPager({
           className="absolute left-6 hidden md:block"
           style={{ bottom: infoBox.bottom, width: infoBox.width }}
         />
+      ) : null}
+
+      {/* 12.12-15 — a Short's lane row beside its player: the top of the left column, in the member's
+          theme, while the room there holds the caption block. */}
+      {currentIsShort && shortBeside && infoBox && topShort ? (
+        <div
+          data-reels-side-lanes=""
+          className="absolute top-2 left-6 hidden md:block"
+          style={{ width: infoBox.width }}
+        >
+          {topShort('side')}
+        </div>
       ) : null}
 
       {/* Desktop ↑/↓ at the stage's right edge, vertically centred (UI-D-95; 2026-10-23, the
