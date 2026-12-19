@@ -47,10 +47,10 @@ describe('createTenantBodySchema (POST /v1/platform/tenants, ROLE-03)', () => {
     expect(parsed.adminEmail).toBe('admin@cliente.com.br');
   });
 
-  it('defaults modules to the seven real modules when omitted', () => {
+  it('defaults modules to the eight real modules when omitted', () => {
     const { modules: _omit, ...body } = valid;
     expect(createTenantBodySchema.parse(body).modules).toEqual([...REAL_TENANT_DEFAULT_MODULES]);
-    expect(createTenantBodySchema.parse(body).modules).toHaveLength(7);
+    expect(createTenantBodySchema.parse(body).modules).toHaveLength(8);
     // 08.2-05: the default still leaves `store` out, so a new tenant starts with it off (STORE-01).
     expect(createTenantBodySchema.parse(body).modules).not.toContain('store');
   });

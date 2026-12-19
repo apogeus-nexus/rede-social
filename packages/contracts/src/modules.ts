@@ -36,8 +36,10 @@ export type ModuleKey = (typeof TOGGLEABLE_MODULES)[number];
  * per tenant after the terms review of D-478. 09.1-02 adds `payments` the same way (D-501): off by
  * default for a new tenant, no existing tenant gets a row, and its `settings.gate` switch (D-491) is
  * off until the tenant's admin turns it on. Phase 12 adds `profile_form` the same way (D-596): off by
- * default, no backfill, turned on per tenant by the super_admin. The other seven, `reels` included (D-122: on by
- * default, backfilled by the `reels_module` migration), are still offered to every new tenant.
+ * default, no backfill, turned on per tenant by the super_admin. Phase 12.12 adds `videos` the OTHER way (D-1001): ON
+ * by default for a new tenant and backfilled for every existing one by the `videos_module_key` migration (the `reels`
+ * pattern), so the section and the YouTube cards appear for everyone with no per-tenant step. The other eight, `reels`
+ * (D-122: backfilled by the `reels_module` migration) and `videos` included, are still offered to every new tenant.
  */
 export const REAL_TENANT_DEFAULT_MODULES: readonly ModuleKey[] = [
   'feed',
@@ -47,6 +49,7 @@ export const REAL_TENANT_DEFAULT_MODULES: readonly ModuleKey[] = [
   'chat',
   'notifications',
   'reels',
+  'videos',
 ];
 
 /** Roles stored on `memberships.role` (ROLE-01). `super_admin` lives in `platform_admins`, never here. */

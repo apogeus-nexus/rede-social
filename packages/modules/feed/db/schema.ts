@@ -1,6 +1,6 @@
 import { deniedCommunityIds, LOCKED_COMMUNITY_IDS } from '@rede-social/core/db/community-gate';
 import { tenantIsolationPolicy } from '@rede-social/core/db/rls';
-import { mediaAssets, tenants, users } from '@rede-social/core/db/schema';
+import { mediaAssets, tenants, users, youtubeVideos } from '@rede-social/core/db/schema';
 import {
   SOCIAL_ENABLED,
   SOCIAL_STAFF_EXEMPT,
@@ -110,8 +110,17 @@ export const feedPosts = pgTable(
     communityId: uuid('community_id'),
     /** Plain text with newlines preserved (D-54). URLs are auto-linked at RENDER time, never stored as HTML. */
     caption: text().notNull().default(''),
-    /** 'none' | 'gallery' | 'video' — the discriminator 04-04 writes when `feed_post_media` lands. */
+    /** 'none' | 'gallery' | 'video' | 'youtube' — the discriminator 04-04 writes when `feed_post_media` lands; 'youtube' is Phase 12.12's Short (D-999). */
     mediaKind: text('media_kind').notNull().default('none'),
+    /**
+     * 12.12 (D-999, VID-03): the library video a `youtube` post shows (`youtube_videos.id`), set EXACTLY when
+     * `media_kind = 'youtube'` (`feed_posts_youtube_chk`). Nullable and written by nothing before the Short import
+     * ships, so the older API never names it. The reference is the COMPOSITE `(tenant_id, youtube_video_id)` key
+     * `feed_posts_youtube_video_fk`: a foreign-key check runs without RLS, so a plain `id` reference would let a post
+     * name another tenant's video (T-12.12-07). A `youtube` post holds no `feed_post_media` row by construction
+     * (`feed_post_media_kind_chk` and `feed_post_media_kind_fk` are untouched; `250-youtube-videos.sql` pins the refusal).
+     */
+    youtubeVideoId: uuid('youtube_video_id'),
     /** Trigger-owned (04-03). Application code never writes these. */
     likeCount: integer('like_count').notNull().default(0),
     commentCount: integer('comment_count').notNull().default(0),
@@ -303,7 +312,31 @@ export const feedPosts = pgTable(
     index('feed_posts_tenant_org_nocommunity_created_idx')
       .on(t.tenantId, t.createdAt.desc().nullsFirst(), t.id.desc().nullsFirst())
       .where(sql`visibility = 'tenant' and community_id is null`),
-    check('feed_posts_media_kind_chk', sql`${t.mediaKind} in ('none','gallery','video')`),
+    check('feed_posts_media_kind_chk', sql`${t.mediaKind} in ('none','gallery','video','youtube')`),
+    // 12.12 (D-999, VID-03): a post is `youtube` EXACTLY when it names a library video. Written as an equality of two
+    // booleans so a null column on a `youtube` post and a set column on any other kind are both refused (a CHECK
+    // passes on NULL, so neither side is a bare comparison).
+    check(
+      'feed_posts_youtube_chk',
+      sql`(${t.mediaKind} = 'youtube') = (${t.youtubeVideoId} is not null)`,
+    ),
+    foreignKey({
+      columns: [t.tenantId, t.youtubeVideoId],
+      foreignColumns: [youtubeVideos.tenantId, youtubeVideos.id],
+      name: 'feed_posts_youtube_video_fk',
+    }),
+    // 12.12: "which post shows this library video", the lookup of the member policy of `youtube_videos` and of the
+    // Short projection's join. Partial: only `youtube` posts carry the column.
+    index('feed_posts_youtube_video_idx')
+      .on(t.tenantId, t.youtubeVideoId)
+      .where(sql`youtube_video_id is not null`),
+    // 12.12 (VID-26 groundwork): Reels' 'Todos' list once a Short is a Reels row. The predicate is the LITERAL
+    // `media_kind in ('video','youtube')` the service writes (a bound parameter cannot prove a partial index).
+    // `feed_posts_tenant_video_created_idx` above STAYS until a later contract release (expand-contract);
+    // `supabase/tests/130-reels.sql` pins the plans by this name.
+    index('feed_posts_tenant_reel_created_idx')
+      .on(t.tenantId, t.createdAt.desc().nullsFirst(), t.id.desc().nullsFirst())
+      .where(sql`media_kind in ('video','youtube')`),
     // 12.10 (REDIR-05, REDIR-10, REDIR-22; D-965, D-968): the button's backstop. A CHECK passes on NULL, so the
     // destination and the whole rule are written as EXPLICIT branches, never as a bare `in (...)`.
     check(

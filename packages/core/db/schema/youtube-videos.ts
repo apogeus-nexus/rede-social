@@ -53,9 +53,10 @@ const TARGET_KIND_LIST = sql.raw(YOUTUBE_DESTINATION_KINDS.map((k) => `'${k}'`).
  *   foreign-key check runs without RLS, so a plain `id` reference would let a post or a link name ANOTHER tenant's
  *   video. The composite key makes the tenant part of the reference (T-12.12-07).
  *
- * POLICIES: staff read every row of the tenant; a member reads a live row that is in the Section or, since the feed
- * column exists (`*_feed_youtube_kind.sql`), a Short whose post the member can read (the `exists` runs under the
- * member's own RLS, so a post locked for the member leaves the library row unreadable too); only `admin_tenant`
+ * POLICIES: staff read every row of the tenant; a member reads a live row that is in the Section or a live Short
+ * whose post the member can read (the `exists` over `feed_posts` runs under the member's own RLS, so a post locked
+ * for the member leaves the library row unreadable too, and a Short with no post is unreadable to a member; the
+ * policy is one statement, written in `*_feed_youtube_kind.sql` once the column it reads exists); only `admin_tenant`
  * writes. The availability stamps a member's recheck moves are written through `security definer` functions
  * (`*_youtube_video_functions.sql`), never through a member write policy.
  */
@@ -124,7 +125,7 @@ export const youtubeVideos = pgTable(
     pgPolicy('youtube_videos_select', {
       for: 'select',
       to: authenticatedRole,
-      using: sql`tenant_id = app.tenant_id() and (${STAFF} or (app.tenant_role() = 'member' and deleted_at is null and in_section))`,
+      using: sql`tenant_id = app.tenant_id() and (${STAFF} or (app.tenant_role() = 'member' and deleted_at is null and (in_section or (kind = 'short' and exists (select 1 from public.feed_posts p where p.youtube_video_id = youtube_videos.id and p.deleted_at is null)))))`,
     }),
     pgPolicy('youtube_videos_insert', {
       for: 'insert',

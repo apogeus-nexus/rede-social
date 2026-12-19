@@ -264,8 +264,8 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
     ).toEqual(['communities', 'feed', 'notifications', 'stories']);
   });
 
-  it('4. the key VOCABULARY is the seven default modules plus store, courses, social, payments, profile_form and videos, and it refuses an unknown key', () => {
-    expect(REAL_TENANT_DEFAULT_MODULES).toHaveLength(7);
+  it('4. the key VOCABULARY is the eight default modules plus store, courses, social, payments and profile_form, and it refuses an unknown key', () => {
+    expect(REAL_TENANT_DEFAULT_MODULES).toHaveLength(8);
     expect([...REAL_TENANT_DEFAULT_MODULES].sort()).toEqual([
       'chat',
       'communities',
@@ -274,6 +274,7 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
       'notifications',
       'reels',
       'stories',
+      'videos',
     ]);
     // 04-10 closed D-19: the reference module's key is gone from the vocabulary itself, so nothing
     // needs a per-key special case to refuse it — `defineModule` already refuses any key that is not
@@ -284,7 +285,8 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
     // 09-01 (D-482, SOCIAL-01, EP-03): `social` is the third, appended LAST in turn and absent from
     // the default list, so a new tenant starts with it off and no existing tenant gets a row.
     // 09.1-02 (D-501): `payments` is the fourth, appended LAST the same way. 12-02 (D-596):
-    // `profile_form` is the fifth. 12.12-01 (D-1001): `videos` is the sixth.
+    // `profile_form` is the fifth. 12.12 (D-1001): `videos` is appended LAST like the others but, unlike them, IS in the
+    // default list (on for a new tenant, backfilled by the `videos_module_key` migration, the `reels` pattern).
     expect([...TOGGLEABLE_MODULES].sort()).toEqual(
       [
         ...REAL_TENANT_DEFAULT_MODULES,
@@ -293,7 +295,6 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
         'social',
         'payments',
         'profile_form',
-        'videos',
       ].sort(),
     );
     expect(TOGGLEABLE_MODULES.at(-1)).toBe('videos');

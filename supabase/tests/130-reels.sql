@@ -92,7 +92,7 @@ begin;
 -- the EXPLAIN and every assertion run the same text; pgTAP executes a single-word query as a
 -- prepared statement. Like its siblings the file ROLLS BACK, so it re-runs identically against a
 -- seeded or an empty database, twice in a row, in any order (TENANT-05 ordering).
-select plan(24);
+select plan(41);
 
 -- ── fixture ────────────────────────────────────────────────────────────────────────────────────
 -- V: the vocabulary and volume tenant. A: no reels row. B: reels already DISABLED.
@@ -269,10 +269,14 @@ begin
 end
 $$;
 
+-- 12.12-02: `feed_posts_tenant_reel_created_idx` (media_kind in ('video','youtube')) is a SUPERSET of the old index
+-- and the planner may serve this verbatim `media_kind = 'video'` statement through either (measured: it takes the
+-- new one). The pin moves from one name to the pair; the statements that carry the NEW literals, added at the end of
+-- this file, pin the new index alone, and dropping BOTH indexes still turns every one of these plans into a Seq Scan.
 select matches(
   (select plan from reels_plans where name = 'todos'),
-  'feed_posts_tenant_video_created_idx',
-  'REELS-03: the ''Todos'' page (communities ON) is served by feed_posts_tenant_video_created_idx BY NAME'
+  'feed_posts_tenant_(video|reel)_created_idx',
+  'REELS-03: the ''Todos'' page (communities ON) is served by feed_posts_tenant_video_created_idx or its superset feed_posts_tenant_reel_created_idx BY NAME'
 );
 select ok(
   (select plan from reels_plans where name = 'todos') not like '%Seq Scan on feed_posts%',
@@ -280,8 +284,8 @@ select ok(
 );
 select matches(
   (select plan from reels_plans where name = 'todos_off'),
-  'feed_posts_tenant_video_created_idx',
-  'REELS-03: the ''Todos'' page (communities OFF, community_id is null) is served by the same index BY NAME'
+  'feed_posts_tenant_(video|reel)_created_idx',
+  'REELS-03: the ''Todos'' page (communities OFF, community_id is null) is served by the same index pair BY NAME'
 );
 select ok(
   (select plan from reels_plans where name = 'todos_off') not like '%Seq Scan on feed_posts%',
@@ -587,6 +591,249 @@ select results_eq(
       order by p.created_at desc, p.id desc limit 11) s where s.id = '1c00f400-0000-4000-8000-000000000001' $$,
   ARRAY[1], 'recovery: clearing deleted_at lists the video again (nothing was erased)');
 reset role;
+
+-- ══ 25-41. PHASE 12.12 (VID-04, VID-26 groundwork; D-999, D-1001): THE `videos` KEY AND THE REELS INDEX FOR SHORTS ═
+-- Added after every assertion above, which stay as they were (two of them match the old index OR its superset, see
+-- the comment at block 9-13). It carries, in this file because `reels` is the module the index serves:
+--   - the new partial index by name, with its LITERAL predicate (`media_kind in ('video','youtube')`), beside the old
+--     one, which stays until a contract release;
+--   - the `videos` key: accepted by `tenant_modules_key_chk` while the near miss `video` is refused 23514 with the
+--     constraint's own message, and the D-1001 backfill replayed VERBATIM (a tenant with no row gets exactly one,
+--     enabled; a tenant that switched it off stays off; a second run writes nothing);
+--   - the three statements of plan 06 (both 'Todos' pages and the lanes statement) written with the NEW literals
+--     (`media_kind in ('video','youtube') and (media_kind = 'youtube' or exists (ready video))`), on a volume that now
+--     holds 400 `youtube` posts, planned through the new index BY NAME with no `Seq Scan on feed_posts`.
+select ok(
+  exists (select 1 from pg_indexes
+           where schemaname = 'public'
+             and tablename = 'feed_posts'
+             and indexname = 'feed_posts_tenant_reel_created_idx'
+             and indexdef like '%(tenant_id, created_at DESC, id DESC) WHERE (media_kind = ANY (ARRAY[''video''::text, ''youtube''::text]))%'),
+  'VID-26: feed_posts_tenant_reel_created_idx exists by name: (tenant_id, created_at desc, id desc) where media_kind in (''video'',''youtube'')'
+);
+select ok(
+  exists (select 1 from pg_indexes
+           where schemaname = 'public' and tablename = 'feed_posts' and indexname = 'feed_posts_tenant_video_created_idx'),
+  'expand-contract: the old video index STAYS beside the new one'
+);
+
+-- the key
+select throws_ok(
+  $$ insert into public.tenant_modules (tenant_id, module_key, enabled)
+     values ('1c000000-0000-4000-8000-000000000001', 'video', true) $$,
+  '23514',
+  'new row for relation "tenant_modules" violates check constraint "tenant_modules_key_chk"',
+  'D-1001: tenant_modules_key_chk still refuses the near miss (''video''): the CHECK was widened, not dropped'
+);
+select lives_ok(
+  $$ insert into public.tenant_modules (tenant_id, module_key, enabled)
+     values ('1c000000-0000-4000-8000-000000000001', 'videos', true) $$,
+  'positive control: the widened CHECK accepts ''videos'' on the same table in the same transaction'
+);
+insert into public.tenant_modules (tenant_id, module_key, enabled)
+values ('1c000000-0000-4000-8000-000000000021', 'videos', false);
+select is_empty(
+  $$ select 1 from public.tenant_modules
+      where tenant_id = '1c000000-0000-4000-8000-000000000011' and module_key = 'videos' $$,
+  'precondition: tenant A starts with NO videos row, so the backfill has a row to write'
+);
+-- Verbatim from `*_videos_module_key.sql`.
+select lives_ok(
+  $$ insert into public.tenant_modules (tenant_id, module_key, enabled)
+     select t.id, 'videos', true from public.tenants t
+     on conflict (tenant_id, module_key) do nothing $$,
+  'D-1001: the backfill statement runs (first run)'
+);
+select results_eq(
+  $$ select enabled from public.tenant_modules
+      where tenant_id = '1c000000-0000-4000-8000-000000000011' and module_key = 'videos' $$,
+  ARRAY[true],
+  'D-1001: a tenant without a videos row gets exactly one, enabled'
+);
+select results_eq(
+  $$ select enabled from public.tenant_modules
+      where tenant_id = '1c000000-0000-4000-8000-000000000021' and module_key = 'videos' $$,
+  ARRAY[false],
+  'T-12.12-10: a tenant whose videos row already exists keeps it DISABLED (do nothing, never overwrite)'
+);
+select lives_ok(
+  $$ insert into public.tenant_modules (tenant_id, module_key, enabled)
+     select t.id, 'videos', true from public.tenants t
+     on conflict (tenant_id, module_key) do nothing $$,
+  'D-1001: the backfill statement runs again (second run)'
+);
+select results_eq(
+  $$ select count(*)::int from public.tenant_modules
+      where tenant_id in ('1c000000-0000-4000-8000-000000000011',
+                          '1c000000-0000-4000-8000-000000000021')
+        and module_key = 'videos'
+      group by tenant_id order by tenant_id $$,
+  ARRAY[1, 1],
+  'idempotent: after two runs each tenant still has exactly one videos row'
+);
+
+-- the volume: 400 youtube posts in V (library rows included), the first 100 inside the communities, a 61st active
+-- community that holds NOTHING BUT a youtube post (so the lanes' youtube branch is the only thing that can list it)
+insert into public.youtube_videos (id, tenant_id, video_id, kind, title, created_by_user_id)
+select ('1c00b500-0000-4000-8000-' || lpad(to_hex(g), 12, '0'))::uuid,
+       '1c000000-0000-4000-8000-000000000001',
+       'Y' || lpad(g::text, 10, '0'),
+       'short', '', '1c000000-0000-4000-8000-000000000002'
+  from generate_series(1, 400) g;
+
+insert into public.communities (id, tenant_id, created_by_user_id, name, slug, status, created_at, last_activity_at)
+values ('1c00c100-0000-4000-8000-00000000003d', '1c000000-0000-4000-8000-000000000001',
+        '1c000000-0000-4000-8000-000000000002', 'Comunidade so de Short', 'comunidade-short', 'active',
+        now() - interval '30 days', now() - interval '30 days');
+
+-- g = 1 goes to the 61st community; 2..100 spread over the 60 older ones (51..60 are ARCHIVED, so some Shorts sit in
+-- archived communities and must stay out of the lanes); 101..400 sit outside any community.
+insert into public.feed_posts (id, tenant_id, author_user_id, caption, media_kind, youtube_video_id, community_id, created_at)
+select ('1c00f500-0000-4000-8000-' || lpad(to_hex(g), 12, '0'))::uuid,
+       '1c000000-0000-4000-8000-000000000001',
+       '1c000000-0000-4000-8000-000000000002',
+       'short ' || g, 'youtube',
+       ('1c00b500-0000-4000-8000-' || lpad(to_hex(g), 12, '0'))::uuid,
+       case when g = 1 then '1c00c100-0000-4000-8000-00000000003d'::uuid
+            when g <= 100 then ('1c00c100-0000-4000-8000-' || lpad(to_hex(((g - 2) % 60) + 1), 12, '0'))::uuid
+            else null end,
+       now() - ((g * 7) || ' minutes')::interval
+  from generate_series(1, 400) g;
+analyze public.youtube_videos;
+analyze public.feed_posts;
+analyze public.communities;
+
+do $$
+declare
+  r record;
+  v_plan text;
+begin
+  -- Communities ON: the shared member fragment, then the NEW reel fragment (plan 06's READY_REEL_POST).
+  v_plan := '';
+  for r in execute
+    'explain select p.id, p.created_at from public.feed_posts p
+      join public.memberships ms on ms.user_id = p.author_user_id and ms.tenant_id = p.tenant_id
+      where p.tenant_id = ''1c000000-0000-4000-8000-000000000001''
+        and p.deleted_at is null
+        and (p.visibility = ''tenant''
+             or ((select app.social_enabled())
+                 and p.author_user_id = any (coalesce((select app.social_visible_author_ids()), ''{}''::uuid[]))))
+        and p.media_kind in (''video'', ''youtube'')
+        and (p.media_kind = ''youtube'' or exists (
+          select 1
+            from public.feed_post_media vm
+            join public.media_assets va on va.id = vm.media_asset_id
+           where vm.post_id = p.id
+             and vm.kind = ''video''
+             and va.status = ''ready''))
+      order by p.created_at desc, p.id desc limit 11'
+  loop
+    v_plan := v_plan || r."QUERY PLAN" || E'\n';
+  end loop;
+  insert into reels_plans values ('reel_todos', v_plan);
+
+  -- Communities OFF.
+  v_plan := '';
+  for r in execute
+    'explain select p.id, p.created_at from public.feed_posts p
+      join public.memberships ms on ms.user_id = p.author_user_id and ms.tenant_id = p.tenant_id
+      where p.tenant_id = ''1c000000-0000-4000-8000-000000000001''
+        and p.deleted_at is null
+        and p.community_id is null
+        and (p.visibility = ''tenant''
+             or ((select app.social_enabled())
+                 and p.author_user_id = any (coalesce((select app.social_visible_author_ids()), ''{}''::uuid[]))))
+        and p.media_kind in (''video'', ''youtube'')
+        and (p.media_kind = ''youtube'' or exists (
+          select 1
+            from public.feed_post_media vm
+            join public.media_assets va on va.id = vm.media_asset_id
+           where vm.post_id = p.id
+             and vm.kind = ''video''
+             and va.status = ''ready''))
+      order by p.created_at desc, p.id desc limit 11'
+  loop
+    v_plan := v_plan || r."QUERY PLAN" || E'\n';
+  end loop;
+  insert into reels_plans values ('reel_todos_off', v_plan);
+end
+$$;
+
+select matches(
+  (select plan from reels_plans where name = 'reel_todos'),
+  'feed_posts_tenant_reel_created_idx',
+  'VID-26: the ''Todos'' page with the new literals (communities ON) is served by feed_posts_tenant_reel_created_idx BY NAME'
+);
+select ok(
+  (select plan from reels_plans where name = 'reel_todos') not like '%Seq Scan on feed_posts%',
+  '…and is never a Seq Scan on feed_posts'
+);
+select matches(
+  (select plan from reels_plans where name = 'reel_todos_off'),
+  'feed_posts_tenant_reel_created_idx',
+  'VID-26: the ''Todos'' page with the new literals (communities OFF) is served by feed_posts_tenant_reel_created_idx BY NAME'
+);
+select ok(
+  (select plan from reels_plans where name = 'reel_todos_off') not like '%Seq Scan on feed_posts%',
+  '…and is never a Seq Scan on feed_posts either'
+);
+
+-- The lanes statement with the new literals: `listVideoCommunities` as it will read once a Short counts. The cap is the
+-- literal 100 here (not the service's 50) so the 51st qualifying community is visible to the positive control.
+prepare reels_lanes_reel as
+      select c.id, c.name, c.slug
+        from public.communities c
+       where c.tenant_id = '1c000000-0000-4000-8000-000000000001'::uuid
+         and c.deleted_at is null
+         and c.status = 'active'
+         and exists (
+           select 1
+             from public.feed_posts p
+            where p.tenant_id = '1c000000-0000-4000-8000-000000000001'::uuid
+              and p.community_id = c.id
+              and p.deleted_at is null
+              and p.media_kind in ('video', 'youtube')
+              and (p.media_kind = 'youtube' or exists (
+                select 1
+                  from feed_post_media vm
+                  join media_assets va on va.id = vm.media_asset_id
+                 where vm.post_id = p.id
+                   and vm.kind = 'video'
+                   and va.status = 'ready')))
+       order by c.position asc, c.last_activity_at desc, c.id desc
+       limit 100;
+
+do $$
+declare
+  r record;
+  v_plan text := '';
+begin
+  for r in execute 'explain execute reels_lanes_reel' loop
+    v_plan := v_plan || r."QUERY PLAN" || E'\n';
+  end loop;
+  insert into reels_plans values ('reel_lanes', v_plan);
+end
+$$;
+
+select ok(
+  (select plan from reels_plans where name = 'reel_lanes') not like '%Seq Scan on feed_posts%',
+  'VID-26: the lanes statement with the new literals is never a Seq Scan on feed_posts'
+);
+select set_eq(
+  'reels_lanes_reel',
+  $$ select id, name, slug from public.communities
+      where tenant_id = '1c000000-0000-4000-8000-000000000001' and status = 'active' and deleted_at is null
+        and (id = '1c00c100-0000-4000-8000-00000000003d'
+             or id in (select community_id from public.feed_posts where media_kind = 'video' and community_id is not null)) $$,
+  'VID-26 positive control: the lanes are the 50 active communities with a ready video PLUS the community that holds only a Short; the archived communities that hold Shorts are absent'
+);
+select results_eq(
+  $$ select count(*)::int from public.communities c
+      where c.tenant_id = '1c000000-0000-4000-8000-000000000001' and c.status = 'archived'
+        and exists (select 1 from public.feed_posts p where p.community_id = c.id and p.media_kind = 'youtube') $$,
+  ARRAY[10],
+  'precondition: every one of the 10 archived communities holds a Short, so their absence above is the status predicate'
+);
 
 select * from finish();
 rollback;

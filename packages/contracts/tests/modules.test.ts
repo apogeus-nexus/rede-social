@@ -9,8 +9,10 @@ describe('12.12-01 - the module key list (D-1001, VID-04)', () => {
     expect(TOGGLEABLE_MODULES.at(-2)).toBe('profile_form');
   });
 
-  it('does not put `videos` in the default set of a new tenant yet (plan 02 owns that with its migration)', () => {
-    expect(REAL_TENANT_DEFAULT_MODULES as readonly string[]).not.toContain('videos');
+  it('puts `videos` in the default set of a new tenant, last (12.12-02, D-1001: on by default, backfilled by the migration)', () => {
+    expect(REAL_TENANT_DEFAULT_MODULES as readonly string[]).toContain('videos');
+    expect(REAL_TENANT_DEFAULT_MODULES.at(-1)).toBe('videos');
+    expect(REAL_TENANT_DEFAULT_MODULES).toHaveLength(8);
   });
 
   it('is accepted by the strict bootstrap schema in `modules[].key`', () => {
