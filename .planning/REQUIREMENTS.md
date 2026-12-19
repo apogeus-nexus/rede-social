@@ -793,7 +793,7 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [ ] **VID-31**: the featured video card renders the one featured long video, with the unavailable variant, and takes no space when none is featured *(D-997, UI-D-1011..UI-D-1013)*
 - [ ] **VID-32**: `/videos` and `/videos/{id}` render the Section with loading, empty, error and offline states and answer not-found while the module is off *(D-995, UI-D-1014..UI-D-1021)*
 - [ ] **VID-33**: the admin management screens (list, import, edit, remove) render per the UI contract behind three entries (a Configurações row, a profile-menu row and a `/videos` header button) and no `/criar` entry *(D-991, UI-D-1035..UI-D-1049)*
-- [ ] **VID-34**: the gated-destination notice appears under a chosen destination that is paid, locked or ticketed and never blocks saving *(D-994, UI-D-1044)*
+- [x] **VID-34**: the gated-destination notice appears under a chosen destination that is paid, locked or ticketed and never blocks saving *(D-994, UI-D-1044)*
 - [ ] **VID-35**: every new string is a pt-BR catalog key, the nine new catalog files assemble without a collision, an empty value, an escape or an ordering dependence, and `scripts/check-ui-literals.sh` passes *(PWA-03)*
 - [ ] **VID-36**: the CSP end-to-end proves `i.ytimg.com` images and the `youtube-nocookie.com` frame under `enforce` with no violation *(UI-D-1052)*
 - [ ] **VID-37**: with the module off, `/videos*` and the pill are absent and `/v1/videos*` answers 404, while already published Shorts keep showing as posts *(D-1001, UI-D-1051)*
@@ -1774,7 +1774,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-31 | Phase 12.12 (plan 14) | Pending |
 | VID-32 | Phase 12.12 (plan 10) | Pending |
 | VID-33 | Phase 12.12 (plans 11, 12) | Pending |
-| VID-34 | Phase 12.12 (plan 11) | Pending |
+| VID-34 | Phase 12.12 (plan 11) | Complete |
 | VID-35 | Phase 12.12 (plan 16) | Pending |
 | VID-36 | Phase 12.12 (plan 16) | Pending |
 | VID-37 | Phase 12.12 (plans 05, 10) | Pending |
