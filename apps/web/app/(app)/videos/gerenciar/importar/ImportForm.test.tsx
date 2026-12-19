@@ -59,6 +59,8 @@ const { ImportForm } = await import('./ImportForm');
 const ID = 'dQw4w9WgXcQ';
 const LINK = `https://youtu.be/${ID}`;
 const UUID = '00000000-0000-4000-8000-000000000001';
+const LESSON_ID = '00000000-0000-4000-8000-0000000000e1';
+const LESSON_ID_2 = '00000000-0000-4000-8000-0000000000e2';
 
 const readOf = (extra: Record<string, unknown> = {}) => ({
   ok: true as const,
@@ -93,6 +95,7 @@ function setup(
     read?: ReturnType<typeof vi.fn>;
     importAction?: ReturnType<typeof vi.fn>;
     publish?: ReturnType<typeof vi.fn>;
+    loadTargets?: ReturnType<typeof vi.fn>;
     canShort?: boolean;
     communities?: Community[] | null;
   } = {},
@@ -100,17 +103,33 @@ function setup(
   const readAction = options.read ?? vi.fn().mockResolvedValue(readOf());
   const importAction = options.importAction ?? vi.fn().mockResolvedValue({ ok: true, id: UUID });
   const publishAction = options.publish ?? vi.fn().mockResolvedValue({ ok: true, id: UUID });
+  const loadTargets =
+    options.loadTargets ??
+    vi.fn().mockResolvedValue({
+      ok: true,
+      items: [
+        { id: LESSON_ID, title: 'Aula 1', context: 'Curso A', gated: true },
+        { id: LESSON_ID_2, title: 'Aula 2', context: 'Curso A', gated: false },
+      ],
+    });
   const element = () => (
     <ImportForm
       readAction={readAction as never}
       importAction={importAction as never}
       publishAction={publishAction as never}
+      loadTargets={loadTargets as never}
       canShort={options.canShort ?? true}
       communities={options.communities === undefined ? COMMUNITIES : options.communities}
     />
   );
   const view = render(element());
-  return { readAction, importAction, publishAction, rerender: () => view.rerender(element()) };
+  return {
+    readAction,
+    importAction,
+    publishAction,
+    loadTargets,
+    rerender: () => view.rerender(element()),
+  };
 }
 
 const typeLink = (value = LINK) =>
@@ -454,5 +473,68 @@ describe('ImportForm: offline (UI-D-1038)', () => {
       (screen.getByRole('button', { name: 'Importar vídeo' }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(screen.getAllByText('Conecte-se para importar vídeos.').length).toBeGreaterThan(0);
+  });
+});
+
+describe('ImportForm: where it appears (UI-D-1043, UI-D-1044)', () => {
+  const toggleOn = (label: string) => fireEvent.click(screen.getByRole('switch', { name: label }));
+
+  it('draws the destinations card for a long video only, with the Section on by default', async () => {
+    setup();
+    await readAndWait();
+    expect(screen.getByRole('switch', { name: 'Seção Vídeos' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Short' }));
+    expect(screen.queryByRole('switch', { name: 'Seção Vídeos' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Vídeo longo' }));
+    expect(screen.getByRole('switch', { name: 'Seção Vídeos' })).toBeTruthy();
+  });
+
+  it('keeps the submit disabled with no destination and shows the group helper', async () => {
+    setup();
+    await readAndWait();
+    const submit = screen.getByRole('button', { name: 'Importar vídeo' }) as HTMLButtonElement;
+    fireEvent.click(screen.getByRole('switch', { name: 'Seção Vídeos' }));
+    expect(screen.getByText('Escolha pelo menos um lugar para o vídeo aparecer.')).toBeTruthy();
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('switch', { name: 'Seção Vídeos' }));
+    expect(submit.disabled).toBe(false);
+  });
+
+  it('posts the exact { section, lessons, lives, events } with the chosen targets, and the gated notice never blocks', async () => {
+    const { importAction, loadTargets } = setup();
+    await readAndWait();
+    toggleOn('Aula de um curso');
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar aula' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Aula 1/ }));
+    expect(await screen.findByText('Curso A › Aula 1')).toBeTruthy();
+    expect(screen.getByText(/Este conteúdo é restrito/)).toBeTruthy();
+    expect(loadTargets).toHaveBeenCalledWith({ kind: 'lesson', q: '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Importar vídeo' }));
+    await waitFor(() => expect(importAction).toHaveBeenCalledTimes(1));
+    expect(importAction).toHaveBeenCalledWith({
+      videoId: ID,
+      title: 'Aula de abertura',
+      destinations: { section: true, lessons: [LESSON_ID], lives: [], events: [] },
+    });
+  });
+
+  it('can import with the Section off and one lesson only', async () => {
+    const { importAction } = setup();
+    await readAndWait();
+    fireEvent.click(screen.getByRole('switch', { name: 'Seção Vídeos' }));
+    toggleOn('Aula de um curso');
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar aula' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Aula 2/ }));
+    await screen.findByText('Curso A › Aula 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Importar vídeo' }));
+    await waitFor(() => expect(importAction).toHaveBeenCalled());
+    expect(importAction.mock.calls[0]?.[0].destinations).toEqual({
+      section: false,
+      lessons: [LESSON_ID_2],
+      lives: [],
+      events: [],
+    });
   });
 });

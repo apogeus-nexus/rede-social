@@ -54,6 +54,7 @@
         "titleLive": "Escolher live",
         "titleEvent": "Escolher evento",
         "search": "Buscar pelo nome",
+        "clear": "Limpar a busca",
         "loading": "Carregando a lista",
         "emptyTitle": "Nada por aqui",
         "emptyBody": "Não encontramos nada com esse nome.",
