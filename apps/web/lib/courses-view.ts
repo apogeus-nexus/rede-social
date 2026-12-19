@@ -18,6 +18,7 @@ import type {
   TrackDetail,
   TrackFilter,
   TrackStatus,
+  YoutubeAdminCard,
 } from '@rede-social/module-courses/contracts';
 import { COURSE_MAX_PAGE_SIZE, materialKind } from '@rede-social/module-courses/contracts';
 import type { getTranslations } from 'next-intl/server';
@@ -740,6 +741,8 @@ export interface LessonFormDefaults {
   requiresPrevious: boolean;
   /** The saved materials in the API's order (`position, id`). */
   materials: MaterialDraft[];
+  /** Phase 12.12 (VID-22): the linked YouTube video as the admin read carries it. Read-only; no body reads it. */
+  youtube?: YoutubeAdminCard;
 }
 
 /** `LessonDetail` → the edit form's defaults (UI-D-398). */
@@ -1107,6 +1110,8 @@ export interface LiveFormDefaults {
   externalUrl: string;
   replayLesson: LiveReplay | null;
   status: LiveStatus;
+  /** Phase 12.12 (VID-23): the linked YouTube recording as the admin read carries it. Read-only; no body reads it. */
+  youtube?: YoutubeAdminCard;
 }
 
 /** `LiveDetail` → the edit form's defaults; the instant is read in the tenant's zone. */

@@ -1,6 +1,7 @@
 'use client';
 
 import { MEDIA_LIMITS, type MediaIssue } from '@rede-social/contracts/media';
+import type { YoutubeAdminCard } from '@rede-social/module-courses/contracts';
 import { Button, Card, ConfirmDialog, useToast } from '@rede-social/ui';
 import { LoaderCircle, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -20,6 +21,10 @@ export interface VideoBlockProps {
   video: LessonFormVideo | null;
   /** The form's one writer: a new asset after an upload, a settled status, or `null` after a removal. */
   onChange: (video: LessonFormVideo | null) => void;
+  /**
+   * Phase 12.12 (VID-22): the linked YouTube video, read-only. RED-PHASE: accepted and ignored until GREEN.
+   */
+  youtube?: YoutubeAdminCard;
 }
 
 /**

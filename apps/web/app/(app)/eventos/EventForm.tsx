@@ -14,6 +14,7 @@ import {
   type EventFormat,
   eventInputSchema,
   type WallClock,
+  type YoutubeAdminCard,
 } from '@rede-social/module-events/contracts';
 import { EventCover } from '@rede-social/module-events/ui';
 import { isCheckoutLink } from '@rede-social/module-payments/contracts';
@@ -194,6 +195,8 @@ export type EventFormInitial = {
    * the edit form then draws no switch and sends no key.
    */
   featured?: boolean;
+  /** Phase 12.12 (VID-24): the linked YouTube video as the edit read carries it. Read-only; no body reads it. */
+  youtube?: YoutubeAdminCard;
 };
 
 export type EventFormProps = {

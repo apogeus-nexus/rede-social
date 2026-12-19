@@ -707,6 +707,12 @@ describe('lessonFormDefaults (08.3-09, UI-D-398)', () => {
       lessonFormDefaults({ ...base, isFree: false, requiresPrevious: true }).requiresPrevious,
     ).toBe(true);
   });
+
+  it('12.12-13: carries the read-only YouTube card only when the detail has it (the key is absent otherwise)', () => {
+    const card = { id: C, videoId: 'dQw4w9WgXcQ', title: 'Gravação', unavailable: true as const };
+    expect(lessonFormDefaults({ ...base, youtube: card }).youtube).toEqual(card);
+    expect('youtube' in lessonFormDefaults(base)).toBe(false);
+  });
 });
 
 /* ── 08.3-10: the Trilhas tab and the track form (UI-D-391, UI-D-402, D-415) ─────────────────── */
@@ -944,6 +950,26 @@ describe('formatLiveDate and liveFormDefaults (UI-D-392, UI-D-403)', () => {
       replayLesson: { id: L2, title: 'Aula 1', courseTitle: 'Curso' },
       status: 'recorded',
     });
+  });
+
+  it('12.12-13: the live defaults carry the read-only YouTube card only when the detail has it', () => {
+    const live: LiveDetail = {
+      id: C,
+      title: 'Tira-dúvidas',
+      description: '',
+      coverAssetId: null,
+      startsAt: '2026-10-16T22:00:00.000000Z',
+      durationMin: 60,
+      externalUrl: 'https://youtu.be/abc',
+      status: 'recorded',
+      cancelledAt: null,
+      products: [],
+      replayLesson: null,
+      createdAt: '2026-10-01T10:00:00.000000Z',
+    };
+    const card = { id: L1, videoId: 'dQw4w9WgXcQ', title: 'Gravação' };
+    expect(liveFormDefaults({ ...live, youtube: card }, 'America/Sao_Paulo').youtube).toEqual(card);
+    expect('youtube' in liveFormDefaults(live, 'America/Sao_Paulo')).toBe(false);
   });
 
   it('groupLessonsForPicker keeps the API order and groups by course, first seen first (P09)', () => {
