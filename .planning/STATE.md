@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: "12.11"
-current_phase_name: Ajustes de tela
-current_plan: 8
-status: verifying
-stopped_at: Phase 12.12 UI-SPEC approved (checker 5 PASS, 2 FLAG; sketch 032 picked, not written)
-last_updated: "2026-12-18T21:02:51.201Z"
-last_activity: 2026-12-17
-last_activity_desc: Phase 12.11 execution started
-state_head: 0456b27a16bc2edccb8cf7c4bd4b35a19831ac65
+current_phase: "12.12"
+current_phase_name: Vídeos do canal do YouTube do cliente
+current_plan: 2
+status: executing
+stopped_at: Completed 12.12-01-PLAN.md
+last_updated: "2026-12-19T11:26:09.462Z"
+last_activity: 2026-12-19
+last_activity_desc: Phase 12.12 execution started
+state_head: 8be17a7ee0f3fb800e39948494d1a454ca4af5c0
 progress:
   total_phases: 43
   completed_phases: 0
-  total_plans: 602
-  completed_plans: 574
+  total_plans: 618
+  completed_plans: 575
   percent: 0
 ---
 
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-19)
 
 **Core value:** A tenant's members open one branded app and feel it is their organization's community: the tenant's identity everywhere, the tenant's content in the feed, and zero leakage between tenants.
-**Current focus:** Phase 12.11 — Ajustes de tela
+**Current focus:** Phase 12.12 — Vídeos do canal do YouTube do cliente
 
 ## Current Position
 
-Phase: 12.11 (Ajustes de tela) — EXECUTED, verification human_needed
-Current Plan: 8
-Total Plans in Phase: 8
-Plan: 8 of 8
-Status: Executed 8/8, verification human_needed (12.11-UAT.md, 12 items pending)
-Last activity: 2026-12-17 - Completed quick task 261217-ody: login screen background (local, not pushed; browser check pending)
+Phase: 12.12 (Vídeos do canal do YouTube do cliente) — EXECUTING
+Current Plan: 2
+Total Plans in Phase: 16
+Plan: 2 of 16
+Status: Ready to execute
+Last activity: 2026-12-19 — Phase 12.12 execution started
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
@@ -473,6 +473,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.11 P06 | 9min | 3 tasks | 18 files |
 | Phase 12.11 P07 | 6 min | 3 tasks | 16 files |
 | Phase 12.11 P08 | 5 min | 3 tasks | 11 files |
+| Phase 12.12 P01 | 9 min | 3 tasks | 29 files |
 
 ## Accumulated Context
 
@@ -1340,6 +1341,7 @@ Recent decisions affecting current work:
 - [Phase 12.11]: The 12.11 release entry allows a web-only rollback only before the production approval; after it the API and worker roll back first
 - [Phase 12.11]: Plan 07: the event form compares the featured switch with the stored value it tracks, so a retry after a failed ticket write can send featured false.
 - [Phase 12.11]: 12.11-08: the featured carousel tells keyboard focus from a tap with :focus-visible and reads reduced motion with useSyncExternalStore; pill and tag are shared through EventCoverMarks
+- [Phase 12.12]: 12.12-01: videos stays out of REAL_TENANT_DEFAULT_MODULES until plan 02's migration widens tenant_modules_key_chk; read body key is url; a youtube post degrades to no media in the web until plan 10
 
 ### Pending Todos
 
@@ -1498,6 +1500,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-18T21:02:49.848Z
-Stopped at: Phase 12.12 UI-SPEC approved (checker 5 PASS, 2 FLAG; sketch 032 picked, not written)
-Resume file: .planning/phases/12.12-videos-do-canal-do-youtube-do-cliente/12.12-UI-SPEC.md
+Last session: 2026-12-19T11:26:09.050Z
+Stopped at: Completed 12.12-01-PLAN.md
+Resume file: None

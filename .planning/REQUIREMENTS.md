@@ -766,8 +766,8 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [ ] **VID-04**: the module key `videos` is appended LAST to `TOGGLEABLE_MODULES` and added to `REAL_TENANT_DEFAULT_MODULES`, and ONE migration widens `tenant_modules_key_chk` and backfills the module enabled for every existing tenant in each tenant project *(D-1001)*
 - [ ] **VID-05**: RLS on both new tables isolates tenants, lets only staff write and lets a member read only what the Section, a Short post or a gated destination shows, and the pgTAP file `250-youtube-videos.sql` proves a positive control and a cross-tenant negative for every policy *(D-994, D-997, D-998, D-999, D-1000)*
 - [ ] **VID-06**: the migrations are expand-only (no table rewrite, the previous API keeps working on the migrated database) and reach every tenant project through the ledgered fan-out *(D-989, D-999)*
-- [ ] **VID-07**: a kernel contract `@rede-social/contracts/youtube` exports the id pattern, `parseYouTubeVideoId` (re-exported by `login-background`), the member and admin card schemas, the kind and refusal vocabularies and the length caps (title 100, description 1000) *(D-988, D-998)*
-- [ ] **VID-08**: the feed contract's `mediaKind` accepts `'youtube'` and a post carries an optional `youtube` object (`videoId`, optional `unavailable: true`); no new key is required and a post without it reads as today *(D-999)*
+- [x] **VID-07**: a kernel contract `@rede-social/contracts/youtube` exports the id pattern, `parseYouTubeVideoId` (re-exported by `login-background`), the member and admin card schemas, the kind and refusal vocabularies and the length caps (title 100, description 1000) *(D-988, D-998)*
+- [x] **VID-08**: the feed contract's `mediaKind` accepts `'youtube'` and a post carries an optional `youtube` object (`videoId`, optional `unavailable: true`); no new key is required and a post without it reads as today *(D-999)*
 - [ ] **VID-09**: `POST /v1/videos/manage/youtube/read` validates the id with `parseYouTubeVideoId` before any request and before the limiter, builds the oEmbed URL itself on a constant host, and answers the title, the channel name, the suggested kind with its certainty, "already imported" and a closed refusal reason *(D-988, D-990)*
 - [ ] **VID-10**: the suggested kind is `short` when the pasted path is `/shorts/`, else `short` when a no-redirect `HEAD` of `/shorts/{id}` answers 200, else `long`; any other answer yields `long` with no certainty and the admin always confirms *(D-990)*
 - [ ] **VID-11**: a video's availability is re-read from oEmbed at import, at every edit save, on "Verificar de novo" and on a member's player error (`POST /v1/videos/recheck` with an id, a 5-minute cooldown), and the stored flag changes only from the server's own oEmbed answer *(D-1000)*
@@ -1747,8 +1747,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-04 | Phase 12.12 (plans 01, 02) | Pending |
 | VID-05 | Phase 12.12 (plan 02) | Pending |
 | VID-06 | Phase 12.12 (plan 02) | Pending |
-| VID-07 | Phase 12.12 (plan 01) | Pending |
-| VID-08 | Phase 12.12 (plan 01) | Pending |
+| VID-07 | Phase 12.12 (plan 01) | Complete |
+| VID-08 | Phase 12.12 (plan 01) | Complete |
 | VID-09 | Phase 12.12 (plans 03, 04) | Pending |
 | VID-10 | Phase 12.12 (plan 03) | Pending |
 | VID-11 | Phase 12.12 (plans 03, 04) | Pending |
