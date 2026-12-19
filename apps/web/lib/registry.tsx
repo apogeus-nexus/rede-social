@@ -40,6 +40,7 @@ import type { ReelsHostBinding } from '@/components/reels/ReelsHost';
 import type { ReelsOverlayBinding } from '@/components/reels/ReelsOverlay';
 import { StoriesBand } from '@/components/stories/StoriesBand';
 import { StoriesSurface } from '@/components/stories/StoriesSurface';
+import { FeedFilters } from '@/components/videos/FeedFilters';
 import { readAdminIconChoice } from '@/lib/admin-icon-cookie';
 import { withAuthorInstagrams } from '@/lib/author-instagram';
 import { loadFeed } from '@/lib/feed';
@@ -69,6 +70,8 @@ import {
 } from '@/lib/story-view';
 import { collectTabDots, eventsTabDot, type TabDot, type TabDotLoader } from '@/lib/tab-dots';
 import { primaryHostOrigin } from '@/lib/tenant-host';
+import { loadVideosHome } from '@/lib/videos-home';
+import { filterPills } from '@/lib/videos-home-view';
 
 /**
  * The WEB composition point for module UI (MOD-02, D-42). The API registry
@@ -815,9 +818,30 @@ const storiesHome: HomeSlotRenderer = async ({ bootstrap }) => {
   );
 };
 
+/**
+ * `videos` → home[0] at order 6 (12.12-14, D-996, D-1001, UI-D-1006..UI-D-1010): the glyph-only shortcut row under
+ * the stories band (5). It is the node of a SERVER-rendered slot that `homeSlotsFor` resolves BEFORE `/inicio`
+ * streams, so whether the Vídeos pill exists is known before the first byte and the row never appears after the
+ * first post has painted (no client fetch, no effect, no skeleton to maintain). The facts come from the cached
+ * `loadVideosHome`, which never throws: a failed read only omits the Vídeos pill. With only Tudo left the node is
+ * `null` and `HomeSlots` leaves no space.
+ */
+const videosFiltersHome: HomeSlotRenderer = async ({ bootstrap }) => {
+  const [facts, t] = await Promise.all([loadVideosHome(), getTranslations('videos.home')]);
+  const pills = filterPills({
+    modules: bootstrap.modules.map((module) => module.key),
+    permissions: bootstrap.permissions,
+    hasVisible: facts.hasVisible,
+    t,
+  });
+  return pills.length === 0 ? null : <FeedFilters pills={pills} label={t('filters.label')} />;
+};
+
 export const WEB_MODULE_REGISTRY: Partial<Record<ModuleKey, WebModule>> = {
   feed: { home: [feedHome] },
   stories: { home: [storiesHome] },
+  // 12.12-14: the shortcut row (home[0], order 6); the featured card is home[1] (order 8).
+  videos: { home: [videosFiltersHome] },
   // The manifest still declares its Início slot (order 7); no renderer here, so `homeSlotsFor`
   // skips it: the next event is the tab's dot since 2026-10-03, no longer a card on Início.
   // 2026-10-06: the events pages form an area (the REINE prototype's Eventos, Fotos, Check-in, Meus).

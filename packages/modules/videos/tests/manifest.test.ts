@@ -19,4 +19,8 @@ describe('12.12-01 - the videos manifest (D-989, D-1001)', () => {
     expect(videosModule.requires).toBeUndefined();
     expect(videosModule.routes).toBeTypeOf('function');
   });
+
+  it('declares the two home slots at orders 6 and 8 (12.12-14, D-996, D-997)', () => {
+    expect(videosModule.home).toEqual([{ order: 6 }, { order: 8 }]);
+  });
 });

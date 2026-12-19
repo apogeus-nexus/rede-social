@@ -222,6 +222,14 @@ describe('MODULE_REGISTRY — the kernel/module contract composed in the app tie
     const feedOrder = MODULE_REGISTRY.feed?.home?.[0]?.order ?? Number.NEGATIVE_INFINITY;
     expect(storiesOrder).toBeLessThan(7);
     expect(feedOrder).toBeGreaterThan(7);
+    // 12.12-14 (D-996, D-997, D-1001): `videos` spends TWO home slots, the pills row (6) and the featured
+    // card (8), between the stories band (5) and the feed (10), around the events slot (7) which has no
+    // renderer. Pinned against both neighbours so a move on either side fails here.
+    expect(MODULE_REGISTRY.videos?.home).toEqual([{ order: 6 }, { order: 8 }]);
+    const [videosRow, videosCard] = (MODULE_REGISTRY.videos?.home ?? []).map((slot) => slot.order);
+    expect(storiesOrder).toBeLessThan(videosRow ?? Number.NEGATIVE_INFINITY);
+    expect(videosCard ?? Number.POSITIVE_INFINITY).toBeLessThan(feedOrder);
+    expect(MODULE_REGISTRY.videos?.nav).toBeUndefined();
   });
 
   it('2. defineModule accepts a manifest with only a key, and it lists without nav (MOD-01 empty)', () => {

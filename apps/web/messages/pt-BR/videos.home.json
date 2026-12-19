@@ -1,0 +1,19 @@
+{
+  "videos": {
+    "home": {
+      "filters": {
+        "label": "Conteúdos",
+        "all": "Tudo",
+        "courses": "Cursos",
+        "videos": "Vídeos",
+        "events": "Eventos",
+        "lives": "Lives"
+      },
+      "featured": {
+        "region": "Vídeo em destaque",
+        "eyebrow": "Em destaque",
+        "watch": "Assistir: {title}"
+      }
+    }
+  }
+}
