@@ -107,7 +107,8 @@
         "pinned-posts.spec.ts",
         "search.spec.ts",
         "explorar-banner.spec.ts",
-        "redirect-button.spec.ts"
+        "redirect-button.spec.ts",
+        "videos-member.spec.ts"
       ]
     },
     {
@@ -266,7 +267,8 @@
         "notifications.spec.ts",
         "phase7-smoke.spec.ts",
         "csp.spec.ts",
-        "profile.spec.ts"
+        "profile.spec.ts",
+        "videos-blocks.spec.ts"
       ]
     },
     {
@@ -294,7 +296,13 @@
         "apps/web/lib/reels*",
         "apps/web/app/(app)/reels/**"
       ],
-      "specs": ["reels.spec.ts", "moderation.spec.ts", "phase4-smoke.spec.ts", "shell.spec.ts"]
+      "specs": [
+        "reels.spec.ts",
+        "moderation.spec.ts",
+        "phase4-smoke.spec.ts",
+        "shell.spec.ts",
+        "videos-reels.spec.ts"
+      ]
     },
     {
       "id": "catalog-social",
@@ -846,7 +854,8 @@
         "reels.spec.ts",
         "phase4-smoke.spec.ts",
         "phase5-smoke.spec.ts",
-        "phase6-smoke.spec.ts"
+        "phase6-smoke.spec.ts",
+        "videos-blocks.spec.ts"
       ]
     },
     {
@@ -964,6 +973,30 @@
         "packages/contracts/src/redirect-button*"
       ],
       "specs": ["redirect-button.spec.ts"]
+    },
+    {
+      "id": "videos",
+      "why": "The YouTube videos of the community (Phase 12.12): the player, cover and unavailable pieces, the member list and video page at /videos, the administrator's import, list and edit screens under /videos/gerenciar, the Inicio shortcut row and featured card, the YouTube blocks of a lesson, a live replay and an event with the read-only line on their forms, a Short in Reels, the videos module's contracts and server code, and the catalogs they read; videos-member.spec drives the member's list, the video page, a Short in the feed, isolation and the module off, videos-admin.spec the administrator's entries, edit screen, gated notice and removal, videos-blocks.spec the lesson, live and event blocks, videos-home.spec the row and the card, videos-reels.spec a Short in Reels, and csp.spec reads the YouTube hosts under the enforced policy (written, run by the owner).",
+      "globs": [
+        "apps/web/components/videos/**",
+        "apps/web/app/(app)/videos/**",
+        "apps/web/lib/videos*",
+        "apps/web/lib/video-blocks-view*",
+        "apps/web/components/reels/ShortReel*",
+        "apps/web/components/reels/short-reel-layout*",
+        "apps/web/app/(app)/eventos/[eventId]/EventVideo*",
+        "apps/web/messages/pt-BR/videos.*.json",
+        "apps/web/messages/pt-BR/admin.videos*.json",
+        "apps/web/messages/pt-BR/{app.videosRow,profile.menuVideos}.json",
+        "packages/modules/videos/**"
+      ],
+      "specs": [
+        "videos-member.spec.ts",
+        "videos-blocks.spec.ts",
+        "videos-home.spec.ts",
+        "videos-reels.spec.ts",
+        "csp.spec.ts"
+      ]
     }
   ]
 }
