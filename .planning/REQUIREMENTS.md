@@ -773,7 +773,7 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [x] **VID-11**: a video's availability is re-read from oEmbed at import, at every edit save, on "Verificar de novo" and on a member's player error (`POST /v1/videos/recheck` with an id, a 5-minute cooldown), and the stored flag changes only from the server's own oEmbed answer *(D-1000)*
 - [x] **VID-12**: every cover URL is built from the stored id on `i.ytimg.com`, and `img-src` in `apps/web/lib/csp.ts` lists exactly that host *(D-1000, UI-D-1052)*
 - [x] **VID-13**: `POST /v1/videos/manage` imports a long video with title, description and destinations, and refuses a second live row of the same video with `already_imported` *(D-992, D-998)*
-- [ ] **VID-14**: `POST /v1/feed/posts/youtube` creates a Short, in one transaction, as the library row and a `feed_posts` row (`media_kind = 'youtube'`, caption, optional community, `visibility = 'tenant'`) through the feed service *(D-999)*
+- [x] **VID-14**: `POST /v1/feed/posts/youtube` creates a Short, in one transaction, as the library row and a `feed_posts` row (`media_kind = 'youtube'`, caption, optional community, `visibility = 'tenant'`) through the feed service *(D-999)*
 - [x] **VID-15**: a member (even with `social` effective) and a support user get 403 on every import, edit, destination, recheck-as-admin and remove route *(D-989)*
 - [x] **VID-16**: the admin can list, read, edit (title and description) and soft-delete a library video; the kind is fixed after saving *(D-991, D-998)*
 - [x] **VID-17**: `PUT /v1/videos/manage/{id}/destinations` sets the Section flag and the lesson, live and event links in one transaction, validating each target in the tenant, and returns a `gated` flag per target; `GET /v1/videos/manage/targets` lists the choices for the pickers *(D-992, D-994)*
@@ -794,8 +794,8 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [x] **VID-32**: `/videos` and `/videos/{id}` render the Section with loading, empty, error and offline states and answer not-found while the module is off *(D-995, UI-D-1014..UI-D-1021)*
 - [x] **VID-33**: the admin management screens (list, import, edit, remove) render per the UI contract behind three entries (a Configurações row, a profile-menu row and a `/videos` header button) and no `/criar` entry *(D-991, UI-D-1035..UI-D-1049)*
 - [x] **VID-34**: the gated-destination notice appears under a chosen destination that is paid, locked or ticketed and never blocks saving *(D-994, UI-D-1044)*
-- [ ] **VID-35**: every new string is a pt-BR catalog key, the nine new catalog files assemble without a collision, an empty value, an escape or an ordering dependence, and `scripts/check-ui-literals.sh` passes *(PWA-03)*
-- [x] **VID-36**: the CSP end-to-end proves `i.ytimg.com` images and the `youtube-nocookie.com` frame under `enforce` with no violation *(UI-D-1052)*
+- [x] **VID-35**: every new string is a pt-BR catalog key, the nine new catalog files assemble without a collision, an empty value, an escape or an ordering dependence, and `scripts/check-ui-literals.sh` passes *(PWA-03)*
+- [ ] **VID-36**: the CSP end-to-end proves `i.ytimg.com` images and the `youtube-nocookie.com` frame under `enforce` with no violation *(UI-D-1052)*
 - [x] **VID-37**: with the module off, `/videos*` and the pill are absent and `/v1/videos*` answers 404, while already published Shorts keep showing as posts *(D-1001, UI-D-1051)*
 - [x] **VID-38**: every new response key is optional, and the web treats a missing `/v1/videos/home` as "no Vídeos pill", so the new web works against the previous API and the new API against the previous web (release order web, then migrations, then API) *(D-1001)*
 - [x] **VID-39**: the proofs of the phase (unit and component tests, API integration, pgTAP, and Playwright specs written and listed but not run by an agent) exist, are registered in the affected map, and the exit gate passes in its stated order *(D-1001)*
@@ -1754,7 +1754,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-11 | Phase 12.12 (plans 03, 04) | Complete |
 | VID-12 | Phase 12.12 (plan 09) | Complete |
 | VID-13 | Phase 12.12 (plan 05) | Complete |
-| VID-14 | Phase 12.12 (plan 06) | Pending |
+| VID-14 | Phase 12.12 (plan 06) | Complete |
 | VID-15 | Phase 12.12 (plan 04) | Complete |
 | VID-16 | Phase 12.12 (plan 04) | Complete |
 | VID-17 | Phase 12.12 (plan 05) | Complete |
@@ -1775,8 +1775,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-32 | Phase 12.12 (plan 10) | Complete |
 | VID-33 | Phase 12.12 (plans 11, 12) | Complete |
 | VID-34 | Phase 12.12 (plan 11) | Complete |
-| VID-35 | Phase 12.12 (plan 16) | Pending |
-| VID-36 | Phase 12.12 (plan 16) | Complete |
+| VID-35 | Phase 12.12 (plan 16) | Complete |
+| VID-36 | Phase 12.12 (plan 16) | Pending |
 | VID-37 | Phase 12.12 (plans 05, 10) | Complete |
 | VID-38 | Phase 12.12 (plan 14) | Complete |
 | VID-39 | Phase 12.12 (plan 16) | Complete |
