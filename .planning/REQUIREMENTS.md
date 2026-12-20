@@ -795,11 +795,11 @@ Added by Phase 12.12 planning (2026-12-19). The tenant admin, and only the admin
 - [x] **VID-33**: the admin management screens (list, import, edit, remove) render per the UI contract behind three entries (a Configurações row, a profile-menu row and a `/videos` header button) and no `/criar` entry *(D-991, UI-D-1035..UI-D-1049)*
 - [x] **VID-34**: the gated-destination notice appears under a chosen destination that is paid, locked or ticketed and never blocks saving *(D-994, UI-D-1044)*
 - [ ] **VID-35**: every new string is a pt-BR catalog key, the nine new catalog files assemble without a collision, an empty value, an escape or an ordering dependence, and `scripts/check-ui-literals.sh` passes *(PWA-03)*
-- [ ] **VID-36**: the CSP end-to-end proves `i.ytimg.com` images and the `youtube-nocookie.com` frame under `enforce` with no violation *(UI-D-1052)*
+- [x] **VID-36**: the CSP end-to-end proves `i.ytimg.com` images and the `youtube-nocookie.com` frame under `enforce` with no violation *(UI-D-1052)*
 - [x] **VID-37**: with the module off, `/videos*` and the pill are absent and `/v1/videos*` answers 404, while already published Shorts keep showing as posts *(D-1001, UI-D-1051)*
 - [x] **VID-38**: every new response key is optional, and the web treats a missing `/v1/videos/home` as "no Vídeos pill", so the new web works against the previous API and the new API against the previous web (release order web, then migrations, then API) *(D-1001)*
-- [ ] **VID-39**: the proofs of the phase (unit and component tests, API integration, pgTAP, and Playwright specs written and listed but not run by an agent) exist, are registered in the affected map, and the exit gate passes in its stated order *(D-1001)*
-- [ ] **VID-40**: the manual-ledger rows for what no automation can prove (the real YouTube iframe, real phones, the policy review of the Reels stage, the real import from the production egress) are written and handed to the owner, every row pending *(D-994, D-1002)*
+- [x] **VID-39**: the proofs of the phase (unit and component tests, API integration, pgTAP, and Playwright specs written and listed but not run by an agent) exist, are registered in the affected map, and the exit gate passes in its stated order *(D-1001)*
+- [x] **VID-40**: the manual-ledger rows for what no automation can prove (the real YouTube iframe, real phones, the policy review of the Reels stage, the real import from the production egress) are written and handed to the owner, every row pending *(D-994, D-1002)*
 
 ### Database per tenant
 
@@ -1776,11 +1776,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VID-33 | Phase 12.12 (plans 11, 12) | Complete |
 | VID-34 | Phase 12.12 (plan 11) | Complete |
 | VID-35 | Phase 12.12 (plan 16) | Pending |
-| VID-36 | Phase 12.12 (plan 16) | Pending |
+| VID-36 | Phase 12.12 (plan 16) | Complete |
 | VID-37 | Phase 12.12 (plans 05, 10) | Complete |
 | VID-38 | Phase 12.12 (plan 14) | Complete |
-| VID-39 | Phase 12.12 (plan 16) | Pending |
-| VID-40 | Phase 12.12 (plan 16) | Pending |
+| VID-39 | Phase 12.12 (plan 16) | Complete |
+| VID-40 | Phase 12.12 (plan 16) | Complete |
 | DBT-01 | Phase 09.2 (plans 02, 14) | Complete |
 | DBT-02 | Phase 09.2 (plans 03, 14) | Complete |
 | DBT-03 | Phase 09.2 (plan 03) | Complete |

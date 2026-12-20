@@ -2,9 +2,9 @@
 gsd_state_version: "1.0"
 current_phase: "12.12"
 current_phase_name: Vídeos do canal do YouTube do cliente
-current_plan: "15 done (01, 02, 09, 03, 07, 08, 04, 05, 06, 11, 10, 12, 13, 14, 15 done; next and last: 16)"
+current_plan: "16 done (all 16 plans of Phase 12.12 have a SUMMARY; the phase is not closed: verification and the owner ledger remain)"
 status: executing
-stopped_at: Completed 12.12-13-PLAN.md
+stopped_at: Completed 12.12-16-PLAN.md
 last_updated: "2026-12-19T23:57:14.472Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 12.12 execution started
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 12.12 (Vídeos do canal do YouTube do cliente) — EXECUTING
-Current Plan: 15 done (01, 02, 09, 03, 07, 08, 04, 05, 06, 11, 10, 12, 13, 14, 15 done)
+Current Plan: 16 done (all 16 plans have a SUMMARY)
 Total Plans in Phase: 16
-Plan: 15 of 16 done (next and last: 16)
+Plan: 16 of 16 done (phase not closed)
 Status: Ready to execute
-Last activity: 2026-12-19 — Phase 12.12 execution started
+Last activity: 2026-12-19 — Phase 12.12 plan 16 done (specs listed, catalog proof, release note, ledger, exit gate)
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
