@@ -460,11 +460,14 @@ test.describe('12.12 - the YouTube videos under the enforced policy', () => {
     const tenant = vidTenant;
     if (!tenant) throw new Error('the tenant was not created');
     const hostsAsked = new Set<string>();
+    // The player loads the IFrame API script from www.youtube.com; nothing else may come from it.
+    const youtubeComPaths = new Set<string>();
     await page.route(
       (url) => PROVIDER_HOST.test(url.hostname),
       async (route) => {
         const url = new URL(route.request().url());
         hostsAsked.add(url.hostname);
+        if (url.hostname === 'www.youtube.com') youtubeComPaths.add(url.pathname);
         if (url.hostname === 'i.ytimg.com') {
           await route.fulfill({ contentType: 'image/gif', body: GIF });
         } else if (route.request().resourceType() === 'document') {
@@ -490,10 +493,14 @@ test.describe('12.12 - the YouTube videos under the enforced policy', () => {
     await page.getByRole('button', { name: /Short csp/ }).click();
     await expect(page.locator('iframe')).toHaveCount(1);
 
-    // Only the two hosts the policy lists for the videos were asked, and the thumbnail host was.
+    // Only the hosts the policy lists for the videos were asked (the thumbnails, the privacy frame
+    // and www.youtube.com for the IFrame API script alone), and the thumbnail host was.
     expect(
-      [...hostsAsked].filter((h) => !['i.ytimg.com', 'www.youtube-nocookie.com'].includes(h)),
+      [...hostsAsked].filter(
+        (h) => !['i.ytimg.com', 'www.youtube-nocookie.com', 'www.youtube.com'].includes(h),
+      ),
     ).toEqual([]);
+    expect([...youtubeComPaths].filter((p) => !p.endsWith('iframe_api'))).toEqual([]);
     expect(hostsAsked.has('i.ytimg.com')).toBe(true);
     expect(hostsAsked.has('www.youtube-nocookie.com')).toBe(true);
     expect(violations()).toEqual([]);
