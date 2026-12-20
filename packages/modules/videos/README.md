@@ -3,13 +3,29 @@
 The tenant's library of YouTube videos (Phase 12.12, VID-01..): the admin imports videos from the
 customer's channel by pasting a link, the Videos list shows them, a long video can be attached to a lesson,
 a live or an event, and a Short becomes a Reels post. The module is on for every tenant (D-1001); turning
-it off hides the admin's import and leaves what was already published untouched.
+it off hides the Vídeos list, the Início shortcut and the lesson, live and event blocks, answers `404
+MODULE_DISABLED` on every route and leaves what was already published untouched (a Short keeps showing as a post).
+
+## Tables
 
 **This package holds no tables of its own.** The tables, the reader and the availability rechecks are KERNEL
-code (`@rede-social/core/server/youtube/*`), because the feed, the courses and the events read the same
-rows. The package owns the staff routes (plans 04 and 05: the import, the destinations and the picker), the
-member routes (plan 05: the Vídeos section, one video, the home facts and the re-check), their contracts and
-the manifest; the UI arrives with plan 14.
+code (`@rede-social/core/server/youtube/*`), because the feed, the courses and the events read the same rows.
+The library is in the kernel, so no other module imports this package: the lesson, the live replay and the
+event page read the library only through the kernel reader and the four `app.*` functions of migration
+`20261219115809_youtube_video_functions`, and the feed reads a Short through the kernel too. The package owns
+the staff routes (the import, the library, the edit screen, the destinations and the picker), the member routes
+(the Vídeos section, one video, the home facts and the member re-check), their contracts and the manifest.
+
+| Table | What it holds |
+|---|---|
+| `youtube_videos` | one row per imported video: the 11-character id, `kind` (`long` or `short`), the title (a long video's is 1 to 100 characters), the description, `in_section`, `featured` (needs `in_section`), `unavailable_at`, the author and the soft-delete stamp. A Short never sits in the Section and is never featured |
+| `youtube_video_links` | one row per place a long video appears in: `target_kind` (`lesson`, `live`, `event`) and `target_id` (no foreign key, so a removed target leaves an inert link) |
+
+A **Short is a feed post**, not a library row of its own screen: `feed_posts.media_kind = 'youtube'` with
+`youtube_video_id` set (migration `20261219115151_feed_youtube_kind`). It is published by the feed, listed by Reels
+and removed with its post; the library only keeps the row and refuses a Short on its edit, delete and destinations
+routes with `409 short_uses_post`. The library screens, the lesson block, the live replay and the event video are
+long videos only.
 
 The destinations engine (`server/destinations.ts`) reads the lessons, lives and events of a tenant and the store
 and payment link tables with RAW, READ-ONLY SQL and imports no other module's package or schema (MOD-02, the
@@ -105,4 +121,4 @@ None.
 ## Reuse
 
 The worked example of mounting a module lives in `packages/reuse-fixture`. A host app must provide the
-kernel tables of Phase 12.12 once they exist, a request id and a per-request logger.
+kernel tables `youtube_videos` and `youtube_video_links`, a request id and a per-request logger.

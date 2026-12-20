@@ -7322,3 +7322,168 @@ previous API never names the column, so it is not dropped.
 - "Gestão" shows only to the administrator.
 - At 360px, a member's own profile shows the totals card with both rows, nothing clipped.
 - The end-to-end specs changed by this phase were listed and typechecked, not run.
+
+## Phase 12.12 release (YouTube videos)
+
+**Every step below is run by the developer, by hand, in this order.** No plan has run any of them: an agent pushed,
+deployed and applied nothing of Phase 12.12 to a hosted project, no agent touches homolog or production, and the four
+migrations were applied to the LOCAL stack only. No command here prints a secret, and nothing in this section claims a
+step was run. Phase 12.12 ships ON TOP of the Phase 12.11 release (screen adjustments) and of every release above it. The
+proofs only the owner can run (the real YouTube behaviour of the player, the production policy, real phones, the import
+against a real video and a real Short, the server re-check of a really removed video, the module on for every tenant, the
+spec runs, the words the planner chose) are in the ledger
+`.planning/phases/12.12-videos-do-canal-do-youtube-do-cliente/12.12-MANUAL-PROOFS.md`; it ships with every row `pending`,
+and a row becomes `passed` only with the evidence you paste and your own date. The planned publication date is 29/12.
+
+**Four migrations, all expand-only**, in this order (the file names are the whole list):
+
+1. `20261219114856_youtube_videos_tables.sql`: two new tables, `youtube_videos` and `youtube_video_links`, with their
+   constraints, indexes and row level security.
+2. `20261219115125_videos_module_key.sql`: widens the `tenant_modules_key_chk` check to admit the key `videos` and writes
+   one enabled `videos` row for every existing tenant (`on conflict do nothing`, so a tenant already switched off stays off
+   and a second run writes nothing). **The module is on for every tenant from the migration** (D-1001); it is a one-way
+   door in the sense that the row is written into every tenant project.
+3. `20261219115151_feed_youtube_kind.sql`: `feed_posts` gains a nullable `youtube_video_id` and the media kind `youtube`
+   (a Short is a feed post). No existing row is rewritten.
+4. `20261219115809_youtube_video_functions.sql`: four new `app.*` functions (the lesson card behind the lesson's own gate,
+   the live and event card, the member's re-check claim and the availability write). No existing function is replaced.
+
+The expand-only grep prints nothing destructive beyond the one check it names (the widened `tenant_modules_key_chk` is a
+drop and re-add of a constraint in the same file, satisfied by every existing row):
+`grep -inE 'drop (table|column)|rename|set not null|alter column .* type' supabase/migrations/2026121911*.sql`. Migrations
+are never rolled back (forward-only; a fix is a new migration). Every local command of this phase carried `--local`: a
+`supabase` command without it would reach the hosted project the CLI is linked to.
+
+### What ships
+
+- **The migrations above**, in the TENANT set, applied to every tenant project through the ledgered fan-out (the Cloud Run
+  Job `migrateAll`, databases before the services, one project at a time, never two runs at once). The central project
+  holds no table of this phase.
+- **The API and the worker (one image, deployed together).** No new queue, job, Realtime topic, package,
+  credential or environment variable. New routes under `/v1/videos` (the staff library under `/v1/videos/manage/*`, behind
+  `videos.manage`, composed for the administrator only; the member routes, the home facts and the re-check), the Short in
+  the feed and Reels reads, and the kernel reader of the lesson, live and event cards. A tenant with the module off gets
+  `404 MODULE_DISABLED` on every route of the module.
+- **The web.** The Vídeos list and the video page, the Início pill and the featured card, the YouTube frame and its
+  facade, the import, library and edit screens of the administrator, the read-only YouTube line on the lesson, live and
+  event forms, the Short's 9:16 stage in Reels, and the catalog files `videos.*`, `admin.videos*`, `app.videosRow` and
+  `profile.menuVideos`.
+- **No new environment variable and no new secret.** The API reads YouTube's public oEmbed address and one public page
+  probe (`HEAD /shorts/{id}`); neither needs a key.
+- **The content security policy gains one host.** `img-src` lists `https://i.ytimg.com` (once, no wildcard) for the
+  thumbnails; the frame is the privacy host `https://www.youtube-nocookie.com`, already listed under `frame-src`. The
+  enforced run is the CI job `e2e-pwa`, which now carries the added YouTube case of `csp.spec.ts`; it is not run on the
+  development machine, so either run `pnpm --filter @rede-social/web e2e:pwa` on a machine with the matching browser first,
+  or accept that a red run holds the migrations, API and worker while the web is already live.
+
+### Read-only check on EVERY hosted project (run before anything else)
+
+Run these on each hosted tenant project, **including the one that holds several tenants (project 0)**. They only read.
+Paste shapes and counts in the ledger; never a project reference, a tenant name or a member's e-mail.
+
+```sql
+-- A. Do the tables already exist? (expected before the release: no row)
+select table_name from information_schema.tables
+ where table_schema = 'public' and table_name in ('youtube_videos', 'youtube_video_links');
+-- B. Are the versions already recorded? (expected before the release: no row)
+select version from supabase_migrations.schema_migrations where version like '2026121911%';
+```
+
+### Order
+
+1. **Migrations** on every tenant database first (project 0 included), through the migrate job.
+2. **API and worker** second, together, from the same image build, once every project is current.
+3. **Web** after, once the new API answers. The web can ship before the API: the Início pill and card appear only when the
+   API serving `/v1/videos/home` is live, so a new web with an old API shows no pill and no card, and the screens that
+   need the new API are expected to show their own error state (not proven against a real old API).
+
+**How this maps onto the shipped pipeline.** One push to `master` starts the Vercel production build of the web and the
+API workflow side by side; the workflow, once it passes `checks` and the single `production` approval, runs the migrations,
+then the migrate Job, then the API, then the worker. The web is normally live first. Give the `production` approval without
+delay. **Never release the API before the migrations reach every project:** the schema gate holds an unmigrated project
+out `updating`.
+
+### New web with an old API, and the reverse
+
+| Window | What happens |
+|--------|--------------|
+| New web, old API | No Início pill, no featured card, no Vídeos list data; the administrator's import and library are expected to show an error state; a lesson, live or event shows no YouTube block. Today's screens are unchanged. |
+| New API, old web | Nothing visible: the old web never asks for the new routes, and the feed's answers keep the shapes the old web reads for every post that is not a Short. |
+| Old web after a Short exists | A Short is a `youtube` post; an old web that strict-parses the feed may refuse a page that holds one. Do not roll the web back alone once a Short is published. |
+
+### Per-tenant effect
+
+- **Every tenant has the module on from the migration**, with no video: the list is empty, the pill is hidden (it needs a
+  visible video), and the administrator sees the library empty with the import button. The super admin turns it off or on
+  per tenant in the platform panel.
+- **The public-embed risk (D-994).** The player is the privacy YouTube frame, so a video is exactly as public as it is on
+  YouTube: anyone who knows the address watches it outside the app, whatever gate the lesson, live or event has in the app.
+  The edit screen says so next to every gated destination. **The advice to every customer: for paid content use an
+  "unlisted" video (em portugues, "nao listado"), never a public one.** A removed, private or embedding-off video shows the
+  "Video indisponivel no YouTube" screen instead of the player, and the server re-checks it (a member's re-check has a
+  300-second cooldown).
+- **A Short is a feed post.** It appears in the feed and in Reels, never in the Vídeos list; the library keeps its row and
+  refuses to edit or delete it (the post is the way).
+- **Other tenants never see it:** every read takes the tenant from the session and every row carries `tenant_id` under row
+  level security.
+
+### Rollback, in this order
+
+1. **Module off per tenant**, by the super admin in the platform panel (the safe first move; it hides every screen and keeps
+   every row and every published Short as a post).
+2. **Then the web**, Vercel Instant Rollback to the previous production deployment, after the API and the worker are rolled
+   back first if the approval was already given (`gcloud run services update-traffic api --to-revisions=<previous>=100
+   --region=southamerica-east1`, then the same for `worker`): never roll the web back alone once a Short is published.
+3. **Never the migrations.** They are forward-only; the tables, the `youtube` post kind and the functions stay in place and
+   the older code never names them.
+
+### After the migration: read-only checks (every project)
+
+```sql
+-- C. The two tables exist with row level security on. Expected: two rows, both t.
+select relname, relrowsecurity from pg_class
+ where relnamespace = 'public'::regnamespace and relname in ('youtube_videos', 'youtube_video_links');
+-- D. The module row exists for every tenant. Expected: tenants_without_row = 0.
+select count(*) as tenants_without_row from public.tenants t
+ where not exists (select 1 from public.tenant_modules m where m.tenant_id = t.id and m.module_key = 'videos');
+-- E. No video is stored on the day of the release. Expected: 0 and 0.
+select (select count(*) from public.youtube_videos) as videos,
+       (select count(*) from public.youtube_video_links) as links;
+```
+
+### After the release: first-day checks
+
+On a hosted tenant, once all three steps are live, one observation each:
+
+1. The tables, the module rows and the empty library (queries C to E).
+2. As the administrator, Configuracoes and the profile menu offer the Vídeos row, and the import reads a real public video
+   link (the title, the channel and the suggested kind) and a real Short link; as a member and as a support user, the
+   library answers the not-found.
+3. A long video in the Section reaches the Vídeos list and the video page plays; a destination-only video is not listed.
+4. A video attached to a lesson, to a live replay and to an event shows on the member's page behind that page's own gate.
+5. A Short reaches the feed as a facade and Reels as a stage; the first tap on a phone plays it with sound.
+6. A removed video shows the unavailable screen and the administrator's library shows the pill.
+7. Another tenant sees none of it; with the module off nothing shows and a published Short stays a post.
+
+### Smoke checks (on the homolog host once it serves this release)
+
+On a homolog tenant with `feed` and `videos` on, one administrator and one member, on a phone and on a desktop browser (the
+real-device walks and the real YouTube behaviour are ledger rows). The five Phase 12.12 specs (`videos-member`,
+`videos-admin`, `videos-blocks`, `videos-home`, `videos-reels`) and the added `csp.spec.ts` case were written and listed,
+never run: the owner runs them on a machine whose browser matches Playwright, local stack only.
+
+### Owner checks, none answered yet
+
+- The words the planner wrote in pt-BR (the picker, the community sheet, the load-more and loading lines, the gated
+  notice's wording and the "nao listado" advice) are yours to read and change.
+- On a desktop about 768 px wide with no room beside the box, the approved frame's measures cannot be used as drawn; the
+  shipped 9:16 column gives a smaller box. The phone measures match the frame.
+- One hand-edited lockfile: run `pnpm install --frozen-lockfile` once with network (the offline install could not run).
+- The owner's dashboard snapshot still counts a Short as text or link (the SQL functions were not changed).
+- Nothing of YouTube itself was ever asked by an agent: the oEmbed read, the Short probe, the player errors and the policy
+  under enforcement are proven only by the ledger rows.
+
+### Manual proofs (hosted)
+
+See the ledger `12.12-MANUAL-PROOFS.md` named at the top. A row becomes `passed` only with the evidence you paste and your
+own date.
