@@ -122,3 +122,8 @@ None.
 
 The worked example of mounting a module lives in `packages/reuse-fixture`. A host app must provide the
 kernel tables `youtube_videos` and `youtube_video_links`, a request id and a per-request logger.
+
+A host app's content security policy must list `https://i.ytimg.com` in `img-src` (the covers) and
+`https://www.youtube-nocookie.com` in `frame-src` (the player). The player's helper script comes from
+`https://www.youtube.com/iframe_api` and needs no host entry: a nonced script inserts it, so `strict-dynamic`
+admits it. It is the only thing the page asks of `www.youtube.com`.
