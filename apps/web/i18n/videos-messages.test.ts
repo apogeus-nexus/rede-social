@@ -104,7 +104,7 @@ describe('the Phase 12.12 catalog files (VID-39)', () => {
       const bytes = readFileSync(join(dir, file));
       const text = bytes.toString('utf8');
       expect(Buffer.from(text, 'utf8').equals(bytes), `${file} round-trips as UTF-8`).toBe(true);
-      expect(text, `${file} replacement character`).not.toContain('�');
+      expect(text, `${file} replacement character`).not.toContain(String.fromCharCode(0xfffd));
       expect(text, `${file} escape`).not.toMatch(/\\u[0-9a-fA-F]{4}/);
       expect(text.normalize('NFC') === text, `${file} is NFC`).toBe(true);
     }
@@ -115,6 +115,20 @@ describe('the Phase 12.12 catalog files (VID-39)', () => {
     const backward = assembleMessages(dir, [...PRESENT].reverse());
     expect(backward).toEqual(forward);
     expect(JSON.stringify(backward)).toBe(JSON.stringify(forward));
+  });
+
+  it('reads a fixture word with a combining accent and an emoji back unchanged (verbatim, never normalised)', () => {
+    const fixtures = mkdtempSync(join(tmpdir(), 'rede-social-videos-encoding-'));
+    const combining = 'cafe\u0301';
+    const emoji = 'ola \u{1F44B}';
+    writeFileSync(
+      join(fixtures, 'videos.enc.json'),
+      JSON.stringify({ videos: { word: combining, wave: emoji } }),
+    );
+    const merged = assembleMessages(fixtures, ['videos.enc.json']);
+    expect(lookup(merged, 'videos.word')).toBe(combining);
+    expect(lookup(merged, 'videos.wave')).toBe(emoji);
+    expect((lookup(merged, 'videos.word') as string).normalize('NFC')).not.toBe(combining);
   });
 
   it('refuses a key that is a string in one file and a branch in another, in either file order', () => {
