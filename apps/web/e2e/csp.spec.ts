@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { type BrowserContext, expect, type Page, type Response, test } from '@playwright/test';
+import postgres from 'postgres';
 import {
   closeAdmin,
   createLinkPreviewPostAs,
@@ -9,6 +10,7 @@ import {
   memberProfileForEmail,
   resetMemberProfile,
 } from './admin';
+import { closeCoursesAdmin, createCoursesTenant, deleteCoursesTenant } from './courses-admin';
 import { collectCspViolations } from './csp-collector';
 import {
   expectTenantBrand,
@@ -371,6 +373,129 @@ test.describe('D-346 — the whole app under the enforced policy', () => {
     // identical under report-only, so not a policy effect); nothing follows it here.
     await visit(page, `${hosts.platform}${href}`);
 
+    expect(violations()).toEqual([]);
+  });
+});
+
+/**
+ * Phase 12.12 (plan 12.12-16; VID-39, D-1000): the YouTube videos under the ENFORCED policy. A throwaway tenant
+ * `e2e-csp-vid-<project>` (the walk above keeps its "no provider request before a tap" check on `rede-demo`, which
+ * these rows must never reach) holds one long video in the Section and one Short posted to the feed. The list, the
+ * video page and the Short's post page are visited with the three provider hosts answered locally, and the page
+ * must ask only `i.ytimg.com` (thumbnails) and `www.youtube-nocookie.com` (the privacy frame) and fire no
+ * violation. The IFrame API script is stubbed too: no request leaves the machine. WRITTEN AND LISTED, NEVER RUN BY
+ * AN AGENT (the browser install needs the owner's word). Only its own tenant is written, removed in `afterAll`;
+ * after a crash, delete the tenant `e2e-csp-vid-<project>` on the LOCAL stack (the next run does it first).
+ */
+test.describe('12.12 - the YouTube videos under the enforced policy', () => {
+  test.describe.configure({ mode: 'serial', timeout: 180_000 });
+  test.skip(
+    Boolean(process.env.PLAYWRIGHT_BASE_URL),
+    'local stack only (the rows are written through the admin connection)',
+  );
+
+  const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+  let vidClient: ReturnType<typeof postgres> | null = null;
+  let vidTenant: Awaited<ReturnType<typeof createCoursesTenant>> | null = null;
+  let vidRowId = '';
+  let shortPostId = '';
+
+  function vidSql() {
+    vidClient ??= postgres(
+      process.env.PLAYWRIGHT_DB_URL ?? 'postgres://postgres:postgres@127.0.0.1:54322/postgres',
+      { prepare: false, max: 2 },
+    );
+    return vidClient;
+  }
+
+  test.beforeAll(async ({ browser: _browser }, testInfo) => {
+    const t = await createCoursesTenant(`e2e-csp-vid-${testInfo.project.name}`, SEED_PASSWORD, [
+      'feed',
+      'videos',
+    ]);
+    vidTenant = t;
+    const rows = await vidSql()`
+      insert into public.youtube_videos
+        (tenant_id, video_id, kind, title, in_section, created_by_user_id)
+      select ${t.tenantId}::uuid, 'e2ecspv0001', 'long', 'Teste csp video', true, m.user_id
+        from public.memberships m
+       where m.tenant_id = ${t.tenantId}::uuid and m.role = 'admin_tenant' and m.deleted_at is null
+       order by m.joined_at
+       fetch first 1 rows only
+      returning id::text as id`;
+    vidRowId = (rows[0]?.id as string | undefined) ?? '';
+    const shorts = await vidSql()`
+      insert into public.youtube_videos
+        (tenant_id, video_id, kind, title, created_by_user_id)
+      select ${t.tenantId}::uuid, 'e2ecspv0002', 'short', '', m.user_id
+        from public.memberships m
+       where m.tenant_id = ${t.tenantId}::uuid and m.role = 'admin_tenant' and m.deleted_at is null
+       order by m.joined_at
+       fetch first 1 rows only
+      returning id::text as id, created_by_user_id::text as author_id`;
+    const short = shorts[0];
+    if (!vidRowId || !short) throw new Error('could not insert the video fixtures');
+    const posts = await vidSql()`
+      insert into public.feed_posts
+        (tenant_id, author_user_id, caption, media_kind, youtube_video_id)
+      values (${t.tenantId}::uuid, ${short.author_id as string}::uuid, 'Short csp', 'youtube',
+              ${short.id as string}::uuid)
+      returning id::text as id`;
+    shortPostId = (posts[0]?.id as string | undefined) ?? '';
+  });
+
+  test.afterAll(async () => {
+    if (vidTenant) {
+      await vidSql()`delete from public.feed_posts where tenant_id = ${vidTenant.tenantId}::uuid`;
+      await deleteCoursesTenant(vidTenant.slug);
+    }
+    await vidClient?.end();
+    vidClient = null;
+    await closeCoursesAdmin();
+  });
+
+  test('csp walk - the video list, a video page and a Short facade ask only the thumbnail and privacy hosts and fire no violation', async ({
+    page,
+  }) => {
+    const tenant = vidTenant;
+    if (!tenant) throw new Error('the tenant was not created');
+    const hostsAsked = new Set<string>();
+    await page.route(
+      (url) => PROVIDER_HOST.test(url.hostname),
+      async (route) => {
+        const url = new URL(route.request().url());
+        hostsAsked.add(url.hostname);
+        if (url.hostname === 'i.ytimg.com') {
+          await route.fulfill({ contentType: 'image/gif', body: GIF });
+        } else if (route.request().resourceType() === 'document') {
+          await route.fulfill({
+            contentType: 'text/html',
+            body: '<!doctype html><title>stub</title><p>stub player</p>',
+          });
+        } else if (url.pathname.endsWith('iframe_api')) {
+          await route.fulfill({ contentType: 'text/javascript', body: '' });
+        } else {
+          await route.abort();
+        }
+      },
+    );
+    const violations = await collectCspViolations(page);
+
+    await login(page, tenant.memberEmail, SEED_PASSWORD, tenant.origin);
+    await visit(page, `${tenant.origin}/videos`);
+    await visit(page, `${tenant.origin}/videos/${vidRowId}`);
+    await expect(page.locator('iframe')).toHaveCount(1);
+    await visit(page, `${tenant.origin}/post/${shortPostId}`);
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await page.getByRole('button', { name: /Short csp/ }).click();
+    await expect(page.locator('iframe')).toHaveCount(1);
+
+    // Only the two hosts the policy lists for the videos were asked, and the thumbnail host was.
+    expect(
+      [...hostsAsked].filter((h) => !['i.ytimg.com', 'www.youtube-nocookie.com'].includes(h)),
+    ).toEqual([]);
+    expect(hostsAsked.has('i.ytimg.com')).toBe(true);
+    expect(hostsAsked.has('www.youtube-nocookie.com')).toBe(true);
     expect(violations()).toEqual([]);
   });
 });

@@ -992,6 +992,7 @@
       ],
       "specs": [
         "videos-member.spec.ts",
+        "videos-admin.spec.ts",
         "videos-blocks.spec.ts",
         "videos-home.spec.ts",
         "videos-reels.spec.ts",
