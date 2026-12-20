@@ -5,10 +5,10 @@ current_phase_name: Vídeos do canal do YouTube do cliente
 current_plan: "16 done (all 16 plans of Phase 12.12 have a SUMMARY; the phase is not closed: verification and the owner ledger remain)"
 status: executing
 stopped_at: Completed 12.12-16-PLAN.md
-last_updated: "2026-12-19T23:57:14.472Z"
+last_updated: "2026-12-20T12:53:02.551Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 12.12 execution started
-state_head: 4dcba2d2731f5d499e9f73e0da3c8282f664f7f1
+state_head: d860064b2ef2de6ba27a25f4a03d456867509895
 progress:
   total_phases: 43
   completed_phases: 0
@@ -1454,6 +1454,7 @@ None yet.
 | 66 | Fix the 12.10-05 button budget case (feed-query-budget): count the fixtures on the page instead of a fixed ten, so a freshly seeded CI database passes; first-deploy CI failure | 2026-12-15 | 7e5268f2 | — | — |
 | 261217-nsg | Páginas "Ferramentas" e "Apps" como "Em breve" (só front, modelo do mock) | 2026-12-17 | 84faf0c9 | complete | [261217-nsg-paginas-ferramentas-e-apps-como-em-breve](./quick/261217-nsg-paginas-ferramentas-e-apps-como-em-breve/) |
 | 261217-ody | Fundo de foto ou vídeo (arquivo ou YouTube) na tela de login, escolhido pelo admin do tenant | 2026-12-17 | e77504b7 | Needs Review | [261217-ody-fundo-de-foto-ou-video-na-tela-de-login-](./quick/261217-ody-fundo-de-foto-ou-video-na-tela-de-login-/) |
+| 69 | Fix the 12.12 CSP walk spec: allow www.youtube.com for the IFrame API script only (CI run 50571531776) | 2026-12-20 | d860064b | — | — |
 
 ### Roadmap Evolution
 
