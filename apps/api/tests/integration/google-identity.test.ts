@@ -1,8 +1,19 @@
+import { PLATFORM_TERMS_VERSION } from '@rede-social/contracts';
 import { sqlClient } from '@rede-social/core/db';
 import { redeemGoogleIdentity } from '@rede-social/core/server/tenancy/google-identity';
 import { createClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminSql, allowEmail, HOSTS, removeIdentitiesByPrefix, SEED_PASSWORD } from './setup';
+import {
+  adminSql,
+  allowEmail,
+  api,
+  authAdmin,
+  createSharedIdentity,
+  HOSTS,
+  removeIdentitiesByPrefix,
+  SEED_PASSWORD,
+  signInAs,
+} from './setup';
 
 /**
  * Phase 14, plan 04 (GOOG-05..08; D-1057, D-1058, D-1059, D-1067, D-1069, D-495): the decision table that turns a
@@ -73,6 +84,75 @@ const publishableClient = () =>
 const sessionOf = async (tokenHash: string) =>
   publishableClient().auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
 
+/** The password a squatter (or any throwaway password account) types; never a seed secret. */
+const SQUATTER_PASSWORD = 'Segredo123';
+
+/** The tenant id of the second seed tenant, for the "membership in another tenant" refusal. */
+let labId = '';
+let demoRulesVersion = 1;
+
+const authUserIds = async (email: string) => (await authUsersOf(email)).map((row) => row.id);
+
+/** Everything the cascade of a deleted account must leave at zero, by the OLD user id. */
+const leftoversOf = async (id: string) => {
+  const [row] = await adminSql<
+    { users: number; memberships: number; consents: number; profiles: number; auth: number }[]
+  >`
+    select (select count(*)::int from public.users where id = ${id}::uuid) as users,
+           (select count(*)::int from public.memberships where user_id = ${id}::uuid) as memberships,
+           (select count(*)::int from public.consent_records where user_id = ${id}::uuid) as consents,
+           (select count(*)::int from public.member_profiles p
+              join public.memberships m on m.id = p.membership_id
+             where m.user_id = ${id}::uuid) as profiles,
+           (select count(*)::int from auth.users where id = ${id}::uuid) as auth`;
+  return row;
+};
+
+/** A squatter the way the public sign-up route makes one: UNCONFIRMED, an active member, the typed name, two consents. */
+const squatterBySignup = async (label: string) => {
+  const email = throwaway(label);
+  const res = await api.request('/v1/public/signup/rede-demo', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-client-ip': '203.0.113.7' },
+    body: JSON.stringify({
+      name: 'Nome do Intruso',
+      email,
+      password: SQUATTER_PASSWORD,
+      consents: {
+        tenantRulesVersion: demoRulesVersion,
+        platformTermsVersion: PLATFORM_TERMS_VERSION,
+      },
+    }),
+  });
+  expect(res.status).toBe(201);
+  const [id] = await authUserIds(email);
+  if (!id) throw new Error('the sign-up left no auth user');
+  return { email, id };
+};
+
+/** An UNCONFIRMED account with a password and, optionally, a plain active `member` row in rede-demo. */
+const unconfirmed = async (label: string, options: { member?: boolean } = {}) => {
+  const email = throwaway(label);
+  const { data, error } = await authAdmin().createUser({
+    email,
+    password: SQUATTER_PASSWORD,
+    email_confirm: false,
+  });
+  if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
+  const id = data.user.id;
+  if (options.member !== false) {
+    await adminSql`
+      insert into public.memberships (tenant_id, user_id, role, status)
+      values (${demoId}::uuid, ${id}::uuid, 'member', 'active')`;
+  }
+  return { email, id };
+};
+
+const confirmedSessionDenied = async (email: string, password: string) => {
+  const attempt = await publishableClient().auth.signInWithPassword({ email, password });
+  return attempt.error !== null && attempt.data.session === null;
+};
+
 beforeAll(async () => {
   if (!SEED_PASSWORD) throw new Error('SEED_PASSWORD is required (same value as `pnpm db:seed`)');
   const [demo] = await adminSql<{ tenant_id: string }[]>`
@@ -80,6 +160,12 @@ beforeAll(async () => {
      where host = ${HOSTS.demo} and verified_at is not null limit 1`;
   if (!demo) throw new Error(`no verified seed tenant behind ${HOSTS.demo}`);
   demoId = demo.tenant_id;
+  const [lab] = await adminSql<{ id: string; rules_version: number }[]>`
+    select id, rules_version from public.tenants where slug = 'rede-lab'`;
+  labId = lab?.id ?? '';
+  const [demoRow] = await adminSql<{ rules_version: number }[]>`
+    select rules_version from public.tenants where id = ${demoId}::uuid`;
+  demoRulesVersion = demoRow?.rules_version ?? 1;
   await removeIdentitiesByPrefix(PREFIX);
 });
 
@@ -152,5 +238,177 @@ describe('a new person (tracer, GOOG-05; D-1057, D-1058, D-1067)', () => {
       }),
     ).rejects.toBeDefined();
     expect(await authUsersOf(email)).toHaveLength(0);
+  });
+});
+
+describe('an account already exists (GOOG-06, GOOG-07; D-1059, D-1069)', () => {
+  it('1. a confirmed password account with a membership: the same account, nothing changed, the password still works', async () => {
+    const who = await createSharedIdentity({ prefix: PREFIX, memberships: [{ host: 'demo' }] });
+    const before = await authUsersOf(who.email);
+    const membershipsBefore = await countOf('memberships', who.userId);
+
+    const result = await redeem(who.email);
+
+    expect(result).toMatchObject({ outcome: 'ok', userId: who.userId, created: false });
+    expect(await authUsersOf(who.email)).toHaveLength(1);
+    const [after] = await authUsersOf(who.email);
+    expect(after?.google_sub).toBeNull();
+    expect(after?.user_name).toBe(before[0]?.user_name ?? null);
+    expect(await countOf('memberships', who.userId)).toBe(membershipsBefore);
+    await expect(signInAs(who.email, who.password)).resolves.toBeTruthy();
+  });
+
+  it('2. a confirmed account with NO membership: the same account, still no membership', async () => {
+    const email = throwaway('bare-existing');
+    const { data, error } = await authAdmin().createUser({
+      email,
+      password: SEED_PASSWORD,
+      email_confirm: true,
+    });
+    expect(error).toBeNull();
+    const id = data.user?.id ?? '';
+
+    const result = await redeem(email);
+
+    expect(result).toMatchObject({ outcome: 'ok', userId: id, created: false });
+    expect(await countOf('memberships', id)).toBe(0);
+    expect(await authUsersOf(email)).toHaveLength(1);
+  });
+
+  it('3. a mixed-case, padded e-mail in the input matches the stored account', async () => {
+    const who = await createSharedIdentity({ prefix: PREFIX, memberships: [{ host: 'demo' }] });
+
+    const result = await redeem(`  ${who.email.toUpperCase()}  `);
+
+    expect(result).toMatchObject({ outcome: 'ok', userId: who.userId, created: false });
+    expect(await authUsersOf(who.email)).toHaveLength(1);
+  });
+
+  it('4. a squatter made through the public sign-up is deleted with its cascade and replaced; its password is dead', async () => {
+    const squatter = await squatterBySignup('squat');
+    const before = await leftoversOf(squatter.id);
+    expect(before).toMatchObject({ auth: 1, users: 1, memberships: 1, consents: 2, profiles: 1 });
+    await allowEmail(squatter.email);
+
+    const result = await redeem(squatter.email);
+
+    expect(result.outcome).toBe('ok');
+    if (result.outcome !== 'ok') return;
+    expect(result.created).toBe(true);
+    expect(result.userId).not.toBe(squatter.id);
+    expect(await leftoversOf(squatter.id)).toEqual({
+      auth: 0,
+      users: 0,
+      memberships: 0,
+      consents: 0,
+      profiles: 0,
+    });
+    const rows = await authUsersOf(squatter.email);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.id).toBe(result.userId);
+    expect(rows[0]?.email_confirmed_at).not.toBeNull();
+    expect(rows[0]?.google_sub).toBe(SUB);
+    expect(await countOf('memberships', result.userId)).toBe(0);
+    expect(await countOf('consent_records', result.userId)).toBe(0);
+
+    const session = await sessionOf(result.tokenHash);
+    expect(session.data.user?.id).toBe(result.userId);
+    expect(await confirmedSessionDenied(squatter.email, SQUATTER_PASSWORD)).toBe(true);
+  });
+
+  it('4b. a squatter with no membership at all is also replaced', async () => {
+    const squatter = await unconfirmed('squat-bare', { member: false });
+
+    const result = await redeem(squatter.email);
+
+    expect(result).toMatchObject({ outcome: 'ok', created: true });
+    expect((await leftoversOf(squatter.id))?.auth).toBe(0);
+    expect(await authUsersOf(squatter.email)).toHaveLength(1);
+  });
+
+  describe('an unconfirmed account that is never deleted and never given a session', () => {
+    type Variant = { name: string; prepare: (id: string) => Promise<void> };
+    const variants: Variant[] = [
+      {
+        name: 'it was invited (invited_at set)',
+        prepare: async (id) => {
+          await adminSql`update auth.users set invited_at = now() where id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'it has signed in (last_sign_in_at set)',
+        prepare: async (id) => {
+          await adminSql`update auth.users set last_sign_in_at = now() where id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'its membership here is admin_tenant',
+        prepare: async (id) => {
+          await adminSql`update public.memberships set "role" = 'admin_tenant' where user_id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'its membership here is support_tenant',
+        prepare: async (id) => {
+          await adminSql`update public.memberships set "role" = 'support_tenant' where user_id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'its membership here is invited',
+        prepare: async (id) => {
+          await adminSql`update public.memberships set status = 'invited' where user_id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'its membership here is blocked',
+        prepare: async (id) => {
+          await adminSql`
+            update public.memberships set status = 'blocked', blocked_at = now()
+             where user_id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'its membership here is soft-deleted',
+        prepare: async (id) => {
+          await adminSql`update public.memberships set deleted_at = now() where user_id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'it holds a live membership in another tenant',
+        prepare: async (id) => {
+          await adminSql`
+            insert into public.memberships (tenant_id, user_id, role, status)
+            values (${labId}::uuid, ${id}::uuid, 'member', 'active')`;
+        },
+      },
+    ];
+
+    it.each(variants)('5. refused and kept: $name', async ({ prepare }) => {
+      const account = await unconfirmed('keep');
+      await prepare(account.id);
+      const membershipsBefore = await countOf('memberships', account.id);
+
+      const result = await redeem(account.email);
+
+      // One generic answer for every cause: no token, no reason.
+      expect(result).toEqual({ outcome: 'refused' });
+      expect(await authUserIds(account.email)).toEqual([account.id]);
+      expect(await countOf('memberships', account.id)).toBe(membershipsBefore);
+    });
+  });
+
+  it('6. a delete that fails answers refused and the account remains', async () => {
+    const account = await unconfirmed('stuck');
+    // A group conversation the account created: `created_by_user_id` is `on delete no action`, so GoTrue
+    // cannot remove the user while the row exists. `removeIdentitiesByPrefix` clears it afterwards.
+    await adminSql`
+      insert into public.chat_conversations (tenant_id, kind, created_by_user_id)
+      values (${demoId}::uuid, 'group', ${account.id}::uuid)`;
+
+    const result = await redeem(account.email);
+
+    expect(result).toEqual({ outcome: 'refused' });
+    expect(await authUserIds(account.email)).toEqual([account.id]);
+    expect(await countOf('memberships', account.id)).toBe(1);
   });
 });
