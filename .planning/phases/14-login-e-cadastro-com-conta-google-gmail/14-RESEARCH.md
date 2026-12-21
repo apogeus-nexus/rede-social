@@ -447,6 +447,8 @@ Local probe output backing it: `{'id': …, 'email_confirmed_at': '2026-12-21T15
 | A8 | Recovery mail then Google sign-in invalidates the pending recovery link (magiclink and recovery share GoTrue's one-time-token slot; `Confirm` clears the user's one-time tokens) | Pitfall (minor) | A person who asked for a reset and then signed in with Google must ask again; harmless |
 | A9 | Tenants on project 0 (central) and on their own project both work with the same code because `verificationProjectOf` and `supabaseAdminFor` already abstract the project | Pattern 4 | A project-specific gap in plan 09.2-26's removal; prove with integration cases on both |
 
+> **Reconciled 2026-12-21:** the owner accepted this section's recommendations; `14-CONTEXT.md` was amended in place (D-1055, D-1060, D-1062, D-1064, D-1065 amended; D-1063 superseded; D-1067, D-1068, D-1069 added) and `14-UI-SPEC.md` was amended (UI-D-1072..UI-D-1075). Open Question 1 and 2 are answered (one "já tem conta" state; plan 09.2-26 keeps the identity lane).
+
 ## Decisions this research asks to amend (surface to Igor in plain pt-BR before planning)
 
 1. **D-1063 (keys pushed to every project) is replaced.** Nothing is configured per tenant project, so there is no reconcile and no customer-owned-project question. D-1062 (one Google app, keys once per environment) stands, and the keys live only in the API.
