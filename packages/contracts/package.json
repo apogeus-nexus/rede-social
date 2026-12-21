@@ -12,6 +12,7 @@
     ".": "./src/index.ts",
     "./access": "./src/access.ts",
     "./branding": "./src/branding.ts",
+    "./google": "./src/google.ts",
     "./hosts": "./src/hosts.ts",
     "./join": "./src/join.ts",
     "./media": "./src/media.ts",
