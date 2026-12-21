@@ -62,6 +62,11 @@ export const ROUTE_HANDLER_INVENTORY: Record<string, RouteHandlerEntry> = {
     ],
   },
   'api/stories/views/route.ts': { proxies: 'POST /v1/stories/views' },
+  // 14-07 (GOOG-14): the three Google sign-in handlers. They carry no Bearer because no session
+  // exists yet; the API decides everything (host, ticket, bind) and the web only follows its answer.
+  'auth/google/route.ts': { proxies: 'POST /v1/public/auth/google/start' },
+  'auth/google/callback/route.ts': { proxies: 'POST /v1/public/auth/google/callback' },
+  'auth/google/concluir/route.ts': { proxies: 'POST /v1/public/auth/google/redeem' },
   'v1/media/[assetId]/[variant]/route.ts': { proxies: 'GET /v1/media/:assetId/:variant' },
   'v1/media/[assetId]/poster/route.ts': { proxies: 'GET /v1/media/:assetId/poster' },
 
