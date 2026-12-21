@@ -5,6 +5,7 @@ import {
   joinStateSchema,
 } from '@rede-social/contracts/join';
 import { sqlClient } from '@rede-social/core/db';
+import { generateKeyPair, SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   adminSql,
@@ -431,6 +432,31 @@ describe('join guard matrix', () => {
     });
     expect(join.status).toBe(401);
     expect(code(join.json)).toBe('UNAUTHENTICATED');
+  });
+
+  it('l2. Phase 14 (D-1068, T-14-13): a bearer signed by a key that is not the project key -> 401 INVALID_TOKEN on both routes, and nothing is written', async () => {
+    const who = await identity([]);
+    const before = await countsOf(who.userId);
+    const { privateKey } = await generateKeyPair('ES256');
+    const forged = await new SignJWT({ role: 'authenticated' })
+      .setProtectedHeader({ alg: 'ES256', kid: 'forged' })
+      .setSubject(who.userId)
+      .setIssuer(`${process.env.SUPABASE_URL}/auth/v1`)
+      .setAudience('authenticated')
+      .setIssuedAt()
+      .setExpirationTime('10m')
+      .sign(privateKey);
+
+    const state = await call('/v1/join/state', forged, HOSTS.lab);
+    expect(state.status).toBe(401);
+    expect(code(state.json)).toBe('INVALID_TOKEN');
+    const join = await call('/v1/join', forged, HOSTS.lab, {
+      method: 'POST',
+      body: await joinBody(HOSTS.lab, 'Forjado'),
+    });
+    expect(join.status).toBe(401);
+    expect(code(join.json)).toBe('INVALID_TOKEN');
+    expect(await countsOf(who.userId)).toEqual(before);
   });
 });
 
