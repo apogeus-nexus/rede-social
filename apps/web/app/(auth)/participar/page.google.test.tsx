@@ -224,7 +224,7 @@ describe('/participar: how the Google name is cleaned (UI-D-1076, T-14-19)', () 
     const value = nameInput().value;
     expect(Array.from(value).length).toBeLessThanOrEqual(GOOGLE_NAME_MAX);
     expect(value).toBe(`${'a'.repeat(119)}\u{1F600}`);
-    expect(value.isWellFormed()).toBe(true);
+    expect(/\p{Surrogate}/u.test(value)).toBe(false);
   });
 
   it('writes a name that looks like markup as plain text in a value attribute, never as an element', async () => {
@@ -232,7 +232,8 @@ describe('/participar: how the Google name is cleaned (UI-D-1076, T-14-19)', () 
     await show();
     expect(nameInput().value).toBe('<b>x</b>');
     expect(document.querySelector('b')).toBeNull();
-    expect(document.body.innerHTML).toContain('&lt;b&gt;x&lt;/b&gt;');
+    expect(nameInput().getAttribute('value')).toBe('<b>x</b>');
+    expect(nameInput().children).toHaveLength(0);
   });
 
   it('keeps a one-word name', async () => {

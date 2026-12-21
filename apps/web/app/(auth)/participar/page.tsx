@@ -1,4 +1,5 @@
 import { publicTenantSchema } from '@rede-social/contracts';
+import { normalizeGoogleName } from '@rede-social/contracts/google';
 import { type JoinState, joinStateSchema } from '@rede-social/contracts/join';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -30,7 +31,8 @@ import { declineJoin, join } from './actions';
  * `/v1/join`, the web-before-API deploy window) -> `/auth/host-mismatch`, today's behaviour; `member`
  * -> `/inicio`; `invited` -> `/aceitar-convite`; `blocked` -> `/auth/blocked`; `suspended` ->
  * `/auth/suspended`; `platform_admin` -> `/auth/host-mismatch` (D-316, signed out); `removed` or
- * `?erro=recusado` -> the refused card; `joinable` -> the form, with the name field EMPTY (D-311);
+ * `?erro=recusado` -> the refused card; `joinable` -> the form, with the name field EMPTY (D-311) except for a session that came through Google
+ * (D-1056, Phase 14: the one exception to D-311, see the name field below);
  * `access_required` (09.1-15, UI-D-522) -> the h1, the e-mail line, the no-access notice (its "Assinar"
  * link is the join state's, never the URL's), an outline "Verificar de novo" link back here and the
  * decline button, with NO form.
@@ -126,6 +128,15 @@ export default async function ParticiparPage({
   }
 
   const email = typeof claims.email === 'string' ? claims.email : '';
+  // Phase 14 (D-1056, UI-D-1076, GOOG-10): the name from Google, only for a session whose server-set marker
+  // says it came through Google. `app_metadata` is written by the API's service role and cannot be edited by
+  // the person (`provider` is rewritten by GoTrue, so it is not the marker). The name is cleaned here, on the
+  // server, once (`normalizeGoogleName`: trimmed, spaces collapsed, NFC, cut by code points) and rendered
+  // as a plain value attribute; a name that is absent or empty after cleaning leaves the field empty.
+  const appMetadata = claims.app_metadata as Record<string, unknown> | undefined;
+  const userMetadata = claims.user_metadata as Record<string, unknown> | undefined;
+  const googleName =
+    typeof appMetadata?.google_sub === 'string' ? normalizeGoogleName(userMetadata?.name) : '';
 
   if (outcome.kind === 'notice') {
     return (
@@ -196,7 +207,8 @@ export default async function ParticiparPage({
         <input type="hidden" name="termsVersion" value={publicTenant.termsVersion} />
 
         <div className="flex flex-col gap-1.5">
-          {/* D-311: never pre-filled — the name a person uses in another community is not copied. */}
+          {/* D-311: never pre-filled — the name a person uses in another community is not copied. The one
+              exception (D-1056) is the name from Google, which the person confirms or changes here. */}
           <AuthInput
             id="name"
             name="name"
@@ -207,6 +219,7 @@ export default async function ParticiparPage({
             icon="user"
             placeholder={t('name')}
             aria-label={t('name')}
+            defaultValue={googleName || undefined}
             error={invalidFields.has('name') ? t('fieldErrors.name') : undefined}
           />
           <p className="text-xs text-text-tertiary">{t('nameHint', { tenant })}</p>
