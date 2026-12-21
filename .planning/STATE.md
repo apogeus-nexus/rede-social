@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Login e cadastro com conta Google (Gmail)
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Completed 14-07-PLAN.md
-last_updated: "2026-12-21T18:42:53.674Z"
+stopped_at: Completed 14-08-PLAN.md
+last_updated: "2026-12-21T19:08:43.184Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 14 execution started
-state_head: 7c83686cb7d1379c0b3ed80c510ebe99e5aebdb1
+state_head: 941322a49ebb9c72cb8f8c7d83757d94534ec180
 progress:
   total_phases: 44
   completed_phases: 0
   total_plans: 627
-  completed_plans: 597
+  completed_plans: 598
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 14 (Login e cadastro com conta Google (Gmail)) — EXECUTING
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 9
-Plan: 8 of 9
+Plan: 9 of 9
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 14 execution started
 
@@ -493,6 +493,7 @@ Progress: [███████████████████░] 160/162
 | Phase 14 P05 | 8 min | 3 tasks | 13 files |
 | Phase 14 P06 | 9 min | 3 tasks | 5 files |
 | Phase 14 P07 | 6 min | 3 tasks | 11 files |
+| Phase 14 P08 | 21 min | 3 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -1373,6 +1374,8 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-06: the API redeem never calls verifyOtp; the web (plan 07) turns any verifyOtp failure, including otp_expired from two simultaneous sign-ins of one new e-mail, into the one generic Google line
 - [Phase 14]: 14-06: pre-kernel redeem refusals are the bare refused answer; only the kernel's refused and not_allowed (and ok) carry origem
 - [Phase 14]: 14-07: any verifyOtp failure other than the allow-list refusal (otp_expired included) ends on erro=google; the callback follows a redirect only to a verified tenant host on one of three exact paths — Two simultaneous sign-ins can burn GoTrue's single one-time token; a path check alone leaves an open redirect
+- [Phase 14]: 14-08: the stand-in provider address in the e2e constants is 127.0.0.1:8799 (the fixture binds nowhere else and the issuer is that origin) — A localhost name could resolve to ::1 first; the API trusts the issuer origin exactly
+- [Phase 14]: 14-08: googleStartHref lives in a plain module; a function exported from a client file cannot be called by a server page — The first browser run showed /entrar answering 500 with Google on; unit tests cannot see that boundary
 
 ### Pending Todos
 
@@ -1534,6 +1537,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T18:42:53.194Z
-Stopped at: Completed 14-07-PLAN.md
+Last session: 2026-12-21T19:08:42.750Z
+Stopped at: Completed 14-08-PLAN.md
 Resume file: None
