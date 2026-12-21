@@ -1506,6 +1506,7 @@ None yet.
 - Phase 12.10 inserted after Phase 12.9: Botão de redirecionamento em posts e stories (post como o banner da 12.9; story com texto e URL escolhidos pelo admin)
 - Phase 12.11 inserted after Phase 12.10: Ajustes de tela do pedido de 15/12/2026 (A2, A3, A6 a A19 sem A4/A5, N8); prazo do dono: 2 dias (URGENT)
 - Phase 12.12 inserted after Phase 12.11: Vídeos do canal do YouTube do cliente: import from the tenant's own channel, embed only; Shorts to Reels, long videos to a home filter option; replaces the Podcasts row of the December schedule (owner, 2026-12-18)
+- Phase 14 added (2026-12-21): Login e cadastro com conta Google (Gmail): front button, back OAuth through the BFF and the API, database migrations for the Google identity. Depends on Phase 1, 08.1, 09.2, 09.4, not on Phase 13. STATE pointer stays on 12.12.
 
 ## Deferred Items
 

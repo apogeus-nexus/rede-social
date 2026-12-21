@@ -64,6 +64,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 12.11: Ajustes de tela (INSERTED)** - The screen changes of the 2026-12-15 change request: top and menu, Explorar on its own page, Mensagens, Eventos and Perfil (timebox 2 days)
 - [ ] **Phase 12.12: Vídeos do canal do YouTube do cliente (INSERTED)** - The tenant imports videos from its own YouTube channel and the app only embeds them (views keep counting on the channel, nothing is hosted); a Short is a feed post that plays in the feed and in Reels, a long video goes to the Vídeos section and, at the admin's choice, to a lesson, a live recording or an event; carries the filter row under the stories (A5)
 - [ ] **Phase 13: App nativo iOS e Android por tenant (white-label)** - Post-MVP, additive: each tenant gets its own native iOS and Android app (stage 1: a native shell around the web's own screens), fixed to the tenant's host, with every feature of the web app (member area and tenant admin), native push and links that open the app; the web, the PWA and the API stay as they are for a browser
+- [ ] **Phase 14: Login e cadastro com conta Google (Gmail)** - A person signs in and signs up with a Google account beside e-mail and password, on the tenant's own host, in the same membership model (front button, back OAuth through the BFF and the API, database migrations for the Google identity); the e-mail and password flow stays as it is
 
 **MVP scope** (user decision 2026-09-25): the MVP is the pilot going live, closed by the go-live gate (D-344, 2026-10-01: Phase 8 runs the full gate, and the MVP is declared closed at 08.1's exit gate). It covers Phases 1-8 and their decimal insertions (01.1, 05.1, 05.2, 05.3). The "Rede social" module (Phases 9-11) is V2 scope promoted into this milestone; it is post-MVP, runs after Phase 8, and no MVP phase may depend on it.
 
@@ -2875,6 +2876,20 @@ Plans:
 
 - [ ] 13-32-PLAN.md — Pilot decision, phase gate, device and store proofs, publication (wave 11)
 
+### Phase 14: Login e cadastro com conta Google (Gmail)
+
+**Goal**: A person can sign in and sign up with a Google account (Gmail) beside e-mail and password, on the tenant's own host. The Google account lands in the same membership model as any other account: the host still selects the tenant, a session whose membership does not belong to the host's tenant is still refused (`TENANT_HOST_MISMATCH`), and the e-mail and password flow works exactly as before.
+**Scope**: Additive. Front: a "Continuar com Google" button on the login and signup screens, in pt-BR, in the tenant's brand. Back: the Supabase Auth Google provider, the OAuth start and callback through the web BFF and the API, and the link to the host's tenant (cookies stay HttpOnly, tokens never reach `localStorage`). Database: the migrations the Google identity needs (how the identity is recorded, how the membership and the signup rules recognise it). Decisions: pending `/gsd-discuss-phase 14`.
+**Depends on**: Phase 1 (auth), Phase 08.1 (membership chosen by host), Phase 09.2 and Phase 09.4 (each tenant runs on its own Supabase project, so the Google provider has to be switched on in each project). Does not depend on Phase 13: when the native app is built it inherits the new button through the web's own sign-in pages.
+**Requirements**: TBD
+**Plans:** 0 plans
+
+**Decisions**: `14-CONTEXT.md` (D-1053..D-1066, gathered 2026-12-21). The owner asked for the simple path, two buttons ("Criar conta com Google" on `/cadastro`, "Entrar com Google" on `/entrar`), so the rest are Claude's defaults. One Google app for the whole platform created once by Igor and its keys once per environment, pushed to every tenant project with the existing `PATCH config/auth`; a new person lands on the existing "Participar" screen; the same e-mail as a password account becomes one account once the research proves it safe; no per-tenant switch; the platform host and the native app (Phase 13) are left out. Research must prove how a new Google identity is created while GoTrue signup is off and how to avoid one manual Google-console entry per tenant (D-1064).
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 14 to break down)
+
 ## Progress
 
 **Execution Order:**
@@ -2916,6 +2931,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.11. Ajustes de tela (INSERTED) | 8/8 | In Progress|  |
 | 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 16/16 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
+| 14. Login e cadastro com conta Google (Gmail) | 0/0 | Not started | - |
 
 ---
 *Roadmap created: 2026-09-11*
