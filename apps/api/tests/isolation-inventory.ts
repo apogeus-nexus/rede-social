@@ -54,6 +54,18 @@ export const ISOLATION_INVENTORY: Record<string, IsolationEntry> = {
     exempt:
       "public sign-up: unauthenticated, writes one membership into the slug's own tenant only; signup.test.ts proves the refusals",
   },
+  'POST /v1/public/auth/google/start': {
+    exempt:
+      'public Google sign-in start (14-06, D-1067): unauthenticated, trusts nothing, answers one authorization address for a verified active tenant host and 404 for any other; google.test.ts proves the refusals',
+  },
+  'POST /v1/public/auth/google/callback': {
+    exempt:
+      "public Google sign-in return (14-06, D-1064): trusts only a state the API sealed and what Google returns, holds no tenant authority and builds every address from the state's verified host; google.test.ts proves every failure is one line",
+  },
+  'POST /v1/public/auth/google/redeem': {
+    exempt:
+      "public Google sign-in redeem (14-06, D-1067): trusts only a sealed 90-second ticket, the browser's bind secret and the request host, and answers a one-time token for that host's own tenant; google.test.ts proves the bind, host, expiry and held-out refusals",
+  },
   'POST /v1/hooks/auth/send-email': {
     exempt:
       'GoTrue Send Email Hook: server-to-server, authenticated by its standard-webhooks signature, no tenant session (send-email-hook.test.ts)',

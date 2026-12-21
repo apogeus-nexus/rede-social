@@ -91,6 +91,14 @@ export default mergeConfig(
         // real `projectRef` and every throwaway tenant of the suite answers 400. The suite runs the
         // fake provider, which is also the code default.
         PROJECT_PROVIDER: 'fake',
+        // 14-06 (D-1066): the same rule for Google sign-in. A developer's `.env.local` may carry the three real
+        // keys (and `readEnvFile()` copies every key it finds), and no automated run may reach Google or turn
+        // the feature on by accident. An empty value reads as unset, so the feature is OFF in every run; only
+        // `tests/integration/google.test.ts` sets the stand-in environment itself, before the app loads.
+        GOOGLE_CLIENT_ID: '',
+        GOOGLE_CLIENT_SECRET: '',
+        GOOGLE_REDIRECT_URI: '',
+        GOOGLE_OIDC_STUB_URL: '',
       },
       globalSetup: integrationRun ? ['tests/integration/global-setup.ts'] : [],
       fileParallelism: false,

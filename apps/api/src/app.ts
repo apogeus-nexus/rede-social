@@ -19,6 +19,7 @@ import { videosRoutes } from '@rede-social/module-videos/server';
 import { logger } from './http/logger';
 import { requestIdMiddleware } from './http/request-id';
 import { adminRoutes } from './routes/admin';
+import { googleRoutes } from './routes/google';
 import { healthRoutes } from './routes/health';
 import { hookRoutes } from './routes/hooks';
 import { joinRoutes } from './routes/join';
@@ -69,6 +70,10 @@ app.doc('/v1/openapi.json', {
 const routes = app
   .route('/v1/health', healthRoutes)
   .route('/v1/public', publicRoutes)
+  // 14-06 (D-1067): the three Google sign-in routes. PUBLIC like `/v1/public` and they must stay before any
+  // auth middleware: each one authenticates by a sealed value (a state or a ticket) and, for the redeem, the
+  // browser's own bind secret. None carries a session.
+  .route('/v1/public/auth/google', googleRoutes)
   .route('/v1/hooks', hookRoutes)
   // `/v1/webhooks` is called by the video provider (server-to-server), carries no auth middleware
   // and authenticates each call by the provider's own HMAC signature over the RAW body (MEDIA-03,
