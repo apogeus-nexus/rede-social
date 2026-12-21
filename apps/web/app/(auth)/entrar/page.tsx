@@ -12,6 +12,7 @@ import { signupPath } from '@/lib/tenant-host';
 import { AccessNotice } from '../AccessNotice';
 import { hasLogo } from '../AuthBrand';
 import { AuthInput } from '../AuthInput';
+import { GoogleButton, googleStartHref } from '../GoogleButton';
 import { LinkButton } from '../LinkButton';
 import { SubmitButton } from '../SubmitButton';
 import { UnavailableCard } from '../UnavailableCard';
@@ -35,6 +36,13 @@ type Shell = {
    * there is no community to name). It selects whose checkout link the no-access notice may show.
    */
   tenantSlug: string | null;
+  /**
+   * Phase 14 (D-1055, UI-D-1060): show the Google button. True only on a tenant host that is not held out
+   * whose by-host fact `googleEnabled` is exactly true, read from the parsed answer on the server and never
+   * from the URL (no flash). Absent or false, a generic or platform host, a held-out host: the button is not
+   * rendered at all, and the page is the page of today.
+   */
+  googleEnabled: boolean;
 };
 
 // `GET /v1/public/tenants/{slug}` now exists (01-04). Kept deliberately loose and non-fatal: any
@@ -60,6 +68,7 @@ async function resolveShell(): Promise<Shell> {
       held: heldOf(brand.tenant?.status),
       hasLogo: brand.tenant !== null && hasLogo(brand),
       tenantSlug: brand.tenant?.slug ?? null,
+      googleEnabled: heldOf(brand.tenant?.status) === null && brand.tenant?.googleEnabled === true,
     };
   }
   if (brand.mode === 'platform') {
@@ -70,6 +79,7 @@ async function resolveShell(): Promise<Shell> {
       held: null,
       hasLogo: false,
       tenantSlug: null,
+      googleEnabled: false,
     };
   }
 
@@ -82,6 +92,7 @@ async function resolveShell(): Promise<Shell> {
       held: null,
       hasLogo: false,
       tenantSlug: null,
+      googleEnabled: false,
     };
   }
   let tenantName: string | null = null;
@@ -103,6 +114,7 @@ async function resolveShell(): Promise<Shell> {
     held: null,
     hasLogo: false,
     tenantSlug: null,
+    googleEnabled: false,
   };
 }
 
@@ -131,18 +143,21 @@ export default async function EntrarPage({
 }: {
   searchParams: Promise<{ erro?: string }>;
 }) {
-  const [{ erro }, t, tc, tp, tu, tUpdating, tPreparing, ts, shell, claims] = await Promise.all([
-    searchParams,
-    getTranslations('login'),
-    getTranslations('common'),
-    getTranslations('platform'),
-    getTranslations('unavailable'),
-    getTranslations('updating'),
-    getTranslations('preparing'),
-    getTranslations('signup'),
-    resolveShell(),
-    createClient().then((supabase) => supabase.auth.getClaims()),
-  ]);
+  const [{ erro }, t, tc, tp, tu, tUpdating, tPreparing, ts, tg, shell, claims] = await Promise.all(
+    [
+      searchParams,
+      getTranslations('login'),
+      getTranslations('common'),
+      getTranslations('platform'),
+      getTranslations('unavailable'),
+      getTranslations('updating'),
+      getTranslations('preparing'),
+      getTranslations('signup'),
+      getTranslations('google'),
+      resolveShell(),
+      createClient().then((supabase) => supabase.auth.getClaims()),
+    ],
+  );
   // 07 review C-WR-06: on this device nobody is signed in, so a push subscription left by a session
   // that ended without "Sair" is forgotten. A signed-in visit keeps its subscription.
   const signedOut = !claims.data?.claims;
@@ -153,6 +168,16 @@ export default async function EntrarPage({
   };
   // 09.1-15: the notice's link is read only when the notice shows, never on a plain visit.
   const checkoutUrl = erro === 'nao-liberado' ? await noticeCheckoutUrl(shell.tenantSlug) : null;
+
+  const divider = (
+    <div className="flex w-full items-center gap-4">
+      <span className="h-px flex-1 bg-border" />
+      <span aria-hidden="true" className="text-sm text-text-tertiary">
+        {tc('or')}
+      </span>
+      <span className="h-px flex-1 bg-border" />
+    </div>
+  );
 
   return (
     <>
@@ -193,6 +218,15 @@ export default async function EntrarPage({
               newTabLabel={ts('accessNewTab')}
               checkoutUrl={checkoutUrl}
             />
+          ) : null}
+          {erro === 'google' ? (
+            // Phase 14 (D-1061, UI-D-1069): a failed round trip with Google comes back here. ONE plain line
+            // that names no cause, above the form; the form and the Google button stay usable. Only this
+            // token renders it (any other `erro` value renders nothing), and it never meets the notice
+            // above (`erro` holds one value).
+            <p role="alert" className="text-center text-sm text-danger">
+              {tg('failed')}
+            </p>
           ) : null}
           <form action={login} className="flex flex-col gap-4">
             <AuthInput
@@ -235,15 +269,26 @@ export default async function EntrarPage({
             </Link>
           </form>
 
-          {shell.signupHref ? (
+          {shell.googleEnabled ? (
+            // Phase 14 (UI-D-1065): one group, one divider for both buttons: the divider, the Google
+            // button, then the shipped "Criar nova conta" when the host has a sign-up page. Google off
+            // keeps the shipped fragment below exactly as it was.
+            <div className="flex flex-col gap-4">
+              {divider}
+              <GoogleButton
+                label={tg('login')}
+                pendingLabel={tg('starting')}
+                href={googleStartHref('entrar')}
+              />
+              {shell.signupHref ? (
+                <LinkButton href={shell.signupHref} variant="outline" size="lg" fullWidth>
+                  {t('createAccount')}
+                </LinkButton>
+              ) : null}
+            </div>
+          ) : shell.signupHref ? (
             <>
-              <div className="flex w-full items-center gap-4">
-                <span className="h-px flex-1 bg-border" />
-                <span aria-hidden="true" className="text-sm text-text-tertiary">
-                  {tc('or')}
-                </span>
-                <span className="h-px flex-1 bg-border" />
-              </div>
+              {divider}
               <LinkButton href={shell.signupHref} variant="outline" size="lg" fullWidth>
                 {t('createAccount')}
               </LinkButton>

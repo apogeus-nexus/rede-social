@@ -1,0 +1,9 @@
+{
+  "google": {
+    "login": "Entrar com Google",
+    "signup": "Criar conta com Google",
+    "starting": "Abrindo o Google…",
+    "caption": "Você confirma as regras da comunidade e os termos no próximo passo.",
+    "failed": "Não foi possível entrar com o Google. Tente de novo ou use seu e-mail e senha."
+  }
+}

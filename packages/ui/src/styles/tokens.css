@@ -51,6 +51,22 @@
      a filled glyph, never behind text. Same value in dark: the heart does not theme-shift. */
   --color-like: #ef4444;
 
+  /* Phase 14 (UI-D-1054, UI-D-1055) — the Google button. A FIXED group, not a brand token: its fill,
+     stroke, ink and the four colours of the "G" are dictated by Google's branding rules and never take
+     the tenant's colours, so a tenant with a dark or yellow brand never changes it. The light trio is
+     here, the dark trio in the dark block; the mark does not theme-shift (the `--color-like`
+     precedent for "same in dark"). Hover and pressed are derived from the ink over the fill, so each
+     theme gets its own pair. Declared in both blocks so a nested dark subtree resolves them itself. */
+  --google-button-fill: #ffffff;
+  --google-button-stroke: #747775;
+  --google-button-ink: #1f1f1f;
+  --google-red: #ea4335;
+  --google-blue: #4285f4;
+  --google-yellow: #fbbc05;
+  --google-green: #34a853;
+  --google-button-hover: color-mix(in srgb, var(--google-button-ink) 8%, var(--google-button-fill));
+  --google-button-pressed: color-mix(in srgb, var(--google-button-ink) 12%, var(--google-button-fill));
+
   /* floating glass bar: in light mode the rim is ink, not light */
   --theme-glass-bar: rgba(255, 255, 255, 0.82);
   --theme-rim-strong: rgba(22, 35, 59, 0.22);
@@ -102,6 +118,18 @@
   /* UI-D-08 — identical in dark (see the light block): the like heart is the one colour that does
      not shift with the theme, because the affordance it carries is read the same way in both. */
   --color-like: #ef4444;
+
+  /* Phase 14 — the dark Google button (see the light block): the dark trio, the same four mark colours
+     and the derived hover and pressed fills, resolved here so a nested dark subtree needs nothing else. */
+  --google-button-fill: #131314;
+  --google-button-stroke: #8e918f;
+  --google-button-ink: #e3e3e3;
+  --google-red: #ea4335;
+  --google-blue: #4285f4;
+  --google-yellow: #fbbc05;
+  --google-green: #34a853;
+  --google-button-hover: color-mix(in srgb, var(--google-button-ink) 8%, var(--google-button-fill));
+  --google-button-pressed: color-mix(in srgb, var(--google-button-ink) 12%, var(--google-button-fill));
 
   --theme-glass-bar: rgba(24, 28, 38, 0.82);
   --theme-rim-strong: rgba(255, 255, 255, 0.22);
@@ -629,6 +657,17 @@
   /* UI-D-08 — its OWN declaration, never `var(--color-danger)`: text-like / fill-like / bg-like
      compile from here, and the destructive palette can move without moving the heart. */
   --color-like: #ef4444;
+  /* Phase 14: the fixed Google group (utilities bg-google-button, border-google-button-stroke,
+     text-google-button-ink, fill-google-red, ...). They read the raw variables of the theme blocks. */
+  --color-google-button: var(--google-button-fill);
+  --color-google-button-stroke: var(--google-button-stroke);
+  --color-google-button-ink: var(--google-button-ink);
+  --color-google-button-hover: var(--google-button-hover);
+  --color-google-button-pressed: var(--google-button-pressed);
+  --color-google-red: var(--google-red);
+  --color-google-blue: var(--google-blue);
+  --color-google-yellow: var(--google-yellow);
+  --color-google-green: var(--google-green);
   --color-warning: #d97706;
   --color-info: #2563eb;
 
