@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: "12.12"
-current_phase_name: Vídeos do canal do YouTube do cliente
-current_plan: "16 done (all 16 plans of Phase 12.12 have a SUMMARY; the phase is not closed: verification and the owner ledger remain)"
+current_phase: 14
+current_phase_name: Login e cadastro com conta Google (Gmail)
+current_plan: 2
 status: executing
-stopped_at: Completed 12.12-16-PLAN.md
-last_updated: "2026-12-20T12:53:02.551Z"
-last_activity: 2026-12-19
-last_activity_desc: Phase 12.12 execution started
-state_head: d860064b2ef2de6ba27a25f4a03d456867509895
+stopped_at: Completed 14-01-PLAN.md
+last_updated: "2026-12-21T17:38:49.379Z"
+last_activity: 2026-12-21
+last_activity_desc: Phase 14 execution started
+state_head: 42548eade7fdf7459863e06e105f38875f33ceb9
 progress:
-  total_phases: 43
+  total_phases: 44
   completed_phases: 0
-  total_plans: 618
-  completed_plans: 589
+  total_plans: 627
+  completed_plans: 591
   percent: 0
 ---
 
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-19)
 
 **Core value:** A tenant's members open one branded app and feel it is their organization's community: the tenant's identity everywhere, the tenant's content in the feed, and zero leakage between tenants.
-**Current focus:** Phase 12.12 — Vídeos do canal do YouTube do cliente
+**Current focus:** Phase 14 — Login e cadastro com conta Google (Gmail)
 
 ## Current Position
 
-Phase: 12.12 (Vídeos do canal do YouTube do cliente) — EXECUTING
-Current Plan: 16 done (all 16 plans have a SUMMARY)
-Total Plans in Phase: 16
-Plan: 16 of 16 done (phase not closed)
+Phase: 14 (Login e cadastro com conta Google (Gmail)) — EXECUTING
+Current Plan: 2
+Total Plans in Phase: 9
+Plan: 2 of 9
 Status: Ready to execute
-Last activity: 2026-12-19 — Phase 12.12 plan 16 done (specs listed, catalog proof, release note, ledger, exit gate)
+Last activity: 2026-12-21 — Phase 14 execution started
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
@@ -486,6 +486,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.12 P14 | 8 min | 3 tasks | 16 files |
 | Phase 12.12 P15 | 18min | 3 tasks | 19 files |
 | Phase 12.12 P13 | one session | 3 tasks | 29 files |
+| Phase 14 P01 | 7 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -1357,6 +1358,8 @@ Recent decisions affecting current work:
 - [Phase 12.12]: 12.12-09: embed-mode YouTubePlayer stays outside the one-frame registry (only facades claim the slot); the viewer's Tentar de novo is offered once in total — two embeds on one page must both attach; plan test 8 reads one retry
 - [Phase 12.12]: 12.12-02: build the YouTube library as kernel tables youtube_videos and youtube_video_links with module key videos and media kind youtube (Igor, 2026-12-19)
 - [Phase 12.12]: 12.12-03: a refused limiter attempt on a recheck answers unchanged (no claim, no request); only a link read throws RATE_LIMITED. A member claim whose read is could_not_read spends the 300 s cooldown and writes nothing.
+- [Phase 14]: 14-01: Google is all-or-none in every environment; the stand-in provider is refused at boot, at runtime and by the google-stub: repository guard — A half set or a forged provider in production would trust the wrong identity provider (T-14-11)
+- [Phase 14]: 14-01: normalizeGoogleName counts name length in code points (max 120, min 2) and trims after the cut — Never split a surrogate pair; the signup schema counts UTF-16 units, so a Google name must not be re-validated through it
 
 ### Pending Todos
 
@@ -1518,6 +1521,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-19T23:57:14.054Z
-Stopped at: Completed 12.12-13-PLAN.md
+Last session: 2026-12-21T17:38:48.955Z
+Stopped at: Completed 14-01-PLAN.md
 Resume file: None
