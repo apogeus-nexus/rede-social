@@ -21,7 +21,7 @@ const input: AuthConfigInput = {
   hookRef: 'AbCdEfGhIjKlMnOpQrSt_-',
   hookSecret: HOOK_SECRET,
   smtpPass: 're_test_key',
-  mailDomain: 'resend.dev',
+  mailDomain: 'notificacao.apogeunexus.com.br',
   existingAllowList: '',
 };
 
@@ -72,7 +72,7 @@ describe('buildAuthConfigBody', () => {
       smtp_port: '465',
       smtp_user: 'resend',
       smtp_pass: 're_test_key',
-      smtp_admin_email: 'no-reply@resend.dev',
+      smtp_admin_email: 'no-reply@notificacao.apogeunexus.com.br',
       smtp_sender_name: 'Rede Social',
       rate_limit_email_sent: 100,
       hook_send_email_enabled: true,

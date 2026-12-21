@@ -296,7 +296,7 @@ host = "smtp.resend.com"
 port = 465
 user = "resend"
 pass = "env(RESEND_SMTP_PASS)"
-admin_email = "no-reply@n1marketingdigital.com.br"
+admin_email = "no-reply@notificacao.apogeunexus.com.br"
 sender_name = "Rede Social"
 
 [remotes.production.auth.rate_limit]
@@ -322,7 +322,7 @@ the value, edit `email_sent` and push; the unit test
 daily and monthly quota first: 100 per hour only makes sense on a plan that can carry it.
 
 **The secret.** GitHub environment `production`, secret `RESEND_SMTP_PASS`: a dedicated Resend API
-key (name `supabase-auth-smtp-prod`, Sending access, restricted to `n1marketingdigital.com.br`),
+key (name `supabase-auth-smtp-prod`, Sending access, restricted to `notificacao.apogeunexus.com.br`),
 distinct from `resend-api-key-prod` so it can be revoked on its own. The password is never a
 literal in git: `config.toml` holds only the `env()` reference and the workflow only
 `secrets.RESEND_SMTP_PASS`. The first step of the production job, "Require the auth SMTP password",
@@ -330,8 +330,11 @@ fails the run before the migrations when the secret is empty (a secret that does
 to an empty string). Rotation: create a new key, update the secret, run the deploy or the manual
 push below, then revoke the old key in Resend.
 
-**Sender identity.** `admin_email` is `no-reply@` + `MAIL_DOMAIN` (`n1marketingdigital.com.br` in
-production), the mailbox the hook already uses. The unit test compares it with `MAIL_DOMAIN` in
+**Sender identity.** `admin_email` is `no-reply@` + `MAIL_DOMAIN` (`notificacao.apogeunexus.com.br` in
+production), the mailbox the hook already uses. The shared Resend sandbox domain delivers only to
+the Resend account owner, so production moved on 2026-12-21 to the subdomain
+`notificacao.apogeunexus.com.br`, verified in Resend with DNS verified (SPF and DKIM records added
+at the DNS host). The unit test compares `admin_email` with `MAIL_DOMAIN` in
 `deploy-api.yml`, so change both together.
 
 **Homolog.** A remote inherits the base `email_sent = 2`. A future `[remotes.homolog]` table must
@@ -353,7 +356,7 @@ against production.
 
 ```
 1. Create the Resend key. Resend dashboard -> API Keys -> Create API Key. Name: supabase-auth-smtp-prod.
-   Permission: Sending access. Domain: n1marketingdigital.com.br. Copy the key (it starts with re_) once.
+   Permission: Sending access. Domain: notificacao.apogeunexus.com.br. Copy the key (it starts with re_) once.
    While there, note the account plan's daily and monthly quota: email_sent = 100 per hour only makes
    sense on a plan that can carry it.
 

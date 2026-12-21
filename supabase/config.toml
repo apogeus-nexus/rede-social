@@ -541,10 +541,10 @@ content_path = "./supabase/templates/recovery.html"
 # (2026-09-28)"). The CLI merges it only when a command runs against this project ref (`supabase
 # link` + `config push` / `db push` in deploy-api.yml), never for local `start` / `db reset` /
 # `test db` / `status`. The redirect allow-list is one explicit per-domain entry, never a wildcard
-# host (WR-09). The Send Email Hook points at the Cloud Run `api` (Resend on resend.dev since
-# 2026-12-15, the shared Resend domain delivers only to the account owner, so MAIL_DOMAIN in
-# deploy-api.yml and admin_email here must be changed together to a verified domain before members
-# are invited); `secrets` must hold the same value as the Secret
+# host (WR-09). The Send Email Hook points at the Cloud Run `api` (Resend, sending from the
+# verified subdomain `notificacao.apogeunexus.com.br`, verified in Resend on 2026-12-21, so
+# MAIL_DOMAIN in deploy-api.yml and admin_email here stay equal to it and must be changed together
+# if the domain ever changes); `secrets` must hold the same value as the Secret
 # Manager secret `send-email-hook-secrets-prod` (GitHub environment secret SEND_EMAIL_HOOK_SECRETS).
 [remotes.production]
 project_id = "vbbkepncwlfgqgptnhwg"
@@ -599,7 +599,7 @@ host = "smtp.resend.com"
 port = 465
 user = "resend"
 pass = "env(RESEND_SMTP_PASS)"
-admin_email = "no-reply@resend.dev"
+admin_email = "no-reply@notificacao.apogeunexus.com.br"
 sender_name = "Rede Social"
 
 # Project-wide ceiling on auth e-mails per hour, summed over every tenant (docs/deploy/auth-mail.md

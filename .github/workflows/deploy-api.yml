@@ -225,7 +225,7 @@ jobs:
             SUPABASE_ORG_SLUG=${{ vars.SUPABASE_ORG_SLUG }}
             API_PUBLIC_URL=https://api-319437545339.southamerica-east1.run.app
             PAYMENTS_PROVIDERS=kiwify
-            MAIL_DOMAIN=resend.dev
+            MAIL_DOMAIN=notificacao.apogeunexus.com.br
             SUPABASE_PROJECT_REF=vbbkepncwlfgqgptnhwg
           secrets: |-
             DATABASE_URL=api-database-url-prod:latest
@@ -297,7 +297,7 @@ jobs:
             PLATFORM_HOST=rede-social-apogeu-93yz.vercel.app
             VIDEO_PROVIDER=mux
             MAIL_TRANSPORT=resend
-            MAIL_DOMAIN=resend.dev
+            MAIL_DOMAIN=notificacao.apogeunexus.com.br
             PUSH_TRANSPORT=webpush
             DOMAIN_PROVIDER=vercel
             VERCEL_PROJECT_ID=prj_FEk8hxHsPamW6PrIaM5geXycnck0
@@ -349,7 +349,7 @@ jobs:
             PLATFORM_HOST=rede-social-apogeu-93yz.vercel.app
             VIDEO_PROVIDER=mux
             MAIL_TRANSPORT=resend
-            MAIL_DOMAIN=resend.dev
+            MAIL_DOMAIN=notificacao.apogeunexus.com.br
             PUSH_TRANSPORT=webpush
             DOMAIN_PROVIDER=vercel
             VERCEL_PROJECT_ID=prj_FEk8hxHsPamW6PrIaM5geXycnck0
