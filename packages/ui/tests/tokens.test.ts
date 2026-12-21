@@ -1122,3 +1122,73 @@ describe('tokens.css — the shell glass (2026-10-26)', () => {
     );
   });
 });
+
+/**
+ * Phase 14 (UI-D-1054, UI-D-1055, UI-D-1062): the fixed Google token group. A button whose fill, stroke,
+ * ink and four-colour mark are dictated by Google's branding rules, never by the tenant. Declared in BOTH
+ * theme blocks (a nested dark subtree resolves them itself), aliased in `@theme inline`, with hover and
+ * pressed derived from the ink over the fill at 8 and 12 percent.
+ */
+describe('tokens.css — the Google token group (Phase 14, UI-D-1054, UI-D-1055)', () => {
+  const light = () => block(':root,\n[data-theme="light"] {');
+  const dark = () => block('[data-theme="dark"] {');
+  const theme = () => block('@theme inline');
+  const HOVER =
+    '--google-button-hover: color-mix(in srgb, var(--google-button-ink) 8%, var(--google-button-fill))';
+  const PRESSED =
+    '--google-button-pressed: color-mix(in srgb, var(--google-button-ink) 12%, var(--google-button-fill))';
+
+  it.each([
+    ['--google-button-fill', '#ffffff'],
+    ['--google-button-stroke', '#747775'],
+    ['--google-button-ink', '#1f1f1f'],
+    ['--google-red', '#ea4335'],
+    ['--google-blue', '#4285f4'],
+    ['--google-yellow', '#fbbc05'],
+    ['--google-green', '#34a853'],
+  ])('the light block holds %s as %s', (name, value) => {
+    expect(light()).toContain(`${name}: ${value}`);
+  });
+
+  it.each([
+    ['--google-button-fill', '#131314'],
+    ['--google-button-stroke', '#8e918f'],
+    ['--google-button-ink', '#e3e3e3'],
+    ['--google-red', '#ea4335'],
+    ['--google-blue', '#4285f4'],
+    ['--google-yellow', '#fbbc05'],
+    ['--google-green', '#34a853'],
+  ])('the dark block holds %s as %s', (name, value) => {
+    expect(dark()).toContain(`${name}: ${value}`);
+  });
+
+  it('derives hover and pressed from the ink over the fill, in both blocks', () => {
+    for (const body of [light(), dark()]) {
+      expect(body).toContain(HOVER);
+      expect(body).toContain(PRESSED);
+    }
+  });
+
+  it.each([
+    ['--color-google-button', 'var(--google-button-fill)'],
+    ['--color-google-button-stroke', 'var(--google-button-stroke)'],
+    ['--color-google-button-ink', 'var(--google-button-ink)'],
+    ['--color-google-button-hover', 'var(--google-button-hover)'],
+    ['--color-google-button-pressed', 'var(--google-button-pressed)'],
+    ['--color-google-red', 'var(--google-red)'],
+    ['--color-google-blue', 'var(--google-blue)'],
+    ['--color-google-yellow', 'var(--google-yellow)'],
+    ['--color-google-green', 'var(--google-green)'],
+  ])('the theme block aliases %s to %s', (alias, value) => {
+    expect(theme()).toContain(`${alias}: ${value}`);
+  });
+
+  it('never takes a tenant colour: no brand variable in any Google declaration', () => {
+    const lines = css
+      .split('\n')
+      .filter((line) => /--google-|--color-google-/.test(line))
+      .filter((line) => !/^\s*(\/\*|\*)/.test(line));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).not.toMatch(/--brand|--button-/);
+  });
+});
