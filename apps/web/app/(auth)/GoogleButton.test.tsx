@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GoogleButton, googleStartHref } from './GoogleButton';
+import { GoogleButton } from './GoogleButton';
+import { googleStartHref } from './google-start-href';
 
 /**
  * Phase 14 plan 05 (UI-D-1053 to UI-D-1058, D-1053, D-1054): the one Google button. A plain link that starts

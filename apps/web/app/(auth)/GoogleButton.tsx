@@ -1,6 +1,5 @@
 'use client';
 
-import type { GoogleOrigem } from '@rede-social/contracts/google';
 import { buttonClasses } from '@rede-social/ui';
 import { Loader2 } from 'lucide-react';
 import { type MouseEvent, useEffect, useState } from 'react';
@@ -22,11 +21,6 @@ import { GoogleMark } from './GoogleMark';
  * is never started twice. A person who comes BACK from Google's screen gets this page from the browser's
  * back-forward cache exactly as left, so `pageshow` with `persisted` clears the state.
  */
-
-/** The address that starts the sign-in; the page of origin is its only parameter. */
-export function googleStartHref(origem: GoogleOrigem): string {
-  return `/auth/google?origem=${origem}`;
-}
 
 const GOOGLE_LOOK =
   'bg-google-button border-google-button-stroke text-google-button-ink text-sm font-bold hover:bg-google-button-hover active:bg-google-button-pressed px-4 gap-2';
