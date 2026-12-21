@@ -1,7 +1,9 @@
+import { Writable } from 'node:stream';
 import { PLATFORM_TERMS_VERSION } from '@rede-social/contracts';
 import { sqlClient } from '@rede-social/core/db';
 import { redeemGoogleIdentity } from '@rede-social/core/server/tenancy/google-identity';
 import { createClient } from '@supabase/supabase-js';
+import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   adminSql,
@@ -13,6 +15,7 @@ import {
   removeIdentitiesByPrefix,
   SEED_PASSWORD,
   signInAs,
+  withPaymentsGate,
 } from './setup';
 
 /**
@@ -131,7 +134,10 @@ const squatterBySignup = async (label: string) => {
 };
 
 /** An UNCONFIRMED account with a password and, optionally, a plain active `member` row in rede-demo. */
-const unconfirmed = async (label: string, options: { member?: boolean } = {}) => {
+const unconfirmed = async (
+  label: string,
+  options: { member?: boolean; tenantId?: string } = {},
+) => {
   const email = throwaway(label);
   const { data, error } = await authAdmin().createUser({
     email,
@@ -143,7 +149,7 @@ const unconfirmed = async (label: string, options: { member?: boolean } = {}) =>
   if (options.member !== false) {
     await adminSql`
       insert into public.memberships (tenant_id, user_id, role, status)
-      values (${demoId}::uuid, ${id}::uuid, 'member', 'active')`;
+      values (${options.tenantId ?? demoId}::uuid, ${id}::uuid, 'member', 'active')`;
   }
   return { email, id };
 };
@@ -410,5 +416,169 @@ describe('an account already exists (GOOG-06, GOOG-07; D-1059, D-1069)', () => {
     expect(result).toEqual({ outcome: 'refused' });
     expect(await authUserIds(account.email)).toEqual([account.id]);
     expect(await countOf('memberships', account.id)).toBe(1);
+  });
+});
+
+/**
+ * 09.1 (D-495), carried by plan 14-04 (GOOG-08): the tenant's access gate is asked BEFORE anything is created or
+ * deleted. rede-lab is the gated tenant (`withPaymentsGate`); rede-demo stays ungated. A grant of an e-mail is
+ * per tenant, so `allowEmail` (which grants rede-demo) never opens rede-lab.
+ */
+describe('the access gate comes first (GOOG-08; D-1058, D-495)', () => {
+  const redeemOn = (tenantId: string, email: string) =>
+    redeemGoogleIdentity({ tenantId, email, name: NAME, sub: SUB });
+
+  const grantLab = async (
+    email: string,
+    source: 'manual' | 'gateway',
+    status: 'active' | 'blocked' | 'inactive',
+  ) => {
+    if (source === 'manual') {
+      await adminSql`
+        insert into public.access_grants (tenant_id, email, source, status)
+        values (${labId}::uuid, lower(btrim(${email})), 'manual', ${status})
+        on conflict (tenant_id, email, status) where source = 'manual' do nothing`;
+    } else {
+      await adminSql`
+        insert into public.access_grants (tenant_id, email, source, status, provider, external_ref)
+        values (${labId}::uuid, lower(btrim(${email})), 'gateway', ${status}, 'google_identity',
+                ${`ref-${crypto.randomUUID()}`})`;
+    }
+  };
+
+  it('1. gate on and no access: not_allowed and no account is created', async () => {
+    const email = throwaway('gate-none');
+    const result = await withPaymentsGate(labId, () => redeemOn(labId, email));
+    expect(result).toEqual({ outcome: 'not_allowed' });
+    expect(await authUsersOf(email)).toHaveLength(0);
+  });
+
+  it('2. gate on and an active manual access: ok, an account with no membership', async () => {
+    const email = throwaway('gate-manual');
+    await grantLab(email, 'manual', 'active');
+    const result = await withPaymentsGate(labId, () => redeemOn(labId, email));
+    expect(result).toMatchObject({ outcome: 'ok', created: true });
+    if (result.outcome !== 'ok') return;
+    expect(await countOf('memberships', result.userId)).toBe(0);
+    expect(await countOf('consent_records', result.userId)).toBe(0);
+  });
+
+  it('2b. gate on and an active gateway access: ok', async () => {
+    const email = throwaway('gate-gateway');
+    await grantLab(email, 'gateway', 'active');
+    const result = await withPaymentsGate(labId, () => redeemOn(labId, email));
+    expect(result).toMatchObject({ outcome: 'ok', created: true });
+  });
+
+  it('3a. gate on and a BLOCKED manual access: not_allowed, same as none', async () => {
+    const email = throwaway('gate-blocked');
+    await grantLab(email, 'manual', 'blocked');
+    const result = await withPaymentsGate(labId, () => redeemOn(labId, email));
+    expect(result).toEqual({ outcome: 'not_allowed' });
+    expect(await authUsersOf(email)).toHaveLength(0);
+  });
+
+  it('3b. gate on and an INACTIVE gateway access: not_allowed, same as none', async () => {
+    const email = throwaway('gate-inactive');
+    await grantLab(email, 'gateway', 'inactive');
+    const result = await withPaymentsGate(labId, () => redeemOn(labId, email));
+    expect(result).toEqual({ outcome: 'not_allowed' });
+    expect(await authUsersOf(email)).toHaveLength(0);
+  });
+
+  it('4. squatter under the gate: with no access the answer is not_allowed and the squatter is NOT deleted', async () => {
+    const squatter = await unconfirmed('gate-squat', { tenantId: labId });
+    const result = await withPaymentsGate(labId, () => redeemOn(labId, squatter.email));
+    expect(result).toEqual({ outcome: 'not_allowed' });
+    expect(await authUserIds(squatter.email)).toEqual([squatter.id]);
+    expect(await countOf('memberships', squatter.id)).toBe(1);
+  });
+
+  it('4b. squatter under the gate WITH an active access: it is replaced as on an ungated tenant', async () => {
+    const squatter = await unconfirmed('gate-squat-ok', { tenantId: labId });
+    await grantLab(squatter.email, 'manual', 'active');
+    const result = await withPaymentsGate(labId, () => redeemOn(labId, squatter.email));
+    expect(result).toMatchObject({ outcome: 'ok', created: true });
+    expect((await leftoversOf(squatter.id))?.auth).toBe(0);
+  });
+
+  it('5. gate off: no access row is needed', async () => {
+    const email = throwaway('gate-off');
+    const rows = await adminSql`select 1 from public.access_grants where email = ${email}`;
+    expect(rows).toHaveLength(0);
+    const result = await redeem(email);
+    expect(result).toMatchObject({ outcome: 'ok', created: true });
+  });
+
+  it('6. an existing confirmed account on a gated tenant with no access still gets ok (judged later by requireAuth and joinState)', async () => {
+    const who = await createSharedIdentity({ prefix: PREFIX, memberships: [{ host: 'demo' }] });
+    const result = await withPaymentsGate(labId, () => redeemOn(labId, who.email));
+    expect(result).toMatchObject({ outcome: 'ok', userId: who.userId, created: false });
+  });
+});
+
+describe('the race and the logs (GOOG-05, GOOG-12)', () => {
+  it('7. two parallel redeems of one new e-mail: one auth user, two ok, both tokens become sessions of that user', async () => {
+    const email = throwaway('race');
+    await allowEmail(email);
+
+    const [a, b] = await Promise.all([redeem(email), redeem(email)]);
+
+    expect(a.outcome).toBe('ok');
+    expect(b.outcome).toBe('ok');
+    const ids = await authUserIds(email);
+    expect(ids).toHaveLength(1);
+    if (a.outcome !== 'ok' || b.outcome !== 'ok') return;
+    expect(a.userId).toBe(ids[0]);
+    expect(b.userId).toBe(ids[0]);
+    expect([a.created, b.created].filter(Boolean)).toHaveLength(1);
+    for (const result of [a, b]) {
+      const session = await sessionOf(result.tokenHash);
+      expect(session.error).toBeNull();
+      expect(session.data.user?.id).toBe(ids[0]);
+    }
+  });
+
+  it('8. the logger calls of a full run carry no e-mail, no sub, no name and no token', async () => {
+    const lines: string[] = [];
+    const sink = new Writable({
+      write(chunk, _encoding, done) {
+        for (const line of String(chunk).split('\n')) if (line) lines.push(line);
+        done();
+      },
+    });
+    const logger = pino({ level: 'trace' }, sink);
+    const sub = `99${Date.now()}`;
+    const name = 'Zuleica Nome Rastreavel';
+    const run = (email: string) =>
+      redeemGoogleIdentity({ tenantId: demoId, email, name, sub, logger });
+
+    const fresh = throwaway('log-new');
+    const again = throwaway('log-same');
+    const kept = await unconfirmed('log-kept');
+    await adminSql`update auth.users set invited_at = now() where id = ${kept.id}::uuid`;
+    const squat = await unconfirmed('log-squat');
+    const created = await run(fresh);
+    const same = await run(fresh);
+    const refused = await run(kept.email);
+    const replaced = await run(squat.email);
+    await run(again);
+
+    expect(created.outcome).toBe('ok');
+    expect(same.outcome).toBe('ok');
+    expect(refused.outcome).toBe('refused');
+    expect(replaced.outcome).toBe('ok');
+    expect(lines.length).toBeGreaterThan(0);
+
+    const text = lines.join('\n').toLowerCase();
+    const secrets = [fresh, again, kept.email, squat.email, sub, name];
+    for (const result of [created, same, replaced]) {
+      if (result.outcome === 'ok') secrets.push(result.tokenHash);
+    }
+    for (const secret of secrets) expect(text).not.toContain(secret.toLowerCase());
+    for (const line of lines) {
+      const parsed = JSON.parse(line) as Record<string, unknown>;
+      expect(parsed.event).toEqual(expect.stringMatching(/^google\./));
+    }
   });
 });
