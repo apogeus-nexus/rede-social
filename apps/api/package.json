@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env.local src/main.ts",
+    "google:stub": "tsx tests/fixtures/google-oidc-stub-server.ts",
     "build": "tsup",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
