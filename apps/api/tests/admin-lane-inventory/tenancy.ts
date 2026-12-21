@@ -34,8 +34,8 @@ export const tenancy: readonly AdminLaneEntry[] = [
     ['armDailyTenantDispatch', 'L', 9, undefined, 'migrated'],
   ]),
   ...group('packages/core/server/tenancy/join.ts', [
-    ['joinState', 'T', 5, 'removed by plan 26', 'migrated'],
-    ['joinTenant', 'T', 5, 'removed by plan 26', 'migrated'],
+    ['joinState', 'T', 5, 'kept by Phase 14 (D-1068)', 'migrated'],
+    ['joinTenant', 'T', 5, 'kept by Phase 14 (D-1068)', 'migrated'],
   ]),
   ...group('packages/core/server/tenancy/mail-tenant.ts', [
     ['hasOpenInviteIn', 'T', 7, undefined, 'migrated'],
