@@ -7487,3 +7487,151 @@ never run: the owner runs them on a machine whose browser matches Playwright, lo
 
 See the ledger `12.12-MANUAL-PROOFS.md` named at the top. A row becomes `passed` only with the evidence you paste and your
 own date.
+
+## Phase 14 release (login with Google)
+
+**Every step below is run by the developer, by hand, in this order.** No plan has run any of them: an agent pushed,
+deployed and applied nothing of Phase 14 to a hosted project, created nothing in Google Cloud, Secret Manager or Vercel,
+and no agent touches homolog or production. No command here prints a secret, and nothing in this section claims a step
+was run. Phase 14 ships ON TOP of the Phase 12.12 release and of every release above it. The proofs only the owner can
+run (the real Google round trip, the installed iPhone app, the published Google app, the four admin calls on a hosted
+project, the spec run, the words the planner chose) are in the ledger
+`.planning/phases/14-login-e-cadastro-com-conta-google-gmail/14-MANUAL-PROOFS.md`; it ships with every row `pending`, and
+a row becomes `passed` only with the evidence you paste and your own date. The steps that only the owner can take in
+Google's console, in plain Portuguese, are in `docs/deploy/google-login.md`.
+
+### What ships
+
+- **No migration, no queue, no worker job and no table in the central project** (D-1065). `pnpm db:generate` prints "No
+  schema changes" and nothing under `supabase/` changed. Migrations are not part of this release at all.
+- **The API.** Three new public routes under `/v1/public/auth/google` (`start`, `callback`, `redeem`), the Google OpenID
+  Connect client, the sealed state and ticket, the identity decision table, and one additive optional key `googleEnabled`
+  on the by-host answer (`GET /v1/public/tenants/by-host`). The key is sent only as `true`, only for an `active` host, and
+  only when Google is configured.
+- **The web.** The Google button on the sign-in and sign-up screens of a tenant host, the three route handlers
+  `/auth/google`, `/auth/google/callback` and `/auth/google/concluir`, the `google_bind` cookie, the name prefilled on
+  Participar, and the catalog file `google`. The platform host and a generic host never show the button.
+- **No new package and no new queue.** The sealing keyring already in production for the per-tenant projects (the
+  platform keyring of Phase 09.2) is reused to seal the 10-minute state and the 90-second ticket and needs nothing new.
+- **A test-only stand-in provider** exists for the browser spec on a developer's machine (`pnpm --filter @rede-social/api
+  run google:stub`). It is test machinery: it is refused by the API in production at boot and at runtime, kept out of
+  every workflow, example environment file and deploy document by a repository guard, and never deployed.
+
+### The three new API settings (and where each lives)
+
+| Setting | Kind | Where it lives |
+|---------|------|----------------|
+| `GOOGLE_CLIENT_ID` | plain setting | `env_vars` of the `api` service (the id is not a secret) |
+| `GOOGLE_REDIRECT_URI` | plain setting | `env_vars` of the `api` service: `https://<PLATFORM_HOST>/auth/google/callback` (production must be `https`) |
+| `GOOGLE_CLIENT_SECRET` | **secret** | Secret Manager only, under the name `google-client-secret-prod`, mounted into the `api` service through `secrets` |
+
+- **The three are all or none, in every environment.** With none set, Google is OFF: no button on any page, no route
+  answers, the by-host answer has no new key, and nothing is half-configured. With one or two set, the API **refuses to
+  start** and names the missing keys. Set the three together, in one deploy.
+- **The secret is mounted only AFTER it exists.** A Cloud Run revision whose secret is missing does not start, and the
+  failure lands after the migrations. Create `google-client-secret-prod` in Secret Manager first (Igor's steps), then
+  deploy the file that mounts it. Plan 09 of the phase edits `deploy-api.yml` behind that human checkpoint; the file as it
+  stands mounts nothing of Google.
+- **The worker and the migrate job need none of the three.** Only the `api` service reads them. The client id, the return
+  address and the secret are never in Vercel, never in the browser and never in a log.
+- **Google stays OFF in every environment** (production, homolog, a preview, a developer's machine) **until the three
+  exist together.** A developer who wants to try the real Google by hand sets his own three values locally; the repository
+  holds none of them.
+
+### Order
+
+1. **Web first** (the Vercel production build).
+2. **API second**, once the web is live, and **with the three settings off** (the first deploy of the API carries the
+   code, Google still off, and the by-host answer is unchanged).
+3. **Turn Google on last**, in a separate deploy: the Secret Manager secret exists, then the three settings are set
+   together on the `api` service. From that revision the by-host answer says `googleEnabled: true` and the buttons appear.
+
+**Why the web first:** the by-host answer gains one optional key that a web from before this release refuses (its schema
+of the answer is strict), and the API sends the key only when Google is on. The new web accepts the key and also works
+without it.
+
+**How this maps onto the shipped pipeline.** One push to `master` starts the Vercel production build of the web and the
+API workflow side by side; the workflow, once it passes `checks` and the single `production` approval, runs the migrate
+Job (which has nothing new to apply), then the API, then the worker. The web is normally live first. Give the `production`
+approval without delay, and **do not set the three settings in the same deploy that first ships the code**: turn Google on
+only after you have seen the web live.
+
+### New web with an old API, and the reverse
+
+| Window | What happens |
+|--------|--------------|
+| New web, old API | Nothing visible. The old API never sends the new key, so no button appears and the three web handlers answer the generic failure line if somebody opens them by hand. Today's screens are unchanged. |
+| Old web, new API with Google ON | **Do not allow this window.** The old web refuses the by-host answer that now carries `googleEnabled`, so it treats a tenant host as unknown and shows the neutral screen instead of the tenant's. Deploy the web first and keep Google off until it is live. |
+| Old web, new API with Google OFF | Nothing visible: the key is never sent while Google is off. |
+
+### Rollback, in this order
+
+1. **Turn Google off first:** remove the three settings from the `api` service and redeploy. The buttons disappear on the
+   next answer of the by-host lookup (the web caches it for a short time) and the routes answer not found. This is the
+   safe first move and it changes nothing for e-mail and password.
+2. **Then, only if needed, the API:** `gcloud run services update-traffic api --to-revisions=<previous>=100
+   --region=southamerica-east1`.
+3. **Never roll the web back to before this release while Google is on.** An old web refuses the by-host answer that
+   carries the new key (see the table above).
+4. **There is nothing to roll back in the database.** No migration, no row and no table was added. A person who was
+   created through Google keeps a normal confirmed account with no password; they can still use "Esqueceu a senha?".
+
+### Read-only checks before the release (run first)
+
+Run them from your machine. They only read.
+
+```bash
+# A. Google is OFF everywhere before the three settings exist: the answer has NO googleEnabled key.
+curl -s "https://<api host>/v1/public/tenants/by-host?host=<a tenant host>" | grep -c googleEnabled   # expected: 0
+# B. The secret does not exist yet, or you know that it does (the order matters).
+gcloud secrets describe google-client-secret-prod --project=<project> --format='value(name)'
+```
+
+### First-day checks (after Google is on)
+
+One observation each, on a hosted tenant, once the web, the API and the three settings are live:
+
+1. The by-host answer of a tenant host now has `googleEnabled: true`; the answer of the platform host and of an unknown
+   host has no such key.
+2. The sign-in and the sign-up screens of a tenant host show the Google button; the platform host shows none.
+3. A real Google account, not yet a member, ends on Participar with the Google name filled in, accepts both consents and
+   lands on the Início. The same account later ends directly on the Início. An existing password member with the same
+   e-mail ends on the same account (one account, not two).
+4. A Google screen that is cancelled returns to the page the person started from with one failure line and creates no
+   account.
+5. On a tenant with the access gate on, a Google address with no access sees the "Seu acesso ainda não foi liberado"
+   notice and no account is created.
+6. The Google app reads "Em produção" in the console (a "Em teste" app caps the sign-in at 100 listed people and expires
+   the permissions after 7 days; the limit would otherwise show up as a silent failure after the launch).
+7. Look at the API log of the first minutes: it holds event names and reason codes only, never an e-mail, a name, a code
+   or a token.
+
+### Owner checks, none answered yet
+
+- **The words the planner wrote in pt-BR** ("Entrar com Google", "Criar conta com Google", the caption under the sign-up
+  button, "Abrindo o Google…" and the one failure line) are yours to read and change, and **no sketch was made or
+  approved for the button** (the look follows the shipped outline button with Google's published colors).
+- **Google's brand rules.** The four-colour "G" in `GoogleMark.tsx` was drawn from memory of Google's published asset
+  (the branding page was not reachable from the build session), and the button labels were not checked against Google's
+  branding page. Check both before inviting members.
+- **A visual walk** of the button, the caption, the failure line and the Participar name at 320 px, light and dark.
+- **Two sign-ins of the same new e-mail at the same moment.** The auth service keeps one one-time token per account, so
+  two tabs finishing a Google sign-in for the same brand-new e-mail within a second of each other can leave one tab on
+  the generic failure line. Trying again works. It is not a bug of this release.
+- **The return page on the platform host is not entirely client-free.** The handler of `/auth/google/callback` asks the
+  cached public by-host lookup whether the address it is told to follow belongs to a verified tenant host, and follows
+  only then. It still holds no session, no cookie and no tenant authority.
+- **Accepted assumption A5.** The three public routes have no rate limiter, like the public sign-up; a limiter is a later,
+  separate decision.
+- **Deferred, by decision:** Google One Tap, linking or unlinking Google from the profile, refresh tokens, the Google
+  photo as the avatar, other providers, a per-tenant on/off switch and a button on the platform host.
+- **The four admin calls on a hosted project** (create a confirmed account without a password, generate a one-time link,
+  trade it for a session, delete an unconfirmed account) were proved on the local auth service only: one run on a hosted
+  tenant project is a ledger row.
+- **The installed iPhone app.** Whether the session survives the cross-site return in the home-screen app with the
+  `SameSite=Lax` bind cookie is unproven; it is a ledger row on a real phone.
+
+### Manual proofs (hosted)
+
+See the ledger `14-MANUAL-PROOFS.md` named at the top. A row becomes `passed` only with the evidence you paste and your
+own date.
