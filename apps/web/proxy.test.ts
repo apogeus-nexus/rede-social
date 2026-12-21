@@ -663,3 +663,62 @@ describe('proxy.ts — the x-rede-path request header (12-11)', () => {
     expect(b.headers.get(FORWARDED)).toBe('/entrar?b=2');
   });
 });
+
+describe('proxy.ts — the Google sign-in handlers (plan 14-07, GOOG-02, GOOG-03, GOOG-14)', () => {
+  beforeEach(() => {
+    resolve.mockReset();
+    refresh.on = false;
+  });
+
+  it('35. /auth/google and /auth/google/concluir are served with no session on a tenant host', async () => {
+    resolve.mockResolvedValue(tenant('primary.example', true, 'primary.example'));
+    for (const url of [
+      'http://primary.example/auth/google?origem=entrar',
+      'http://primary.example/auth/google/concluir?ticket=x',
+    ]) {
+      const res = await proxy(request(url, { host: 'primary.example' }));
+      expect(res.headers.get('location'), url).toBeNull();
+      expect(res.status, url).toBe(200);
+    }
+  });
+
+  it('36. the callback is served with no session on the platform host and on a generic host', async () => {
+    resolve.mockResolvedValue({ mode: 'platform', host: 'rede-social.test' });
+    const platform = await proxy(
+      request('http://rede-social.test/auth/google/callback?code=c&state=s', {
+        host: 'rede-social.test',
+      }),
+    );
+    expect(platform.headers.get('location')).toBeNull();
+    expect(platform.status).toBe(200);
+
+    resolve.mockResolvedValue({ mode: 'generic', host: 'localhost' });
+    const generic = await proxy(
+      request('http://localhost:3000/auth/google/callback?code=c&state=s', {
+        host: 'localhost:3000',
+      }),
+    );
+    expect(generic.headers.get('location')).toBeNull();
+    expect(generic.status).toBe(200);
+  });
+
+  it('37. the public set did not widen: /cadastro on the platform host still goes to /entrar and a private path still bounces', async () => {
+    resolve.mockResolvedValue({ mode: 'platform', host: 'rede-social.test' });
+    const signup = await proxy(
+      request('http://rede-social.test/cadastro', { host: 'rede-social.test' }),
+    );
+    expect(signup.status).toBe(307);
+    expect(new URL(signup.headers.get('location') ?? '').pathname).toBe('/entrar');
+
+    resolve.mockResolvedValue(tenant('primary.example', true, 'primary.example'));
+    const settings = await proxy(
+      request('http://primary.example/configuracoes', { host: 'primary.example' }),
+    );
+    expect(settings.status).toBe(307);
+    expect(settings.headers.get('location')).toBe('http://primary.example/entrar');
+    const lookalike = await proxy(
+      request('http://primary.example/authgoogle', { host: 'primary.example' }),
+    );
+    expect(lookalike.status).toBe(307);
+  });
+});
