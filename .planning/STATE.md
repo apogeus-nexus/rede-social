@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Login e cadastro com conta Google (Gmail)
-current_plan: 7
+current_plan: 8
 status: executing
-stopped_at: Completed 14-06-PLAN.md
-last_updated: "2026-12-21T18:32:56.611Z"
+stopped_at: Completed 14-07-PLAN.md
+last_updated: "2026-12-21T18:42:53.674Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 14 execution started
-state_head: 1d7174105098bb0f56a77df3343864b885a74ccd
+state_head: 7c83686cb7d1379c0b3ed80c510ebe99e5aebdb1
 progress:
   total_phases: 44
   completed_phases: 0
   total_plans: 627
-  completed_plans: 596
+  completed_plans: 597
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 14 (Login e cadastro com conta Google (Gmail)) — EXECUTING
-Current Plan: 7
+Current Plan: 8
 Total Plans in Phase: 9
-Plan: 7 of 9
+Plan: 8 of 9
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 14 execution started
 
@@ -492,6 +492,7 @@ Progress: [███████████████████░] 160/162
 | Phase 14 P04 | 11 min | 3 tasks | 3 files |
 | Phase 14 P05 | 8 min | 3 tasks | 13 files |
 | Phase 14 P06 | 9 min | 3 tasks | 5 files |
+| Phase 14 P07 | 6 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -1371,6 +1372,7 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-05: the Google button is a plain link rendered only on a tenant host whose googleEnabled is exactly true; the ja-tem-conta group sits inside the draft branch so plan 09.2-27 deletes it alone — UI-D-1060, D-1060: absent never disabled; never-trapped cases carry the guarantee without the 08.1 state
 - [Phase 14]: 14-06: the API redeem never calls verifyOtp; the web (plan 07) turns any verifyOtp failure, including otp_expired from two simultaneous sign-ins of one new e-mail, into the one generic Google line
 - [Phase 14]: 14-06: pre-kernel redeem refusals are the bare refused answer; only the kernel's refused and not_allowed (and ok) carry origem
+- [Phase 14]: 14-07: any verifyOtp failure other than the allow-list refusal (otp_expired included) ends on erro=google; the callback follows a redirect only to a verified tenant host on one of three exact paths — Two simultaneous sign-ins can burn GoTrue's single one-time token; a path check alone leaves an open redirect
 
 ### Pending Todos
 
@@ -1532,6 +1534,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T18:32:56.156Z
-Stopped at: Completed 14-06-PLAN.md
+Last session: 2026-12-21T18:42:53.194Z
+Stopped at: Completed 14-07-PLAN.md
 Resume file: None
