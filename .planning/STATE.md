@@ -1455,6 +1455,7 @@ None yet.
 | 261217-nsg | Páginas "Ferramentas" e "Apps" como "Em breve" (só front, modelo do mock) | 2026-12-17 | 84faf0c9 | complete | [261217-nsg-paginas-ferramentas-e-apps-como-em-breve](./quick/261217-nsg-paginas-ferramentas-e-apps-como-em-breve/) |
 | 261217-ody | Fundo de foto ou vídeo (arquivo ou YouTube) na tela de login, escolhido pelo admin do tenant | 2026-12-17 | e77504b7 | Needs Review | [261217-ody-fundo-de-foto-ou-video-na-tela-de-login-](./quick/261217-ody-fundo-de-foto-ou-video-na-tela-de-login-/) |
 | 69 | Fix the 12.12 CSP walk spec: allow www.youtube.com for the IFrame API script only (CI run 50571531776) | 2026-12-20 | d860064b | — | — |
+| 261221-fyh | Swap the Resend sender domain from resend.dev to notificacao.apogeunexus.com.br (MAIL_DOMAIN x3, config.toml admin_email, core drift fixture, auth-mail.md); local only, not pushed, not deployed | 2026-12-21 | e57b17dd | complete | [261221-fyh-swap-the-resend-sender-domain-from-resen](./quick/261221-fyh-swap-the-resend-sender-domain-from-resen/) |
 
 ### Roadmap Evolution
 
