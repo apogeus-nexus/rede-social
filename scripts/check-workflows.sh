@@ -24,6 +24,11 @@
 #                it is named anywhere in deploy-api.yml, deploy-hml.yml or a tracked vercel.json/vercel.ts, or
 #                a .env.example or docs/DEPLOY.md gives it a value (assignment form or first table cell). A
 #                prose mention in docs/DEPLOY.md is allowed.
+#   (google-stub) the test-only identity provider switch GOOGLE_OIDC_STUB_URL (Phase 14, D-1066, GOOG-15) can
+#                reach a deploy: it is named anywhere in deploy-api.yml, deploy-hml.yml or a tracked
+#                vercel.json/vercel.ts, a .env.example gives it a value, or docs/DEPLOY.md or a file under
+#                docs/deploy/ gives it a value (assignment form or first table cell). A prose mention in a
+#                document is allowed.
 #
 # Usage: bash scripts/check-workflows.sh              check the repository's workflows
 #        bash scripts/check-workflows.sh --self-test  run the guard on a valid copy and on mutated copies
@@ -176,8 +181,51 @@ if [ "${1:-}" = "--self-test" ]; then
     failed=1
   fi
 
+  # (google-stub) Phase 14 (D-1066, GOOG-15): the same shape for GOOGLE_OIDC_STUB_URL, one case per scan target,
+  # each failing WITH the 'google-stub:' message, plus a prose mention in a document that passes.
+  STUB_NAME="GOOGLE_OIDC_STUB_URL"
+  make_stub_root() { # make_stub_root <case>: make_root plus a docs/deploy document
+    make_root "$1"
+    mkdir -p "$work/$1-root/docs/deploy"
+    if [ -f "$ROOT/docs/deploy/ci.md" ]; then cp "$ROOT/docs/deploy/ci.md" "$work/$1-root/docs/deploy/ci.md"; else : > "$work/$1-root/docs/deploy/ci.md"; fi
+  }
+  stub_expect_fail() { # stub_expect_fail <case>
+    if run_guard_flag "$1"; then
+      echo "self-test FAILED: the google-stub case '$1' passed the guard" >&2
+      failed=1
+    elif ! grep -q 'google-stub:' "$work/$1.out"; then
+      echo "self-test FAILED: the google-stub case '$1' failed for another reason" >&2
+      cat "$work/$1.out" >&2
+      failed=1
+    fi
+  }
+  stub_case() { # stub_case <case> <file relative to the case dir> <line to append>
+    make_stub_root "$1"
+    printf '\n%s\n' "$3" >> "$work/$2"
+    stub_expect_fail "$1"
+  }
+  stub_case stub_deploy_api stub_deploy_api/deploy-api.yml "# $STUB_NAME"
+  stub_case stub_deploy_hml stub_deploy_hml/deploy-hml.yml "# $STUB_NAME"
+  make_stub_root stub_vercel
+  printf '{ "env": { "%s": "http://127.0.0.1:4010" } }\n' "$STUB_NAME" > "$work/stub_vercel-root/apps/web/vercel.json"
+  stub_expect_fail stub_vercel
+  stub_case stub_env_example stub_env_example-root/.env.example "$STUB_NAME=http://127.0.0.1:4010"
+  stub_case stub_deploy_md_assign stub_deploy_md_assign-root/docs/DEPLOY.md "$STUB_NAME=http://127.0.0.1:4010"
+  stub_case stub_deploy_md_row stub_deploy_md_row-root/docs/DEPLOY.md "| \`$STUB_NAME\` | not provisioned | 1 |"
+  stub_case stub_deploy_dir_assign stub_deploy_dir_assign-root/docs/deploy/ci.md "$STUB_NAME=http://127.0.0.1:4010"
+  stub_case stub_deploy_dir_row stub_deploy_dir_row-root/docs/deploy/ci.md "| \`$STUB_NAME\` | not provisioned | 1 |"
+
+  make_stub_root stub_doc_prose
+  printf '\n%s\n' "The test-only switch \`$STUB_NAME\` is never set in a deploy." >> "$work/stub_doc_prose-root/docs/DEPLOY.md"
+  printf '\n%s\n' "The test-only switch \`$STUB_NAME\` is never set in a deploy." >> "$work/stub_doc_prose-root/docs/deploy/ci.md"
+  if ! run_guard_flag stub_doc_prose; then
+    echo "self-test FAILED: a prose mention of the stand-in switch in a document failed the guard" >&2
+    cat "$work/stub_doc_prose.out" >&2
+    failed=1
+  fi
+
   if [ "$failed" -ne 0 ]; then exit 1; fi
-  echo "check-workflows self-test: ok (valid copy passes; swap and nine other mutations fail; six e2e-flag cases fail with the e2e-flag message; a prose mention passes)"
+  echo "check-workflows self-test: ok (valid copy passes; swap and nine other mutations fail; six e2e-flag cases fail with the e2e-flag message; a prose mention passes; eight google-stub cases fail with the google-stub message; a prose mention of the stand-in passes)"
   exit 0
 fi
 
@@ -390,8 +438,43 @@ check_e2e_loopback_flag() {
 }
 check_e2e_loopback_flag
 
+# (google-stub) Phase 14 (D-1066, GOOG-15, T-14-11): GOOGLE_OIDC_STUB_URL swaps every Google endpoint for a local
+# stand-in identity provider. It exists for the end-to-end run only and must never reach a deploy: not a
+# workflow, not a Vercel config, not a deploy template, not a deploy document that gives it a value.
+STUB_FLAG="GOOGLE_OIDC_STUB_URL"
+STUB_FLAG_ASSIGN="${STUB_FLAG}[\"'\`]?[[:space:]]*[=:]"
+STUB_FLAG_ROW="^[[:space:]]*\\|[[:space:]]*\`?${STUB_FLAG}"
+
+check_google_stub_flag() {
+  local scan="${FLAG_SCAN_ROOT:-$ROOT}" f
+  # any occurrence, comments included
+  for f in "$WF_DIR/deploy-api.yml" "$WF_DIR/deploy-hml.yml"; do
+    if [ -f "$f" ] && grep -q "$STUB_FLAG" "$f"; then
+      err "google-stub: $STUB_FLAG appears in .github/workflows/$(basename "$f"); it is test-only and must never reach a deploy"
+    fi
+  done
+  while IFS= read -r f; do
+    if grep -q "$STUB_FLAG" "$f"; then
+      err "google-stub: $STUB_FLAG appears in ${f#"$scan"/}; it must never be set on Vercel"
+    fi
+  done < <(find "$scan" \( -name node_modules -o -name .git -o -name .next -o -name .turbo \) -prune -o -type f \( -name vercel.json -o -name vercel.ts \) -print)
+  # a value being set, commented lines included
+  while IFS= read -r f; do
+    if grep -Eq "$STUB_FLAG_ASSIGN" "$f"; then
+      err "google-stub: ${f#"$scan"/} gives $STUB_FLAG a value; it is test-only and must never be set in a deploy template"
+    fi
+  done < <(find "$scan" \( -name node_modules -o -name .git -o -name .next -o -name .turbo \) -prune -o -type f -name '.env.example' -print)
+  # deploy documents: docs/DEPLOY.md and everything under docs/deploy/
+  while IFS= read -r f; do
+    if grep -Eq "$STUB_FLAG_ASSIGN" "$f" || grep -Eq "$STUB_FLAG_ROW" "$f"; then
+      err "google-stub: ${f#"$scan"/} gives $STUB_FLAG a value or a table row; name it in prose only (it is never set in a deploy)"
+    fi
+  done < <({ [ -f "$scan/docs/DEPLOY.md" ] && printf '%s\n' "$scan/docs/DEPLOY.md"; [ -d "$scan/docs/deploy" ] && find "$scan/docs/deploy" -type f \( -name '*.md' -o -name '*.txt' \) -print; true; })
+}
+check_google_stub_flag
+
 if [ "$errors" -gt 0 ]; then
   echo "check-workflows: $errors offence(s)" >&2
   exit 1
 fi
-echo "check-workflows: ok (production and homolog: order, wait, concurrency, image, secrets, provider; e2e-flag scan)"
+echo "check-workflows: ok (production and homolog: order, wait, concurrency, image, secrets, provider; e2e-flag scan; google-stub scan)"

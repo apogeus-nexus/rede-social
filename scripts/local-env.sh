@@ -82,4 +82,6 @@ MAILPIT_URL=http://127.0.0.1:54324
 # share one secret. An exported SEND_EMAIL_HOOK_SECRETS (CI) wins over both defaults; export
 # SEND_EMAIL_HOOK_SECRET_B64 to override only the base64 part.
 SEND_EMAIL_HOOK_SECRETS=${SEND_EMAIL_HOOK_SECRETS:-v1,whsec_${SEND_EMAIL_HOOK_SECRET_B64:-dHJpYS1sb2NhbC1zZW5kLWVtYWlsLWhvb2sta2V5MDE=}}
+# Login with Google (Phase 14): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI stay blank here
+# (see .env.example), so Google is OFF locally. The e2e wiring sets the stand-in provider on its own.
 ENV
