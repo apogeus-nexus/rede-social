@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+import { GOOGLE_STUB_URL, googleApiEnv } from './e2e/google-env';
 import { e2ePlatformHostname } from './e2e/hosts';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -121,12 +122,25 @@ export default defineConfig({
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: [
+    // Phase 14 (D-1066, GOOG-15): the stand-in Google provider, a test-only process of the API package.
+    // The Google variables below are set ONLY here, never in a workflow or a committed environment
+    // file: the API refuses the stand-in switch in production, and Google stays off everywhere else.
+    {
+      command: 'pnpm --filter @rede-social/api run google:stub',
+      url: `${GOOGLE_STUB_URL}/jwks`,
+      reuseExistingServer: true,
+      cwd: repoRoot,
+      timeout: 60_000,
+    },
     {
       command: 'pnpm --filter @rede-social/api dev',
       url: 'http://localhost:8787/v1/health',
       reuseExistingServer: true,
       cwd: repoRoot,
       timeout: 60_000,
+      // The API of this run has Google on and pointed at the stand-in (a reused API keeps its own
+      // environment: `google.spec.ts` checks the by-host answer first and says so).
+      env: { ...googleApiEnv },
     },
     {
       command: 'pnpm dev',

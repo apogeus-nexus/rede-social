@@ -998,6 +998,21 @@
         "videos-reels.spec.ts",
         "csp.spec.ts"
       ]
+    },
+    {
+      "id": "google-login",
+      "why": "Login and sign-up with a Google account (Phase 14): the Google button and mark on the sign-in and sign-up screens, the three web handlers of the round trip and the bind cookie, the catalog, the three public API routes and the identity kernel behind them; google.spec drives the whole round trip in a browser against the stand-in provider the Playwright config starts, and login.spec and signup.spec prove the password flows are unchanged beside it (written, run by the owner for the real Google).",
+      "globs": [
+        "apps/web/app/(auth)/Google*.tsx",
+        "apps/web/app/(auth)/google-start-href*",
+        "apps/web/lib/google-bind*",
+        "apps/web/messages/pt-BR/google.json",
+        "apps/web/e2e/google*",
+        "apps/api/src/routes/google.ts",
+        "packages/core/server/auth/google-*",
+        "packages/core/server/tenancy/google-identity*"
+      ],
+      "specs": ["google.spec.ts", "login.spec.ts", "signup.spec.ts"]
     }
   ]
 }
