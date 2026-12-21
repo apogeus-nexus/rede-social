@@ -6,6 +6,7 @@ import { memberships, users } from '../../db/schema';
 import { ApiError } from '../http/api-error';
 import { type Logger, moduleLogger } from '../logging';
 import { supabaseAdminFor } from '../supabase-admin';
+import { hasTenantAccess, isAccessGateOn } from './access';
 import { resolveProject } from './project-registry';
 
 /**
@@ -99,6 +100,19 @@ async function lookupAccount(tenantId: string, email: string): Promise<KnownAcco
       .from(memberships)
       .where(eq(memberships.userId, user.id));
     return { userId: user.id, memberships: held };
+  });
+}
+
+/**
+ * D-495: the host tenant's access gate, asked in the admin lane BEFORE anything is deleted or created. A tenant
+ * with the gate off never pays for the e-mail lookup (D-491); with it on, only an `active` access opens the
+ * door: `blocked`, `inactive` and `none` read the same. Errors propagate: a gate that cannot answer is never a
+ * door that opens.
+ */
+async function gateAllows(tenantId: string, email: string): Promise<boolean> {
+  return withAdminTx({ tenantId }, async (tx) => {
+    if (!(await isAccessGateOn(tx, tenantId))) return true;
+    return (await hasTenantAccess(tx, tenantId, email)) === 'active';
   });
 }
 
@@ -208,22 +222,32 @@ export async function redeemGoogleIdentity(
   // D-539: ONE project, taken from the tenant here, serves every call below.
   const authAdmin = supabaseAdminFor(await resolveProject(tenantId)).auth.admin;
 
+  /** D-1059: the same account. Nothing about it is written; the unchanged guards judge it afterwards. */
+  const sameAccount = (verdict: Extract<Verdict, { kind: 'confirmed' }>) => {
+    log.info({ event: 'google.matched', tenantId, userId: verdict.userId }, 'existing account');
+    return mintToken(authAdmin, {
+      email: verdict.email || email,
+      tenantId,
+      userId: verdict.userId,
+      created: false,
+      log,
+    });
+  };
+
   // Throws on a database error and on an unbound tenant: nothing is created when the lookup cannot run.
   const known = await lookupAccount(tenantId, email);
-  if (known) {
-    const verdict = await classifyAccount(authAdmin, { known, tenantId, log });
-    if (verdict.kind === 'refused') return { outcome: 'refused' };
-    if (verdict.kind === 'confirmed') {
-      // D-1059: the same account. Nothing about it is written; the unchanged guards judge it afterwards.
-      log.info({ event: 'google.matched', tenantId, userId: verdict.userId }, 'existing account');
-      return mintToken(authAdmin, {
-        email: verdict.email || email,
-        tenantId,
-        userId: verdict.userId,
-        created: false,
-        log,
-      });
-    }
+  const verdict = known ? await classifyAccount(authAdmin, { known, tenantId, log }) : null;
+  if (verdict?.kind === 'refused') return { outcome: 'refused' };
+  if (verdict?.kind === 'confirmed') return sameAccount(verdict);
+
+  // From here a person is created: either nobody holds the e-mail, or an unconfirmed squatter does. The gate
+  // is asked FIRST, so a person it refuses leaves the project exactly as it was, a squatter included (D-495).
+  if (!(await gateAllows(tenantId, email))) {
+    log.warn({ event: 'google.not_allowed', tenantId }, 'e-mail has no usable access');
+    return { outcome: 'not_allowed' };
+  }
+
+  if (verdict?.kind === 'squatter') {
     // D-1069: an unconfirmed, never-invited, never-signed-in account. Minting a session for it would confirm
     // it and keep the squatter's password alive, so it is deleted (its foreign keys cascade) and replaced.
     const deleted = await authAdmin.deleteUser(verdict.userId);
@@ -253,6 +277,15 @@ export async function redeemGoogleIdentity(
     if (isAllowlistRejection(created.error)) {
       log.warn({ event: 'google.not_allowed', tenantId }, 'e-mail has no usable access');
       return { outcome: 'not_allowed' };
+    }
+    // Concurrency: when two redeems for one new e-mail race, GoTrue's unique index fires for the loser, with a
+    // duplicate-e-mail answer or an opaque database error. Whatever the text, read what the winner left: a
+    // CONFIRMED account is the same account; an unconfirmed one is refused; no account at all is a real failure.
+    const winner = await lookupAccount(tenantId, email);
+    if (winner) {
+      const raced = await classifyAccount(authAdmin, { known: winner, tenantId, log });
+      if (raced.kind === 'confirmed') return sameAccount(raced);
+      return { outcome: 'refused' };
     }
     log.error(
       {

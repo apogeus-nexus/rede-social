@@ -35,6 +35,7 @@ export const tenancy: readonly AdminLaneEntry[] = [
   ]),
   ...group('packages/core/server/tenancy/google-identity.ts', [
     ['lookupAccount', 'T', 5, 'Phase 14: google-identity', 'migrated'],
+    ['gateAllows', 'T', 5, 'Phase 14: google-identity', 'migrated'],
   ]),
   ...group('packages/core/server/tenancy/join.ts', [
     ['joinState', 'T', 5, 'kept by Phase 14 (D-1068)', 'migrated'],

@@ -518,7 +518,7 @@ describe('the access gate comes first (GOOG-08; D-1058, D-495)', () => {
 });
 
 describe('the race and the logs (GOOG-05, GOOG-12)', () => {
-  it('7. two parallel redeems of one new e-mail: one auth user, two ok, both tokens become sessions of that user', async () => {
+  it('7. two parallel redeems of one new e-mail: one auth user, two ok, and the LATEST token becomes a session of that user', async () => {
     const email = throwaway('race');
     await allowEmail(email);
 
@@ -532,11 +532,18 @@ describe('the race and the logs (GOOG-05, GOOG-12)', () => {
     expect(a.userId).toBe(ids[0]);
     expect(b.userId).toBe(ids[0]);
     expect([a.created, b.created].filter(Boolean)).toHaveLength(1);
-    for (const result of [a, b]) {
-      const session = await sessionOf(result.tokenHash);
-      expect(session.error).toBeNull();
-      expect(session.data.user?.id).toBe(ids[0]);
-    }
+
+    // GoTrue keeps ONE one-time sign-in token per account: minting the second replaces the first (the same
+    // slot a recovery mail uses). So of two tokens minted for one account, exactly one still exchanges, into a
+    // session of that one user; the other answers `otp_expired`, which the web shows as the generic Google
+    // failure, and a second try reuses the account. Proved here so the behaviour is a fact, not a surprise.
+    const first = await sessionOf(a.tokenHash);
+    const second = await sessionOf(b.tokenHash);
+    const worked = [first, second].filter((attempt) => attempt.error === null);
+    const expired = [first, second].filter((attempt) => attempt.error?.code === 'otp_expired');
+    expect(worked).toHaveLength(1);
+    expect(expired).toHaveLength(1);
+    expect(worked[0]?.data.user?.id).toBe(ids[0]);
   });
 
   it('8. the logger calls of a full run carry no e-mail, no sub, no name and no token', async () => {
