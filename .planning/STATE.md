@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Login e cadastro com conta Google (Gmail)
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 14-01-PLAN.md
-last_updated: "2026-12-21T17:38:49.379Z"
+stopped_at: Completed 14-02-PLAN.md
+last_updated: "2026-12-21T17:49:04.011Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 14 execution started
-state_head: 42548eade7fdf7459863e06e105f38875f33ceb9
+state_head: e092842d0243ef21897b94d0d55119a832c4ab6b
 progress:
   total_phases: 44
   completed_phases: 0
   total_plans: 627
-  completed_plans: 591
+  completed_plans: 592
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 14 (Login e cadastro com conta Google (Gmail)) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 9
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 14 execution started
 
@@ -487,6 +487,7 @@ Progress: [███████████████████░] 160/162
 | Phase 12.12 P15 | 18min | 3 tasks | 19 files |
 | Phase 12.12 P13 | one session | 3 tasks | 29 files |
 | Phase 14 P01 | 7 min | 3 tasks | 13 files |
+| Phase 14 P02 | 9 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -1360,6 +1361,7 @@ Recent decisions affecting current work:
 - [Phase 12.12]: 12.12-03: a refused limiter attempt on a recheck answers unchanged (no claim, no request); only a link read throws RATE_LIMITED. A member claim whose read is could_not_read spends the 300 s cooldown and writes nothing.
 - [Phase 14]: 14-01: Google is all-or-none in every environment; the stand-in provider is refused at boot, at runtime and by the google-stub: repository guard — A half set or a forged provider in production would trust the wrong identity provider (T-14-11)
 - [Phase 14]: 14-01: normalizeGoogleName counts name length in code points (max 120, min 2) and trims after the cut — Never split a surrogate pair; the signup schema counts UTF-16 units, so a Google name must not be re-validated through it
+- [Phase 14]: 14-02: requireIdentity verifies against the host's project (verificationProjectOf); plans 09.2-26/27/28 amended to keep the identity lane, /participar with its TENANT_HOST_MISMATCH mapping, and the join contract (D-1056, D-1068), pinned by three standing tests — A Google newcomer is created in the tenant project and must reach Participar
 
 ### Pending Todos
 
@@ -1521,6 +1523,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T17:38:48.955Z
-Stopped at: Completed 14-01-PLAN.md
+Last session: 2026-12-21T17:49:03.583Z
+Stopped at: Completed 14-02-PLAN.md
 Resume file: None
