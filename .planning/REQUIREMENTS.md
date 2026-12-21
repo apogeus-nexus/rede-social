@@ -810,8 +810,8 @@ Added by Phase 14 planning (2026-12-21). A person signs in or signs up with a Go
 - [ ] **GOOG-03**: Google returns to ONE address on the platform web host (`https://<PLATFORM_HOST>/auth/google/callback`, plus the localhost one for development); the person is handed to the tenant host with a 90-second ticket bound to a cookie only the starting browser holds, and the handoff host is rebuilt by the API from a verified tenant domain, never from a request value *(D-1064, D-1067)*
 - [ ] **GOOG-04**: the API verifies Google's ID token (signature against Google's keys, issuer, audience, expiry, nonce, `email_verified` exactly true and a `sub`) before anything is created or minted, and keeps only the `sub`, the e-mail and the name *(D-1067)*
 - [ ] **GOOG-05**: a new Google person is created confirmed, with no password, through the host tenant project's own admin API while GoTrue signup stays off; no membership and no consent row is written by the sign-in *(D-1057, D-1058, D-1067)*
-- [ ] **GOOG-06**: a confirmed password account with the same e-mail in the same project is the same account and the same member *(D-1059)*
-- [ ] **GOOG-07**: an UNCONFIRMED password account with the same e-mail, never signed in and not invited, is deleted (its membership, consents and mirror row cascade) and a fresh confirmed account created, so the squatter's password is dead; an unconfirmed account that was invited, or that holds a staff or invited membership, is refused and never deleted *(D-1059, D-1069)*
+- [x] **GOOG-06**: a confirmed password account with the same e-mail in the same project is the same account and the same member *(D-1059)*
+- [x] **GOOG-07**: an UNCONFIRMED password account with the same e-mail, never signed in and not invited, is deleted (its membership, consents and mirror row cascade) and a fresh confirmed account created, so the squatter's password is dead; an unconfirmed account that was invited, or that holds a staff or invited membership, is refused and never deleted *(D-1059, D-1069)*
 - [ ] **GOOG-08**: a newcomer with no access on a gated tenant creates nothing and sees the existing "Seu acesso ainda não foi liberado" notice with "Assinar"; an existing member is judged by the existing gate, so a payment cut and an admin block behave as today *(D-495, D-1058)*
 - [ ] **GOOG-09**: every failure of the round trip (cancelled on Google's screen, a Google error, an expired or tampered state, an unverified e-mail, a replayed ticket) returns to the page the person started from with `?erro=google` and the one pt-BR line "Não foi possível entrar com o Google. Tente de novo ou use seu e-mail e senha.", never the provider's text and never a cause *(D-1061; UI-D-1069, UI-D-1070)*
 - [ ] **GOOG-10**: `GET /v1/join/state` and `POST /v1/join` accept a session of the HOST's own project (central or the tenant's own), so a Google person on a tenant-project host reaches "Participar"; the name field is filled from Google, trimmed, collapsed, cut and editable, and stays empty when Google sent none *(D-1056, D-1068; UI-D-1076, UI-D-1077)*
@@ -1810,8 +1810,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | GOOG-03 | Phase 14 (plans 03, 06, 07) | Pending |
 | GOOG-04 | Phase 14 (plans 03, 06) | Pending |
 | GOOG-05 | Phase 14 (plans 04, 06) | Pending |
-| GOOG-06 | Phase 14 (plan 04) | Pending |
-| GOOG-07 | Phase 14 (plan 04) | Pending |
+| GOOG-06 | Phase 14 (plan 04) | Complete |
+| GOOG-07 | Phase 14 (plan 04) | Complete |
 | GOOG-08 | Phase 14 (plans 04, 06) | Pending |
 | GOOG-09 | Phase 14 (plans 05, 06, 07) | Pending |
 | GOOG-10 | Phase 14 (plans 02, 05) | Pending |

@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Login e cadastro com conta Google (Gmail)
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 14-03-PLAN.md
-last_updated: "2026-12-21T17:59:11.366Z"
+stopped_at: Completed 14-04-PLAN.md
+last_updated: "2026-12-21T18:09:46.578Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 14 execution started
-state_head: 2e8ec6263175f6611f14d65a64e025f36d0d61d7
+state_head: fa650a098a14049779b4981489a7dfdd3362e209
 progress:
   total_phases: 44
   completed_phases: 0
   total_plans: 627
-  completed_plans: 593
+  completed_plans: 594
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 14 (Login e cadastro com conta Google (Gmail)) — EXECUTING
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 9
-Plan: 4 of 9
+Plan: 5 of 9
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 14 execution started
 
@@ -489,6 +489,7 @@ Progress: [███████████████████░] 160/162
 | Phase 14 P01 | 7 min | 3 tasks | 13 files |
 | Phase 14 P02 | 9 min | 3 tasks | 10 files |
 | Phase 14 P03 | 7 min | 3 tasks | 8 files |
+| Phase 14 P04 | 11 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -1364,6 +1365,7 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-01: normalizeGoogleName counts name length in code points (max 120, min 2) and trims after the cut — Never split a surrogate pair; the signup schema counts UTF-16 units, so a Google name must not be re-validated through it
 - [Phase 14]: 14-02: requireIdentity verifies against the host's project (verificationProjectOf); plans 09.2-26/27/28 amended to keep the identity lane, /participar with its TENANT_HOST_MISMATCH mapping, and the join contract (D-1056, D-1068), pinned by three standing tests — A Google newcomer is created in the tenant project and must reach Participar
 - [Phase 14]: 14-03: a missing e-mail claim in a Google ID token is refused as malformed; open functions of the sealed state/ticket never return exp; the stand-in's control routes live only in the process runner
+- [Phase 14]: 14-04: an unconfirmed Google-matching account is deleted only if never invited, never signed in, no live membership elsewhere and plain active member here; the access gate runs before any delete or create; GoTrue keeps one one-time token per account so a second mint replaces the first
 
 ### Pending Todos
 
@@ -1525,6 +1527,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T17:59:10.925Z
-Stopped at: Completed 14-03-PLAN.md
+Last session: 2026-12-21T18:09:45.921Z
+Stopped at: Completed 14-04-PLAN.md
 Resume file: None
