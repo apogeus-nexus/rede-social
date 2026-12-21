@@ -37,7 +37,11 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/env', () => ({ env: { API_URL: 'http://api.test' } }));
-vi.mock('@/lib/tenant-host', () => ({ getHostTenant: async () => state.shell }));
+vi.mock('@/lib/tenant-host', () => ({
+  getHostTenant: async () => state.shell,
+  // The callback guard asks the public by-host lookup whether the address is a tenant host.
+  resolveHostTenant: async (raw: string) => ({ mode: 'tenant', host: raw.split(':')[0] }),
+}));
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => {
     state.createClient();
