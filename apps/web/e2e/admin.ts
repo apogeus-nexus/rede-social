@@ -184,6 +184,12 @@ export async function deleteUserByEmail(email: string): Promise<void> {
   });
 }
 
+/** Whether an identity exists for `email` (14-08: a failed Google sign-in must leave no account behind). */
+export async function identityExistsForEmail(email: string): Promise<boolean> {
+  const rows = await sql()<{ id: string }[]>`select id from auth.users where email = ${email}`;
+  return rows.length > 0;
+}
+
 /**
  * Removes a tenant the platform-panel spec created through the UI (02-12). `tenant_modules`,
  * `tenant_domains`, `tenant_invites` and `memberships` cascade from `tenants`.
