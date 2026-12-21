@@ -808,11 +808,11 @@ Added by Phase 14 planning (2026-12-21). A person signs in or signs up with a Go
 - [x] **GOOG-01**: "Entrar com Google" on `/entrar`, "Criar conta com Google" on `/cadastro` and "Entrar com Google" in the "já tem conta" state render ONLY on a tenant host that is not held out and whose by-host answer says `googleEnabled`; they are absent, never disabled, on the platform host, on a generic host (Preview, localhost), on a held-out host and when the fact cannot be read; the button is one link, in Google's fixed light and dark colours with the four-colour mark, equal in size to the form's submit and never in the tenant's brand *(D-1053, D-1054, D-1055; UI-D-1053..UI-D-1064, UI-04 as a gate reference only)*
 - [ ] **GOOG-02**: the sign-in starts with a plain GET link (no form, so the CSP `form-action` is untouched); the API builds the Google address and seals, in one AES-GCM state, the host, the page of origin, the PKCE verifier, the nonce, the hash of the binding value and an expiry, so nothing secret reaches the browser or Google in the clear *(D-1067)*
 - [ ] **GOOG-03**: Google returns to ONE address on the platform web host (`https://<PLATFORM_HOST>/auth/google/callback`, plus the localhost one for development); the person is handed to the tenant host with a 90-second ticket bound to a cookie only the starting browser holds, and the handoff host is rebuilt by the API from a verified tenant domain, never from a request value *(D-1064, D-1067)*
-- [ ] **GOOG-04**: the API verifies Google's ID token (signature against Google's keys, issuer, audience, expiry, nonce, `email_verified` exactly true and a `sub`) before anything is created or minted, and keeps only the `sub`, the e-mail and the name *(D-1067)*
-- [ ] **GOOG-05**: a new Google person is created confirmed, with no password, through the host tenant project's own admin API while GoTrue signup stays off; no membership and no consent row is written by the sign-in *(D-1057, D-1058, D-1067)*
+- [x] **GOOG-04**: the API verifies Google's ID token (signature against Google's keys, issuer, audience, expiry, nonce, `email_verified` exactly true and a `sub`) before anything is created or minted, and keeps only the `sub`, the e-mail and the name *(D-1067)*
+- [x] **GOOG-05**: a new Google person is created confirmed, with no password, through the host tenant project's own admin API while GoTrue signup stays off; no membership and no consent row is written by the sign-in *(D-1057, D-1058, D-1067)*
 - [x] **GOOG-06**: a confirmed password account with the same e-mail in the same project is the same account and the same member *(D-1059)*
 - [x] **GOOG-07**: an UNCONFIRMED password account with the same e-mail, never signed in and not invited, is deleted (its membership, consents and mirror row cascade) and a fresh confirmed account created, so the squatter's password is dead; an unconfirmed account that was invited, or that holds a staff or invited membership, is refused and never deleted *(D-1059, D-1069)*
-- [ ] **GOOG-08**: a newcomer with no access on a gated tenant creates nothing and sees the existing "Seu acesso ainda não foi liberado" notice with "Assinar"; an existing member is judged by the existing gate, so a payment cut and an admin block behave as today *(D-495, D-1058)*
+- [x] **GOOG-08**: a newcomer with no access on a gated tenant creates nothing and sees the existing "Seu acesso ainda não foi liberado" notice with "Assinar"; an existing member is judged by the existing gate, so a payment cut and an admin block behave as today *(D-495, D-1058)*
 - [ ] **GOOG-09**: every failure of the round trip (cancelled on Google's screen, a Google error, an expired or tampered state, an unverified e-mail, a replayed ticket) returns to the page the person started from with `?erro=google` and the one pt-BR line "Não foi possível entrar com o Google. Tente de novo ou use seu e-mail e senha.", never the provider's text and never a cause *(D-1061; UI-D-1069, UI-D-1070)*
 - [x] **GOOG-10**: `GET /v1/join/state` and `POST /v1/join` accept a session of the HOST's own project (central or the tenant's own), so a Google person on a tenant-project host reaches "Participar"; the name field is filled from Google, trimmed, collapsed, cut and editable, and stays empty when Google sent none *(D-1056, D-1068; UI-D-1076, UI-D-1077)*
 - [x] **GOOG-11**: there is ONE "já tem conta" state, the existing one, and it offers "Entrar com Google" under its password form beside "Esqueci a senha", so a Google-only account is never trapped and no screen or answer reveals which way an e-mail signs in; that state is an 08.1 shared-identity flow that the unexecuted plan 09.2-27 retires (D-533), so the guarantee does not depend on it: once the state is retired it is carried by the Google button on `/entrar` beside "Esqueceu a senha?", the Google button on the plain `/cadastro` form and the detail-less duplicate answer, and plan 14-05 keeps a `never trapped` case for each of the first two that holds with no state *(D-1060, D-533; UI-D-1072..UI-D-1075)*
@@ -1808,11 +1808,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | GOOG-01 | Phase 14 (plans 01, 05) | Complete |
 | GOOG-02 | Phase 14 (plans 01, 03, 06, 07) | Pending |
 | GOOG-03 | Phase 14 (plans 03, 06, 07) | Pending |
-| GOOG-04 | Phase 14 (plans 03, 06) | Pending |
-| GOOG-05 | Phase 14 (plans 04, 06) | Pending |
+| GOOG-04 | Phase 14 (plans 03, 06) | Complete |
+| GOOG-05 | Phase 14 (plans 04, 06) | Complete |
 | GOOG-06 | Phase 14 (plan 04) | Complete |
 | GOOG-07 | Phase 14 (plan 04) | Complete |
-| GOOG-08 | Phase 14 (plans 04, 06) | Pending |
+| GOOG-08 | Phase 14 (plans 04, 06) | Complete |
 | GOOG-09 | Phase 14 (plans 05, 06, 07) | Pending |
 | GOOG-10 | Phase 14 (plans 02, 05) | Complete |
 | GOOG-11 | Phase 14 (plans 02, 05) | Complete |
