@@ -2882,7 +2882,7 @@ Plans:
 **Scope**: Additive. Front: two buttons on the tenant host's own screens, "Criar conta com Google" on `/cadastro` and "Entrar com Google" on `/entrar`, in pt-BR, in a neutral Google style (never the tenant's brand). Back (D-1067): our API runs the Google sign-in itself (authorization code with PKCE and a nonce, the ID token verified against Google's published keys, the e-mail required to be verified), a bind cookie and a 90-second ticket carry the person from the one return address on the platform host back to the tenant host, and Supabase Auth only mints the session (a one-time sign-in token redeemed with `verifyOtp`); there is no Supabase Google provider and no change to any tenant project's auth configuration. Database: none (D-1065); the Google person is an ordinary Auth user in the tenant's own project, with no membership until "Participar".
 **Depends on**: Phase 1 (auth), Phase 08.1 (membership chosen by host), Phase 09.2 and Phase 09.4 (each tenant runs on its own Supabase project, so the session is minted in the tenant's own project and the API verifies the bearer against the host's project, D-1068). Does not depend on Phase 13: when the native app is built it inherits the new button through the web's own sign-in pages.
 **Requirements**: GOOG-01..GOOG-19 (the buttons only on a tenant host with Google on, the plain start link and the sealed state, the one return address and the bound 90-second ticket, the ID-token verification, the new person created confirmed with no membership, the same e-mail as a confirmed account being one account, the unconfirmed squatter replaced and the unconfirmed invitee refused, the access gate, the single failure line, the identity lane per project and the Participar prefill, the single "já tem conta" state, the HttpOnly and sealed handling with no token in a URL, the password flows unchanged, the host and isolation inventories, the in-process stand-in provider with its production refusal and guard, the all-or-none configuration, the manual proof rows, the plan 09.2-26 amendment and its standing test, and the release notes with the order and the off switch)
-**Plans:** 2/9 plans executed
+**Plans:** 3/9 plans executed
 
 **Decisions**: `14-CONTEXT.md` (D-1053..D-1069, gathered 2026-12-21 and amended after research with the owner's approval). The owner asked for the simple path, two buttons ("Criar conta com Google" on `/cadastro`, "Entrar com Google" on `/entrar`), so the rest are Claude's defaults. One Google app for the whole platform, created once by Igor, with its client id and secret once per environment in the API's own settings (the secret only in Secret Manager); a new person lands on the existing "Participar" screen; the same e-mail as a confirmed password account becomes one account, an unconfirmed squatter is replaced and an unconfirmed invitee is refused; no per-tenant switch; the platform host and the native app (Phase 13) are left out. D-1063 (the Supabase Auth Google provider) is superseded by D-1067 (our API runs the flow and Supabase only mints the session, so there is no per-tenant Google setting to push); D-1068 keeps the join identity lane that plan 09.2-26 would have deleted and verifies the bearer against the host's project; D-1069 records the pre-hijack replacement as a costly, owner-approved choice.
 
@@ -2895,7 +2895,7 @@ Plans:
 
 **Wave 2** *(blocked on 14-01)*
 
-- [ ] 14-03-PLAN.md — The Google client, the ID-token verification, the sealed state and ticket with the bind check, and the in-process stand-in provider with its runner (GOOG-02, GOOG-03, GOOG-04, GOOG-12, GOOG-15)
+- [x] 14-03-PLAN.md — The Google client, the ID-token verification, the sealed state and ticket with the bind check, and the in-process stand-in provider with its runner (GOOG-02, GOOG-03, GOOG-04, GOOG-12, GOOG-15)
 - [ ] 14-04-PLAN.md — The kernel decision table: a new person created confirmed with no membership, a confirmed account reused, an unconfirmed squatter replaced, an unconfirmed invitee refused, the access gate, and the races (GOOG-05, GOOG-06, GOOG-07, GOOG-08)
 - [ ] 14-05-PLAN.md — The two Google buttons, the failure line, the single "já tem conta" state (while plan 09.2-27 has not retired it; the never-trapped cases hold without it) and the Participar name prefill, with the tokens and the catalog (GOOG-01, GOOG-09, GOOG-10, GOOG-11, UI-04)
 
@@ -2956,7 +2956,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.11. Ajustes de tela (INSERTED) | 8/8 | In Progress|  |
 | 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 16/16 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
-| 14. Login e cadastro com conta Google (Gmail) | 2/9 | In Progress|  |
+| 14. Login e cadastro com conta Google (Gmail) | 3/9 | In Progress|  |
 
 ---
 *Roadmap created: 2026-09-11*
