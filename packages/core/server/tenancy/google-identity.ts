@@ -104,6 +104,71 @@ async function lookupAccount(tenantId: string, email: string): Promise<KnownAcco
 
 type AuthAdmin = ReturnType<typeof supabaseAdminFor>['auth']['admin'];
 
+/** What the account found for the e-mail is, as far as this module is concerned. */
+type Verdict =
+  | { kind: 'confirmed'; userId: string; email: string }
+  | { kind: 'squatter'; userId: string }
+  | { kind: 'refused'; userId: string };
+
+/** A membership that a person could not have lost by accident: anything but a plain, live, unblocked `member`. */
+const isPlainActiveMember = (m: KnownMembership): boolean =>
+  m.role === 'member' && m.status === 'active' && m.blockedAt === null && m.deletedAt === null;
+
+/**
+ * Reads the Auth user behind the mirror row and decides what it is. A CONFIRMED account is the same account.
+ * An UNCONFIRMED one is a deletable squatter only when it was never invited, never signed in, has no live
+ * membership in another tenant, and its membership here is absent or a plain active `member` (D-1069);
+ * anything else is `refused`, logged by reason class only (never a person's data).
+ */
+async function classifyAccount(
+  authAdmin: AuthAdmin,
+  args: { known: KnownAccount; tenantId: string; log: Logger },
+): Promise<Verdict> {
+  const { known, tenantId, log } = args;
+  const { userId } = known;
+  const found = await authAdmin.getUserById(userId);
+  if (found.error) {
+    if (found.error.status === 404 || found.error.code === 'user_not_found') {
+      log.warn({ event: 'google.account_missing', tenantId, userId }, 'mirror row without a user');
+      return { kind: 'refused', userId };
+    }
+    log.error(
+      {
+        event: 'google.get_user_failed',
+        tenantId,
+        userId,
+        errorCode: found.error.code ?? null,
+        errorStatus: found.error.status ?? null,
+      },
+      'getUserById failed',
+    );
+    throw new ApiError(500, 'INTERNAL');
+  }
+  const user = found.data.user;
+  if (!user) {
+    log.warn({ event: 'google.account_missing', tenantId, userId }, 'mirror row without a user');
+    return { kind: 'refused', userId };
+  }
+  if (user.email_confirmed_at) {
+    return { kind: 'confirmed', userId, email: user.email ?? '' };
+  }
+
+  const refuse = (
+    reason: 'invited' | 'signed_in' | 'other_tenant' | 'staff_or_other_membership',
+  ) => {
+    log.warn({ event: 'google.refused', tenantId, userId, reason }, 'unconfirmed account kept');
+    return { kind: 'refused', userId } as const;
+  };
+  if (user.invited_at) return refuse('invited');
+  if (user.last_sign_in_at) return refuse('signed_in');
+  if (known.memberships.some((m) => m.tenantId !== tenantId && m.deletedAt === null)) {
+    return refuse('other_tenant');
+  }
+  const here = known.memberships.find((m) => m.tenantId === tenantId);
+  if (here && !isPlainActiveMember(here)) return refuse('staff_or_other_membership');
+  return { kind: 'squatter', userId };
+}
+
 /** Asks GoTrue's admin API for a one-time magic-link token of `email`; it sends no mail. */
 async function mintToken(
   authAdmin: AuthAdmin,
@@ -144,7 +209,39 @@ export async function redeemGoogleIdentity(
   const authAdmin = supabaseAdminFor(await resolveProject(tenantId)).auth.admin;
 
   // Throws on a database error and on an unbound tenant: nothing is created when the lookup cannot run.
-  await lookupAccount(tenantId, email);
+  const known = await lookupAccount(tenantId, email);
+  if (known) {
+    const verdict = await classifyAccount(authAdmin, { known, tenantId, log });
+    if (verdict.kind === 'refused') return { outcome: 'refused' };
+    if (verdict.kind === 'confirmed') {
+      // D-1059: the same account. Nothing about it is written; the unchanged guards judge it afterwards.
+      log.info({ event: 'google.matched', tenantId, userId: verdict.userId }, 'existing account');
+      return mintToken(authAdmin, {
+        email: verdict.email || email,
+        tenantId,
+        userId: verdict.userId,
+        created: false,
+        log,
+      });
+    }
+    // D-1069: an unconfirmed, never-invited, never-signed-in account. Minting a session for it would confirm
+    // it and keep the squatter's password alive, so it is deleted (its foreign keys cascade) and replaced.
+    const deleted = await authAdmin.deleteUser(verdict.userId);
+    if (deleted.error) {
+      log.error(
+        {
+          event: 'google.delete_failed',
+          tenantId,
+          userId: verdict.userId,
+          errorCode: deleted.error.code ?? null,
+          errorStatus: deleted.error.status ?? null,
+        },
+        'deleteUser failed; account kept',
+      );
+      return { outcome: 'refused' };
+    }
+    log.info({ event: 'google.squatter_deleted', tenantId, userId: verdict.userId }, 'replaced');
+  }
 
   const created = await authAdmin.createUser({
     email,
