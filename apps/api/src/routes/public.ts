@@ -10,6 +10,7 @@ import {
 } from '@rede-social/contracts';
 import { appVersionAnswerSchema } from '@rede-social/contracts/native';
 import { readAppVersion } from '@rede-social/core/server/apps/index';
+import { googleEnabledFor } from '@rede-social/core/server/auth/google-config';
 import { ApiError } from '@rede-social/core/server/http/api-error';
 import { getHostApp, getPublicTenant } from '@rede-social/core/server/tenancy/public-tenant';
 import { signupMember } from '@rede-social/core/server/tenancy/signup';
@@ -46,7 +47,7 @@ export const publicRoutes = createOpenApiApp()
       responses: {
         200: {
           description:
-            'Tenant served on this VERIFIED host (D-20/D-36): slug, display name, status (a suspended, preparing, updating or unavailable tenant still answers so the screen is branded, D-32/D-542), primary-host facts (D-35) and the public brand (D-25) — nothing else',
+            'Tenant served on this VERIFIED host (D-20/D-36): slug, display name, status (a suspended, preparing, updating or unavailable tenant still answers so the screen is branded, D-32/D-542), primary-host facts (D-35) and the public brand (D-25), plus `googleEnabled: true` only when Google login is configured and the tenant is active (14-01, D-1055; the key is absent otherwise) — nothing else',
           content: { 'application/json': { schema: hostTenantSchema } },
         },
         404: {
@@ -80,6 +81,8 @@ export const publicRoutes = createOpenApiApp()
           // 13-10 (D-603, D-611, D-615): the native-app facts, `null` for a tenant with no app. ADDITIVE and
           // non-secret (hostAppSchema is strict). The web must be deployed BEFORE the API starts sending it.
           app: await getHostApp(resolved.tenantId, resolved.primaryHost),
+          // 14-01 (D-1055, GOOG-01): present ONLY as `true`, for an active tenant of an API with Google configured.
+          ...(googleEnabledFor(resolved.status) ? { googleEnabled: true as const } : {}),
         },
         200,
       );

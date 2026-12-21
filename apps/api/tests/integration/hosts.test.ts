@@ -1,5 +1,6 @@
 import { hostTenantSchema } from '@rede-social/contracts';
 import { sqlClient } from '@rede-social/core/db';
+import { googleConfigured } from '@rede-social/core/server/auth/google-config';
 import { invalidateTenantHost } from '@rede-social/core/server/tenancy/tenant-host';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as customerSetup from './projects-setup';
@@ -73,8 +74,19 @@ describe('GET /v1/public/tenants/by-host — verified-only, brand-carrying, prim
     const raw = (await res.json()) as Record<string, unknown>;
     // T-02-04: exactly these keys — brand and host facts only. 13-10 (D-603) added `app`, sent as an explicit
     // null for a tenant with no native app, so the web can tell "no app" from an API that predates the key.
+    // 14-01 (D-1055): `googleEnabled` joins them only when this process has Google configured (it never
+    // depends on a developer's local file: the expectation reads the same switch the route reads).
     expect(Object.keys(raw).sort()).toEqual(
-      ['app', 'branding', 'displayName', 'isPrimary', 'primaryHost', 'slug', 'status'].sort(),
+      [
+        'app',
+        'branding',
+        'displayName',
+        'isPrimary',
+        'primaryHost',
+        'slug',
+        'status',
+        ...(googleConfigured() ? ['googleEnabled'] : []),
+      ].sort(),
     );
     expect(raw.app).toBeNull();
     const body = hostTenantSchema.parse(raw);
@@ -117,6 +129,8 @@ describe('GET /v1/public/tenants/by-host — verified-only, brand-carrying, prim
     expect(body.branding.colors.primary).toBe('#b91c1c');
     expect(body.branding.colors.onPrimary).toBe('#ffffff');
     expect(body.branding.logoUrl).toBeNull();
+    // 14-01 (D-1055): a suspended tenant never offers Google, configured or not.
+    expect('googleEnabled' in (body as Record<string, unknown>)).toBe(false);
   });
 
   it('5. a verified host of a tenant with branding {} answers the neutral brand (TENANT-02/empty)', async () => {
@@ -147,6 +161,24 @@ describe('GET /v1/public/tenants/by-host — verified-only, brand-carrying, prim
     const text = await (await byHost(HOSTS.lab)).text();
     expect(text).not.toContain('rede-demo');
     expect(text).not.toContain('#7c3aed');
+  });
+});
+
+describe('GET /v1/public/tenants/by-host — googleEnabled (14-01, D-1055, GOOG-01)', () => {
+  it('8. an active host carries googleEnabled: true exactly when Google is configured, and never false', async () => {
+    const raw = (await (await byHost(HOSTS.lab)).json()) as Record<string, unknown>;
+    if (googleConfigured()) {
+      expect(raw.googleEnabled).toBe(true);
+    } else {
+      expect('googleEnabled' in raw).toBe(false);
+    }
+    expect(raw.googleEnabled).not.toBe(false);
+  });
+
+  it('9. a suspended tenant host never carries googleEnabled', async () => {
+    const raw = (await (await byHost(host(3))).json()) as Record<string, unknown>;
+    expect(raw.status).toBe('suspended');
+    expect('googleEnabled' in raw).toBe(false);
   });
 });
 

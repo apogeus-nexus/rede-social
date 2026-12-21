@@ -139,6 +139,31 @@ describe('hostTenantSchema — host status and the optional project coordinates'
     expect(hostTenantSchema.safeParse({ ...body, serviceKey: 'secret' }).success).toBe(false);
   });
 
+  it('googleEnabled (14-01, D-1055) is an optional boolean: absent and true parse, a non-boolean does not, and the key set stays closed', () => {
+    expect(hostTenantSchema.safeParse(body).success).toBe(true);
+    const withKey = hostTenantSchema.safeParse({ ...body, googleEnabled: true });
+    expect(withKey.success).toBe(true);
+    expect(withKey.success && withKey.data.googleEnabled).toBe(true);
+    expect(hostTenantSchema.safeParse({ ...body, googleEnabled: 'yes' }).success).toBe(false);
+    expect(
+      hostTenantSchema.safeParse({ ...body, googleEnabled: true, googleLogin: true }).success,
+    ).toBe(false);
+    expect(Object.keys(hostTenantSchema.shape).sort()).toEqual(
+      [
+        'app',
+        'branding',
+        'displayName',
+        'googleEnabled',
+        'isPrimary',
+        'primaryHost',
+        'publishableKey',
+        'slug',
+        'status',
+        'supabaseUrl',
+      ].sort(),
+    );
+  });
+
   it('TENANT_PREPARING and TENANT_UPDATING join the error codes next to TENANT_UNAVAILABLE', () => {
     for (const code of ['TENANT_PREPARING', 'TENANT_UPDATING', 'TENANT_UNAVAILABLE']) {
       expect(ERROR_CODES).toContain(code);

@@ -157,6 +157,25 @@ export const env = createEnv({
     /** SMTP password the bootstrap writes into a tenant project's Auth configuration (plan 13). */
     PROJECT_AUTH_SMTP_PASS: z.string().min(1).optional(),
 
+    /**
+     * Phase 14 (D-1062, GOOG-16): login and sign-up with a Google account. ONE Google app per environment,
+     * read ONLY by the API and the worker through this file: never by `apps/web`, never behind a
+     * `NEXT_PUBLIC_*` name. All three, or none: `assertProductionEnv` refuses a half set in EVERY
+     * environment, and none set means Google is off and the API boots exactly as before. The client secret
+     * is a Secret Manager value mounted on Cloud Run; a blank value counts as unset
+     * (`emptyStringAsUndefined`), so the blank lines of `.env.example` never half-configure Google.
+     */
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    /** The callback address registered at Google, e.g. `https://api.exemplo.com.br/...` (`https:` in production). */
+    GOOGLE_REDIRECT_URI: z.url().optional(),
+    /**
+     * TEST ONLY (D-1066, GOOG-15): the origin of a local stand-in identity provider that replaces Google's four
+     * endpoints at once. Refused in production at boot and again at runtime, and the repository guard
+     * `scripts/check-workflows.sh` (`google-stub:`) keeps it out of deploy files, `.env.example` and deploy docs.
+     */
+    GOOGLE_OIDC_STUB_URL: z.url().optional(),
+
     /** Send Email Hook transport (RESEARCH Pattern 6). `local` posts to Mailpit's HTTP API. */
     MAIL_TRANSPORT: z.enum(['local', 'resend']).default('local'),
     RESEND_API_KEY: z.string().min(1).optional(),
@@ -212,6 +231,10 @@ export function assertProductionEnv(
     | 'API_PUBLIC_URL'
     | 'SUPABASE_ORG_SLUG'
     | 'PLATFORM_MASTER_KEYS'
+    | 'GOOGLE_CLIENT_ID'
+    | 'GOOGLE_CLIENT_SECRET'
+    | 'GOOGLE_REDIRECT_URI'
+    | 'GOOGLE_OIDC_STUB_URL'
     | 'NODE_ENV'
   > = env,
 ): void {
@@ -304,6 +327,41 @@ export function assertProductionEnv(
       'API_PUBLIC_URL',
     ] as const) {
       if (!e[key]) missing.push(`${key} (required when PROJECT_PROVIDER=supabase)`);
+    }
+  }
+  // Phase 14 (D-1062, GOOG-16, T-14-11): Google is all-or-none in EVERY environment. A half set would boot,
+  // draw no button (or a broken one) and fail on the first sign-in. The missing keys are listed in a fixed
+  // order so the message is stable.
+  const googleKeys = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'] as const;
+  const googleAnySet = googleKeys.some((key) => !!e[key]);
+  const googleAllSet = googleKeys.every((key) => !!e[key]);
+  if (googleAnySet && !googleAllSet) {
+    for (const key of googleKeys) {
+      if (!e[key]) missing.push(`${key} (required when any GOOGLE_* variable is set)`);
+    }
+  }
+  // D-1066: the stand-in identity provider never reaches production, and it needs the trio too (it swaps the
+  // endpoints, not the client identity), so no half-real flow can exist.
+  if (e.GOOGLE_OIDC_STUB_URL) {
+    if (e.NODE_ENV === 'production') {
+      missing.push('GOOGLE_OIDC_STUB_URL (must not be set in production)');
+    }
+    if (!googleAnySet) {
+      for (const key of googleKeys) {
+        missing.push(`${key} (required when GOOGLE_OIDC_STUB_URL is set)`);
+      }
+    }
+  }
+  // D-1062 (production shape): the redirect address is https, and the sign-in state and ticket are sealed
+  // with the platform keyring; outside production a fixed development key stands in.
+  if (e.NODE_ENV === 'production' && googleAllSet) {
+    if (!e.GOOGLE_REDIRECT_URI?.startsWith('https://')) {
+      missing.push('GOOGLE_REDIRECT_URI (must use https in production)');
+    }
+    if (!e.PLATFORM_MASTER_KEYS) {
+      missing.push(
+        'PLATFORM_MASTER_KEYS (required when Google is on: it seals the sign-in state and ticket)',
+      );
     }
   }
   if (missing.length > 0) {

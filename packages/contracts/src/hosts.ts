@@ -158,6 +158,11 @@ export const hostTenantSchema = z
     // answer parsing an API revision that does not send it yet (rolling deploy), and a new one that does.
     // A web older than the API still rejects the key (it is strict), so the web deploys before the API.
     app: hostAppSchema.nullable().optional(),
+    // 14-01 (D-1055, GOOG-01): Google login is offered on this host. ADDITIVE and sent ONLY as `true` (the key
+    // is absent otherwise, never `false`), and only for an `active` tenant of an API with Google configured.
+    // The schema is strict, so the web must be deployed BEFORE the API can send it; while Google is off the
+    // key is never sent and an older web keeps parsing the answer.
+    googleEnabled: z.boolean().optional(),
   })
   .strict();
 export type HostTenant = z.infer<typeof hostTenantSchema>;
