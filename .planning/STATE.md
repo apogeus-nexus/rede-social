@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Login e cadastro com conta Google (Gmail)
 current_plan: 9
-status: executing
-stopped_at: Completed 14-08-PLAN.md
-last_updated: "2026-12-21T19:08:43.184Z"
+status: verifying
+stopped_at: Completed 14-09-PLAN.md
+last_updated: "2026-12-22T11:22:38.707Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 14 execution started
-state_head: 941322a49ebb9c72cb8f8c7d83757d94534ec180
+state_head: b822aff40fd81812bc005e4dda6b601178140f62
 progress:
   total_phases: 44
   completed_phases: 0
   total_plans: 627
-  completed_plans: 598
+  completed_plans: 599
   percent: 0
 ---
 
@@ -32,7 +32,7 @@ Phase: 14 (Login e cadastro com conta Google (Gmail)) — EXECUTING
 Current Plan: 9
 Total Plans in Phase: 9
 Plan: 9 of 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-21 — Phase 14 execution started
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
@@ -494,6 +494,7 @@ Progress: [███████████████████░] 160/162
 | Phase 14 P06 | 9 min | 3 tasks | 5 files |
 | Phase 14 P07 | 6 min | 3 tasks | 11 files |
 | Phase 14 P08 | 21 min | 3 tasks | 16 files |
+| Phase 14 P09 | 12min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -1376,6 +1377,7 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-07: any verifyOtp failure other than the allow-list refusal (otp_expired included) ends on erro=google; the callback follows a redirect only to a verified tenant host on one of three exact paths — Two simultaneous sign-ins can burn GoTrue's single one-time token; a path check alone leaves an open redirect
 - [Phase 14]: 14-08: the stand-in provider address in the e2e constants is 127.0.0.1:8799 (the fixture binds nowhere else and the issuer is that origin) — A localhost name could resolve to ::1 first; the API trusts the issuer origin exactly
 - [Phase 14]: 14-08: googleStartHref lives in a plain module; a function exported from a client file cannot be called by a server page — The first browser run showed /entrar answering 500 with Google on; unit tests cannot see that boundary
+- [Phase 14]: 14-09: Google wired into the production API workflow after the owner's 'secret criada' (client id literal, return address from PLATFORM_HOST, secret google-client-secret-prod:latest); preflight --with-google; DEPLOY order now push once, wait for the web, then approve
 
 ### Pending Todos
 
@@ -1537,6 +1539,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T19:08:42.750Z
-Stopped at: Completed 14-08-PLAN.md
+Last session: 2026-12-22T11:22:38.176Z
+Stopped at: Completed 14-09-PLAN.md
 Resume file: None
