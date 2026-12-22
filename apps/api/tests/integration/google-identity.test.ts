@@ -2,9 +2,9 @@ import { Writable } from 'node:stream';
 import { PLATFORM_TERMS_VERSION } from '@rede-social/contracts';
 import { sqlClient } from '@rede-social/core/db';
 import { redeemGoogleIdentity } from '@rede-social/core/server/tenancy/google-identity';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import pino from 'pino';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   adminSql,
   allowEmail,
@@ -17,6 +17,30 @@ import {
   signInAs,
   withPaymentsGate,
 } from './setup';
+
+/**
+ * WR-03 seam: wraps `getUserById` of the central admin client (the one a local tenant resolves to) so a test can
+ * change the account right AFTER a read, which is the window between the verdict and the hard delete. Idle
+ * (`afterRead` null) it only counts the reads. The module is mocked by its path, not imported, because Biome
+ * confines the admin lane to the kernel.
+ */
+const readHook = vi.hoisted(() => ({
+  reads: 0,
+  afterRead: null as null | ((read: number) => Promise<void>),
+}));
+
+vi.mock('@rede-social/core/server/supabase-admin', async (importOriginal) => {
+  const original = (await importOriginal()) as { supabaseAdmin: SupabaseClient };
+  const admin = original.supabaseAdmin.auth.admin;
+  const real = admin.getUserById.bind(admin);
+  admin.getUserById = async (id) => {
+    const answer = await real(id);
+    readHook.reads += 1;
+    await readHook.afterRead?.(readHook.reads);
+    return answer;
+  };
+  return original;
+});
 
 /**
  * Phase 14, plan 04 (GOOG-05..08; D-1057, D-1058, D-1059, D-1067, D-1069, D-495): the decision table that turns a
@@ -430,6 +454,59 @@ describe('an account already exists (GOOG-06, GOOG-07; D-1059, D-1069)', () => {
       expect(await authUserIds(account.email)).toEqual([account.id]);
       expect(await countOf('memberships', account.id)).toBe(membershipsBefore);
     });
+  });
+
+  describe('WR-03: the account is read again right before the hard delete', () => {
+    type Change = { name: string; apply: (id: string) => Promise<void> };
+    const changes: Change[] = [
+      {
+        name: 'the owner confirmed the sign-up e-mail',
+        apply: async (id) => {
+          await adminSql`update auth.users set email_confirmed_at = now() where id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'the owner signed in',
+        apply: async (id) => {
+          await adminSql`update auth.users set last_sign_in_at = now() where id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'the account was invited',
+        apply: async (id) => {
+          await adminSql`update auth.users set invited_at = now() where id = ${id}::uuid`;
+        },
+      },
+      {
+        name: 'the membership became admin_tenant',
+        apply: async (id) => {
+          await adminSql`update public.memberships set "role" = 'admin_tenant' where user_id = ${id}::uuid`;
+        },
+      },
+    ];
+
+    it.each(changes)(
+      '6a. the account changes between the verdict and the delete ($name): refused, nothing deleted',
+      async ({ apply }) => {
+        const account = await unconfirmed('race-del');
+        readHook.reads = 0;
+        // The FIRST read is the classification (still a squatter). The change lands right after it, which is
+        // the window the finding describes: after the verdict, before the delete.
+        readHook.afterRead = async (read) => {
+          if (read === 1) await apply(account.id);
+        };
+        try {
+          const result = await redeem(account.email);
+
+          expect(result).toEqual({ outcome: 'refused' });
+          expect(readHook.reads).toBeGreaterThanOrEqual(2);
+          expect(await authUserIds(account.email)).toEqual([account.id]);
+          expect(await countOf('memberships', account.id)).toBe(1);
+        } finally {
+          readHook.afterRead = null;
+        }
+      },
+    );
   });
 
   it('6. a delete that fails answers refused and the account remains', async () => {

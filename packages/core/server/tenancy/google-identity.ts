@@ -262,6 +262,28 @@ export async function redeemGoogleIdentity(
   }
 
   if (verdict?.kind === 'squatter') {
+    // WR-03: the verdict is older than the gate's transaction, and the delete is a hard one that cascades to
+    // the memberships, consents and profile. Read the account again IMMEDIATELY before deleting and go on only
+    // if it is still the same unconfirmed, never-invited, never-signed-in squatter: a person who confirmed the
+    // sign-up mail, signed in, was invited or changed their membership in between keeps the account. The answer
+    // is the one generic `refused`; a retry then meets a plain confirmed account. A window of one round trip
+    // is left, because GoTrue's delete takes no condition.
+    const fresh = await lookupAccount(tenantId, email);
+    const again = fresh
+      ? await classifyAccount(authAdmin, { known: fresh, tenantId, sub, log })
+      : null;
+    if (again?.kind !== 'squatter' || again.userId !== verdict.userId) {
+      log.warn(
+        {
+          event: 'google.refused',
+          tenantId,
+          userId: verdict.userId,
+          reason: 'changed_before_delete',
+        },
+        'account changed before the delete; kept',
+      );
+      return { outcome: 'refused' };
+    }
     // D-1069: an unconfirmed, never-invited, never-signed-in account. Minting a session for it would confirm
     // it and keep the squatter's password alive, so it is deleted (its foreign keys cascade) and replaced.
     const deleted = await authAdmin.deleteUser(verdict.userId);
