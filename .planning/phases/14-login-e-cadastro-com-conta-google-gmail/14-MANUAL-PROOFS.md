@@ -3,7 +3,7 @@ phase: "14"
 status: pending
 ---
 
-# Phase 14 manual proofs (P1 to P13)
+# Phase 14 manual proofs (P1 to P14)
 
 This file is the ledger of the proofs only the owner can run: the real Google round trip (a new person, the same person
 again, an existing password account with the same e-mail), the time that round trip takes, the installed iPhone app, the
@@ -28,8 +28,8 @@ reference, a signed link, the name of a customer or a screenshot that shows a pe
 "the same person", "a password account".
 
 **The procedures** are in `docs/DEPLOY.md`, "Phase 14 release (login with Google)", and Igor's own steps in Google's
-console, in plain Portuguese, are in `docs/deploy/google-login.md`. **The order is the web first, then the API with
-Google still off, then the three settings together, last.** The release is yours: nothing was pushed, deployed or
+console, in plain Portuguese, are in `docs/deploy/google-login.md`. **The order is the web first (wait for the Vercel build to be live), then the
+production approval of the API workflow, which now carries the three settings together (plan 09).** The release is yours: nothing was pushed, deployed or
 applied to a hosted project, and nothing was created in Google Cloud.
 
 **The design record.** No sketch was made for the Google button and none was approved (the look follows the shipped outline
@@ -109,6 +109,7 @@ every run.
 | P11 | **The words and the sketch that was not made**: the pt-BR the planner wrote (`google.login`, `google.signup`, `google.starting`, `google.caption`, `google.failed`), and the decision that no sketch was drawn for the button | Read the five strings in `apps/web/messages/pt-BR/google.json` and the look of the button on a real tenant host; keep or ask for a change | GOOG-09, GOOG-10, UI-04 | | Status: pending |
 | P12 | **The release in the DEPLOY.md order**, each step an observation: read-only checks A and B; the web first; the API with Google still off; the secret `google-client-secret-prod` created in Secret Manager; the three settings together; the first-day checks (the by-host key, the buttons, a new person, the same person, a cancelled screen, a refused access, the "Em produção" status, a log with names and codes only) | The steps of the section "Phase 14 release (login with Google)" and `docs/deploy/google-login.md` | GOOG-19 | | Status: pending |
 | P13 | **A clean pgTAP and the touched integration files** on a freshly reset and seeded local database: the four pgTAP files red in the exit-gate block (`090`, `141`, `154`, `232`) are not this phase (no migration) and should pass on a clean database | Reset and seed on your word, then pgTAP first, then the integration files by name | GOOG-15 | | Status: pending |
+| P14 | **The production API serves Google after the push** (plan 09, GOOG-16, GOOG-19). The three settings sit on the `api` service in `deploy-api.yml` (committed locally, not pushed) and the `Release preflight` passes `--with-google`. In Igor's words he created the secret `google-client-secret-prod` and sent the client id; he **thinks** ("acho") the rest is also done (the app reads "Em produção", the return address `https://<platform host>/auth/google/callback` is registered in the client, and the API's runtime account can read the secret) but he did not confirm it and no agent could see it: those three points are **unconfirmed**, proven only by the preflight (the secret exists with an enabled version) and by the real tap (`redirect_uri_mismatch` or `access_denied` would show the first two; a revision that does not start would show the third) | The DEPLOY order: push, wait for the Vercel production build to be live, then give the `production` approval; read the preflight line of the run; then the by-host check of a tenant host (`googleEnabled: true`, the button on the tenant host and none on the platform host); then one real tap (P1). Paste: the preflight message, the by-host key present or absent, the button seen or not, and the first tap's outcome (words only) | GOOG-16, GOOG-19 | | Status: pending |
 
 ## Known gaps carried out of the phase
 

@@ -7521,8 +7521,8 @@ Google's console, in plain Portuguese, are in `docs/deploy/google-login.md`.
 
 | Setting | Kind | Where it lives |
 |---------|------|----------------|
-| `GOOGLE_CLIENT_ID` | plain setting | `env_vars` of the `api` service (the id is not a secret) |
-| `GOOGLE_REDIRECT_URI` | plain setting | `env_vars` of the `api` service: `https://<PLATFORM_HOST>/auth/google/callback` (production must be `https`) |
+| `GOOGLE_CLIENT_ID` | plain setting | `env_vars` of the `api` service (the id is not a secret); now a literal in `deploy-api.yml` |
+| `GOOGLE_REDIRECT_URI` | plain setting | `env_vars` of the `api` service: `https://<PLATFORM_HOST>/auth/google/callback` (production must be `https`); now a literal in `deploy-api.yml`, built from the file's own `PLATFORM_HOST` |
 | `GOOGLE_CLIENT_SECRET` | **secret** | Secret Manager only, under the name `google-client-secret-prod`, mounted into the `api` service through `secrets` |
 
 - **The three are all or none, in every environment.** With none set, Google is OFF: no button on any page, no route
@@ -7530,8 +7530,15 @@ Google's console, in plain Portuguese, are in `docs/deploy/google-login.md`.
   start** and names the missing keys. Set the three together, in one deploy.
 - **The secret is mounted only AFTER it exists.** A Cloud Run revision whose secret is missing does not start, and the
   failure lands after the migrations. Create `google-client-secret-prod` in Secret Manager first (Igor's steps), then
-  deploy the file that mounts it. Plan 09 of the phase edits `deploy-api.yml` behind that human checkpoint; the file as it
-  stands mounts nothing of Google.
+  deploy the file that mounts it. **What the file holds now (plan 09, after Igor said the Google app, the client and the
+  secret were created):** the `Deploy the API` step of `.github/workflows/deploy-api.yml` carries all three together,
+  `GOOGLE_CLIENT_ID` and `GOOGLE_REDIRECT_URI` as literals in `env_vars` and `GOOGLE_CLIENT_SECRET=google-client-secret-prod:latest`
+  in `secrets`; the migrate job and the worker step carry none. The `Release preflight` step runs
+  `scripts/check-release-env.sh --env prod --with-google`, so a missing secret, or one with no enabled version, fails
+  the run **before any migration** and names itself. The homolog workflow is unchanged and gets the same three settings
+  only when homolog is given a Google app. The edit is committed locally and takes effect only at your own push; no agent
+  pushed or deployed it, and the secret's existence and the "Em produção" status were not seen by any agent (the preflight
+  and the first real tap are what prove them).
 - **The worker and the migrate job need none of the three.** Only the `api` service reads them. The client id, the return
   address and the secret are never in Vercel, never in the browser and never in a log.
 - **Google stays OFF in every environment** (production, homolog, a preview, a developer's machine) **until the three
@@ -7541,10 +7548,11 @@ Google's console, in plain Portuguese, are in `docs/deploy/google-login.md`.
 ### Order
 
 1. **Web first** (the Vercel production build).
-2. **API second**, once the web is live, and **with the three settings off** (the first deploy of the API carries the
-   code, Google still off, and the by-host answer is unchanged).
-3. **Turn Google on last**, in a separate deploy: the Secret Manager secret exists, then the three settings are set
-   together on the `api` service. From that revision the by-host answer says `googleEnabled: true` and the buttons appear.
+2. **API second**, once the web is live. **With the workflow as it now stands, the same API deploy that first ships the
+   code also sets the three settings**, so there is no separate "Google still off" deploy unless you take the three lines
+   out of the `Deploy the API` step first.
+3. **Google turns on with that API revision**, provided the Secret Manager secret exists (the preflight checks it). From
+   that revision the by-host answer says `googleEnabled: true` and the buttons appear.
 
 **Why the web first:** the by-host answer gains one optional key that a web from before this release refuses (its schema
 of the answer is strict), and the API sends the key only when Google is on. The new web accepts the key and also works
@@ -7552,9 +7560,10 @@ without it.
 
 **How this maps onto the shipped pipeline.** One push to `master` starts the Vercel production build of the web and the
 API workflow side by side; the workflow, once it passes `checks` and the single `production` approval, runs the migrate
-Job (which has nothing new to apply), then the API, then the worker. The web is normally live first. Give the `production`
-approval without delay, and **do not set the three settings in the same deploy that first ships the code**: turn Google on
-only after you have seen the web live.
+Job (which has nothing new to apply), then the API, then the worker. The web is normally live first, but the API
+workflow does not wait for it. Because the API revision from this push turns Google on, **give the `production` approval
+only after you have seen the web live** (an old web refuses the by-host answer that carries `googleEnabled`, table
+below); the approval gate is what keeps the order. Push once, wait for the Vercel production build, then approve.
 
 ### New web with an old API, and the reverse
 
@@ -7591,9 +7600,9 @@ gcloud secrets describe google-client-secret-prod --project=<project> --format='
 
 One observation each, on a hosted tenant, once the web, the API and the three settings are live:
 
-1. The by-host answer of a tenant host now has `googleEnabled: true`; the answer of the platform host and of an unknown
-   host has no such key.
-2. The sign-in and the sign-up screens of a tenant host show the Google button; the platform host shows none.
+1. The by-host answer of a tenant host now has `googleEnabled: true` (the production by-host answer carries the Google
+   key once the API is live); the answer of the platform host and of an unknown host has no such key.
+2. The sign-in and the sign-up screens of a tenant host show the Google button (it appears on the tenant host only after the API revision is live); the platform host shows none.
 3. A real Google account, not yet a member, ends on Participar with the Google name filled in, accepts both consents and
    lands on the Início. The same account later ends directly on the Início. An existing password member with the same
    e-mail ends on the same account (one account, not two).
