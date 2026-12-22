@@ -3,6 +3,7 @@ import {
   GOOGLE_NAME_MAX,
   GOOGLE_STATE_TTL_S,
   GOOGLE_TICKET_TTL_S,
+  normalizeGoogleName,
 } from '@rede-social/contracts/google';
 import { describe, expect, it } from 'vitest';
 import {
@@ -79,6 +80,25 @@ describe('round trip', () => {
     expect(openGoogleTicket(sealGoogleTicket(TICKET, NOW), NOW + 1000)).toEqual(TICKET);
     const bare = { ...TICKET, name: '' };
     expect(openGoogleTicket(sealGoogleTicket(bare, NOW), NOW)).toEqual(bare);
+  });
+
+  // WR-04: Zod 4 counts string length in code points, the unit `normalizeGoogleName` cuts in. These two cases pin
+  // that agreement, so a validator change that counts UTF-16 units would fail here instead of in production.
+  it('WR-04: a name of 120 astral characters (240 UTF-16 units) round-trips, and so does what the normaliser emits', () => {
+    const emojis = '\u{1F600}'.repeat(GOOGLE_NAME_MAX);
+    expect(emojis.length).toBe(GOOGLE_NAME_MAX * 2);
+    const full = { ...TICKET, name: emojis };
+    expect(openGoogleTicket(sealGoogleTicket(full, NOW), NOW).name).toBe(emojis);
+
+    const cut = normalizeGoogleName('\u{1F680}'.repeat(300));
+    expect(Array.from(cut)).toHaveLength(GOOGLE_NAME_MAX);
+    const viaNormaliser = { ...TICKET, name: cut };
+    expect(openGoogleTicket(sealGoogleTicket(viaNormaliser, NOW), NOW).name).toBe(cut);
+  });
+
+  it('WR-04: 121 astral characters are still above the maximum and refused', () => {
+    const over = { ...TICKET, name: '\u{1F600}'.repeat(GOOGLE_NAME_MAX + 1) };
+    expect(reasonOf(() => openGoogleTicket(sealGoogleTicket(over, NOW), NOW))).toBe('shape');
   });
 
   it('a name at the maximum length round-trips', () => {
