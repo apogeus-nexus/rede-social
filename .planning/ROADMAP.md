@@ -2968,11 +2968,21 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 **Plans:** 5 plans
 
 Plans:
+**Wave 1**
 
 - [ ] 15-01-PLAN.md — the top limit goes from two to three in the contract, proven on the PUT route and on the bootstrap for every role
 - [ ] 15-02-PLAN.md — one helper for the phone's top bar: the cap of five icons, the third icon hidden below 360 px, the eased gap ladder, and the area menu still listing every item
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 15-03-PLAN.md — the profile menu's first group "Atalhos do topo", computed on the server from the saved menu and the same helper
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 15-04-PLAN.md — the editor counts "n de 3", draws a compact preview and says which extra moves to the profile menu on a narrow phone
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 15-05-PLAN.md — the "Menu do app" row on a computer, the browser rows, the release order in the deploy guide and the owner's ledger
 
 ---
