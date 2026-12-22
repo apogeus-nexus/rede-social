@@ -22,7 +22,9 @@ import { resolveProject } from './project-registry';
  *
  *   - no account                 -> ask the gate, create a CONFIRMED account with no password, mint;
  *   - CONFIRMED account          -> it is the same account (D-1059): mint for it and write nothing, so a member
- *                                   is judged by the unchanged `requireAuth` exactly as with a password;
+ *                                   is judged by the unchanged `requireAuth` exactly as with a password. The one
+ *                                   exception: an account that already carries a Google `sub` different from this
+ *                                   identity's is refused (WR-01), because the e-mail changed hands at Google;
  *   - UNCONFIRMED squatter       -> the account made by a public sign-up nobody confirmed. It is DELETED and
  *                                   replaced (D-1069), because minting a session for it would confirm it and
  *                                   leave the squatter's password working on the real person's account (proved
@@ -136,9 +138,9 @@ const isPlainActiveMember = (m: KnownMembership): boolean =>
  */
 async function classifyAccount(
   authAdmin: AuthAdmin,
-  args: { known: KnownAccount; tenantId: string; log: Logger },
+  args: { known: KnownAccount; tenantId: string; sub: string; log: Logger },
 ): Promise<Verdict> {
-  const { known, tenantId, log } = args;
+  const { known, tenantId, sub, log } = args;
   const { userId } = known;
   const found = await authAdmin.getUserById(userId);
   if (found.error) {
@@ -164,6 +166,18 @@ async function classifyAccount(
     return { kind: 'refused', userId };
   }
   if (user.email_confirmed_at) {
+    // WR-01: an account created by a Google sign-in carries Google's `sub` in `app_metadata` (written by
+    // `createUser` below, never by a client). When it is there and this identity's `sub` differs, the e-mail
+    // now belongs to someone else at Google (a recycled mailbox, a re-registered domain): refuse, with the
+    // one generic answer. A password account carries no `sub`, so D-1059 (same e-mail, same account) holds.
+    const linked = (user.app_metadata as { google_sub?: unknown } | undefined)?.google_sub;
+    if (typeof linked === 'string' && linked !== sub) {
+      log.warn(
+        { event: 'google.refused', tenantId, userId, reason: 'sub_mismatch' },
+        'account linked to another Google identity kept',
+      );
+      return { kind: 'refused', userId };
+    }
     return { kind: 'confirmed', userId, email: user.email ?? '' };
   }
 
@@ -236,7 +250,7 @@ export async function redeemGoogleIdentity(
 
   // Throws on a database error and on an unbound tenant: nothing is created when the lookup cannot run.
   const known = await lookupAccount(tenantId, email);
-  const verdict = known ? await classifyAccount(authAdmin, { known, tenantId, log }) : null;
+  const verdict = known ? await classifyAccount(authAdmin, { known, tenantId, sub, log }) : null;
   if (verdict?.kind === 'refused') return { outcome: 'refused' };
   if (verdict?.kind === 'confirmed') return sameAccount(verdict);
 
@@ -283,7 +297,7 @@ export async function redeemGoogleIdentity(
     // CONFIRMED account is the same account; an unconfirmed one is refused; no account at all is a real failure.
     const winner = await lookupAccount(tenantId, email);
     if (winner) {
-      const raced = await classifyAccount(authAdmin, { known: winner, tenantId, log });
+      const raced = await classifyAccount(authAdmin, { known: winner, tenantId, sub, log });
       if (raced.kind === 'confirmed') return sameAccount(raced);
       return { outcome: 'refused' };
     }

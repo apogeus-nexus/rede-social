@@ -290,6 +290,35 @@ describe('an account already exists (GOOG-06, GOOG-07; D-1059, D-1069)', () => {
     expect(await authUsersOf(who.email)).toHaveLength(1);
   });
 
+  it('3b. WR-01: a confirmed account linked to ANOTHER Google sub is refused; the same sub gets in', async () => {
+    const email = throwaway('sub-linked');
+    const { data, error } = await authAdmin().createUser({
+      email,
+      password: SEED_PASSWORD,
+      email_confirm: true,
+      app_metadata: { google_sub: SUB },
+    });
+    expect(error).toBeNull();
+    const id = data.user?.id ?? '';
+
+    // Another person at Google holds the e-mail now: one generic answer, no token, nothing written.
+    const stranger = await redeem(email, { sub: '999988887777666655554' });
+    expect(stranger).toEqual({ outcome: 'refused' });
+    expect(await authUserIds(email)).toEqual([id]);
+    expect((await authUsersOf(email))[0]?.google_sub).toBe(SUB);
+
+    // The same Google identity is still the same account.
+    const same = await redeem(email);
+    expect(same).toMatchObject({ outcome: 'ok', userId: id, created: false });
+  });
+
+  it('3c. WR-01: a password account (no stored sub) is still the same account for any sub', async () => {
+    const who = await createSharedIdentity({ prefix: PREFIX, memberships: [{ host: 'demo' }] });
+    const result = await redeem(who.email, { sub: '555544443333222211110' });
+    expect(result).toMatchObject({ outcome: 'ok', userId: who.userId, created: false });
+    expect((await authUsersOf(who.email))[0]?.google_sub).toBeNull();
+  });
+
   it('4. a squatter made through the public sign-up is deleted with its cascade and replaced; its password is dead', async () => {
     const squatter = await squatterBySignup('squat');
     const before = await leftoversOf(squatter.id);
