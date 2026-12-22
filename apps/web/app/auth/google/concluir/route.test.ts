@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   jar: new Map<string, string>(),
   sets: [] as { name: string; value: string; options: Record<string, unknown> }[],
   verifyOtp: vi.fn(),
+  clientThrows: false,
   shell: { mode: 'tenant', host: 'rede-demo.localhost', slug: 'rede-demo', displayName: 'Rede' } as
     | { mode: 'tenant'; host: string; slug: string; displayName: string }
     | { mode: 'platform'; host: string }
@@ -23,7 +24,10 @@ const state = vi.hoisted(() => ({
 vi.mock('@/lib/env', () => ({ env: { API_URL: 'http://api.test' } }));
 vi.mock('@/lib/tenant-host', () => ({ getHostTenant: async () => state.shell }));
 vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({ auth: { verifyOtp: state.verifyOtp } }),
+  createClient: async () => {
+    if (state.clientThrows) throw new Error('cookie store failure SECRET-CLIENT-DETAIL');
+    return { auth: { verifyOtp: state.verifyOtp } };
+  },
 }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
@@ -72,6 +76,7 @@ beforeEach(() => {
   state.jar.clear();
   state.sets.length = 0;
   state.verifyOtp.mockReset();
+  state.clientThrows = false;
   state.verifyOtp.mockResolvedValue({ error: null });
   state.shell = { mode: 'tenant', host: HOST, slug: 'rede-demo', displayName: 'Rede' };
   state.jar.set('google_bind', 'BIND-SECRET');
@@ -180,6 +185,29 @@ describe('/auth/google/concluir: the access gate', () => {
     const res = await conclude();
     expect(res.headers.get('location')).toBe('/cadastro?erro=nao-liberado');
     expect(bindSpent()).toBe(true);
+  });
+
+  it('WR-05: a throw from createClient or from verifyOtp ends on the origem line, bind spent, nothing leaked or logged', async () => {
+    for (const where of ['createClient', 'verifyOtp'] as const) {
+      apiAnswers({ outcome: 'ok', tokenHash: TOKEN_HASH, origem: 'cadastro' });
+      state.clientThrows = where === 'createClient';
+      state.verifyOtp.mockReset();
+      if (where === 'verifyOtp') {
+        state.verifyOtp.mockRejectedValue(new Error('network SECRET-OTP-DETAIL'));
+      }
+      state.jar.set('google_bind', 'BIND-SECRET');
+      state.sets.length = 0;
+
+      const res = await conclude();
+
+      expect(res.status).toBe(303);
+      expect(res.headers.get('location')).toBe('/cadastro?erro=google');
+      expect(bindSpent()).toBe(true);
+      expect(state.jar.has('google_bind')).toBe(false);
+      expect(everythingVisible(res)).not.toContain(TOKEN_HASH);
+      expect(everythingVisible(res)).not.toContain('SECRET-');
+      if (where === 'createClient') expect(state.verifyOtp).not.toHaveBeenCalled();
+    }
   });
 
   it('any other verifyOtp error, otp_expired included, ends on the generic Google line', async () => {

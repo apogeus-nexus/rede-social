@@ -23,7 +23,7 @@ import { getHostTenant } from '@/lib/tenant-host';
  *   `/<origem>?erro=nao-liberado`, the notice the password login shows;
  * - everything else (no tenant host, no or empty ticket, no bind cookie, an API that is down or
  *   answers outside the contract, a refused ticket, any other `verifyOtp` error, `otp_expired`
- *   included): `/<origem>?erro=google`, with no cause named.
+ *   included, a throw from `createClient` or `verifyOtp`): `/<origem>?erro=google`, with no cause named.
  *
  * The bind cookie is spent on every outcome (a replay finds no cookie and ends before any API
  * call). The token hash is never in a URL, a cookie, a log or a response body, and nothing here is
@@ -95,11 +95,18 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (answer.outcome === 'not_allowed') return leave(`/${page}?erro=nao-liberado`);
   if (answer.outcome !== 'ok') return leave(`/${page}?erro=google`);
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({
-    type: 'magiclink',
-    token_hash: answer.tokenHash,
-  });
+  // WR-05: a throw from the session client or from `verifyOtp` ends on the same failure line, with the bind
+  // cookie spent. Nothing about the error is logged or put in the URL.
+  let error: { code?: string; message?: string; status?: number } | null;
+  try {
+    const supabase = await createClient();
+    ({ error } = await supabase.auth.verifyOtp({
+      type: 'magiclink',
+      token_hash: answer.tokenHash,
+    }));
+  } catch {
+    return leave(`/${page}?erro=google`);
+  }
   if (error) {
     return leave(
       isAllowlistRejection(error) ? `/${page}?erro=nao-liberado` : `/${page}?erro=google`,
