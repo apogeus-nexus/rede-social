@@ -1,7 +1,8 @@
 ---
 phase: "15"
 slug: menu-do-app-configuravel-pelo-admin-do-tenant
-status: draft
+status: approved
+reviewed_at: "2026-12-22"
 shadcn_initialized: false
 preset: none
 created: "2026-12-22"
@@ -159,30 +160,49 @@ New or changed strings only; everything else in `admin.menu` stays. Keys under `
 
 ## UI Considerations
 
-Applicable state considerations resolved: 12 covered, 3 backstop, 0 unresolved.
+> Populated by the ui-phase UI-consideration probe (Step 9.5, real engine run on 2026-12-22) over 8 surfaces, after the checker approved the contract. Empty-state and error-state COPY stay in `## Copywriting Contract`; this section covers state coverage and REFERENCES those rows. Rows are replaced, never appended, on a probe re-run.
+
+Applicable state considerations resolved: 21 covered, 3 backstop, 0 unresolved (60 applicable; 36 dismissed with a reason, listed below).
+
+Surfaces: E1 editor top list, E2 preview phone, E3 phone top bar, E4 profile sheet group "Atalhos do topo", E5 area menu (sandwich), E6 settings row "Menu do app", E7 editor footer, E8 editor notes.
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
-| zero-one-many | editor top list | ✅ covered | 0 extras: "Nenhum item extra no topo."; 1 to 3: count "{n} de {max} itens extras"; at 3 every other "Topo" button is disabled with "O topo já tem {max} itens extras." |
-| overflow | editor top list at the limit | ✅ covered | A draft is never savable above `PHONE_TOP_MAX`; an unnamed key stays in none of the three lists so the editor never opens over its limit (UI-D-1093) |
-| populated | saved menu with two extras | ✅ covered | Opens and saves as before; no rewrite (UI-D-1099) |
-| populated | saved menu with three extras on a 360 px or wider phone | ✅ covered | The top draws all three beside Notificações and Mensagens, five icons, home link at least 52 px (UI-D-1092, UI-D-1094) |
-| overflow | phone narrower than 360 px | ✅ covered | The third icon is not drawn; it is the first row of "Atalhos do topo" in the profile menu (UI-D-1092, UI-D-1095); never unreachable |
-| overflow | unnamed slot with a full top | ✅ covered | Not drawn at the top, listed in "Atalhos do topo" at every width, kept unnamed in the editor (UI-D-1093) |
-| populated, partial | inside an area | ✅ covered | The sandwich lists every top item at every width (UI-D-1096) |
-| partial | search entry among the three extras | ✅ covered | The search is the pill, not an icon: nothing leaves the top, no note in the editor (UI-D-1092, UI-D-1097) |
-| populated | preview with three extras | ✅ covered | Compact preview row, dashed ring and note on the item that leaves on a narrow phone (UI-D-1091, UI-D-1097) |
-| long-text | item labels in the sheet row and the editor note | ✅ covered | The sheet label and hint truncate on one line; the editor note wraps (12 px); `{item}` is a short fixed nav label |
-| empty | "Atalhos do topo" group | ✅ covered | No overflow item: the group is not drawn; only narrow rows: the group is hidden from 360 px (UI-D-1095) |
-| loading, error | settings row on a computer | ✅ covered | A plain link; the screen's own loading and save errors are unchanged (existing messages) |
-| overflow | top bar with five icons at 360, 375, 390, 396 and 412 px | 🧪 backstop | Visual check with five icons and a wide wordmark: no icon clipped or wrapped, home link at least 52 px, pill at least 72 px |
-| overflow | top bar with four visible icons at 320 and 359 px | 🧪 backstop | Visual check: third extra not drawn and not focusable, home link 92 px or more, no horizontal scroll |
-| overflow | preview phone with three extras at a 320 px device | 🧪 backstop | Visual check: nothing leaves the phone frame, handles stay draggable and keyboard movable |
+| empty | E1 editor top list (list-collection) | ✅ covered | Zero extras reads the existing "Nenhum item extra no topo." row of the Copywriting Contract (UI-D-1090) |
+| zero-one-many | E1 editor top list | ✅ covered | The count line "{n} de {max} itens extras" reads at 0 to 3; at 3 every other "Topo" button is disabled with the existing reason (UI-D-1090) |
+| populated | E1 editor top list | ✅ covered | A menu saved with at most two extras opens and saves as before; a menu saved with three is valid (UI-D-1099) |
+| overflow | E1 editor top list | ✅ covered | A draft is never savable above `PHONE_TOP_MAX`; an unnamed key stays in none of the three lists, so the editor never opens over its limit (UI-D-1093) |
+| populated | E2 preview phone | ✅ covered | With three extras the preview row is compact (32 px items, `gap-1`); with two or fewer it is today's, byte for byte (UI-D-1091) |
+| zero-one-many | E2 preview phone | ✅ covered | The compact row applies only at three extras; one and two extras read as today (UI-D-1091) |
+| overflow | E2 preview phone | 🧪 backstop | Visual check: preview phone with three extras on a 320 px device, nothing leaves the phone frame, handles stay draggable and keyboard movable |
+| populated | E3 phone top bar | 🧪 backstop | Visual check: five icons and a wide wordmark at 360, 375, 390, 396 and 412 px, no icon clipped or wrapped, home link at least 52 px, pill at least 72 px (UI-D-1092, UI-D-1094) |
+| overflow | E3 phone top bar | 🧪 backstop | Visual check: four visible icons at 320 and 359 px, third extra not drawn and not focusable, home link 92 px or more, no horizontal scroll (UI-D-1092) |
+| long-text | E3 phone top bar | ✅ covered | The logo box is `min-w-0` and clips; a wide wordmark shrinks (measured 48 px at 320 px with five icons), which is why the third icon leaves below 360 px (UI-D-1092, UI-D-1094) |
+| empty | E4 "Atalhos do topo" group | ✅ covered | No overflow item: the group is not drawn; only narrow rows: the group is hidden from 360 px, so no empty heading shows (UI-D-1095) |
+| zero-one-many | E4 "Atalhos do topo" group | ✅ covered | One row or many use the same row look; there is no plural copy (UI-D-1095) |
+| populated | E4 "Atalhos do topo" group | ✅ covered | Each row is icon, the item's label, the hint "Atalho do topo do app" and a chevron; choosing it closes the sheet and goes to the item (UI-D-1095) |
+| partial | E4 "Atalhos do topo" group | ✅ covered | A group whose rows are all of the narrow-only kind carries `min-[360px]:hidden` itself (UI-D-1095) |
+| overflow | E4 "Atalhos do topo" group | ✅ covered | The item that left the top below 360 px, and an unnamed slot kept out of a full top, are always reachable here (UI-D-1092, UI-D-1093, UI-D-1095) |
+| long-text | E4 "Atalhos do topo" group | ✅ covered | The row label and hint truncate on one line (UI-D-1095) |
+| populated | E5 area menu | ✅ covered | The sandwich lists every top item of the admin at every width (UI-D-1096) |
+| overflow | E5 area menu | ✅ covered | A list has no width problem: the width rule and the cap of five do not apply (UI-D-1096) |
+| zero-one-many | E5 area menu | ✅ covered | It lists every top item whatever the count, zero to three (UI-D-1096) |
+| populated | E6 settings row | ✅ covered | The "Menu do app" row is drawn at every width: `md:hidden` goes; place, icon, label, chevron and gate do not change (UI-D-1088) |
+| error | E7 editor footer | ✅ covered | The two existing messages of the Copywriting Contract ("Não foi possível salvar o menu. Tente de novo." and "O menu não segue as regras. Atualize a página e tente de novo.") (UI-D-1099) |
+| overflow | E8 editor notes | ✅ covered | The note wraps at 12 px and never truncates (UI-D-1097) |
+| long-text | E8 editor notes | ✅ covered | `{item}` is a short fixed nav label; the note wraps (UI-D-1097) |
+| populated | E8 editor notes | ✅ covered | Shown only while the draft holds three extras and one leaves the top below 360 px; hidden for fewer than three or when the third is the search entry (UI-D-1097) |
 
-Dismissed, with no state to build:
+Dismissed, each with a reason (36): none builds a state this phase adds.
 
-- Settings row (empty, partial, long-text): a fixed label behind a permission gate.
-- "Restaurar o padrão" (loading, error): it only refills the draft.
+- E1 (partial, loading, error, long-text): a row is either in the top or not; the list is local draft state from the server-rendered saved menu; the save error is on E7; labels are short fixed nav labels.
+- E2 (empty, partial, loading, error, long-text): no extras shows only the two fixed icons as today (the "no extras" copy is on E1); a schematic of the draft items, not a data surface; no request of its own; the 9 px label is not touched.
+- E3 (empty, loading, error): the two counters are always drawn, so no extras reads as today; server-rendered shell; no failure state introduced here.
+- E4 (loading, error): computed on the server with the profile page; plain links with no request of their own.
+- E5 (empty, partial, loading, error, long-text): the area menu component is not changed by this phase; labels are short fixed nav labels.
+- E6 (empty, loading, error, partial, overflow, zero-one-many, long-text): a fixed label behind a permission gate.
+- E7 (loading, empty, partial, overflow, long-text): the Salvar pending state is the existing one; the editor always has items and "Restaurar o padrão" only refills the draft; fixed short copy.
+- E8 (empty, loading, error, partial, zero-one-many): static copy, shown or not shown, never empty.
 
 ---
 
@@ -208,12 +228,12 @@ Taken here so work can proceed; each is cheap to change.
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: FLAG (non-blocking: "Salvar" is a bare verb; it is the existing primary CTA and this phase does not touch it)
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: FLAG (non-blocking: UI-D-1097 puts the new row note `admin.menu.itemNarrow` in "the existing 11 px note slot", outside the declared 12/14/16/20 scale; render it at 12 px or keep the inherited 11 px on purpose)
+- [x] Dimension 5 Spacing: FLAG (non-blocking: 6 px `gap-1.5` is a pre-existing editor and top-bar value with a stated reason)
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** checker APPROVED 2026-12-22 (4 PASS, 3 non-blocking FLAGs above; D-1082..D-1087 honored; the 320 px and 360 px figures were recomputed from the stated geometry and are consistent). The UI-consideration probe was then run with the real engine the same day (60 applicable pairs, 21 covered, 3 backstop, 0 unresolved, 36 dismissed with a reason); the owner confirmed the detected element kinds and this resolution set. **The owner has not approved the visual contract itself:** the four items under "Decisions for the owner to confirm" are still his, in particular item 3 (the top bar's gap ladder is eased at 376 px and 396 px).
