@@ -13,6 +13,7 @@ import {
   googleEnabledFor,
   resolveGoogleOidcConfig,
 } from '@rede-social/core/server/auth/google-config';
+import { googleCallbackGuard } from '@rede-social/core/server/auth/google-limits';
 import {
   buildAuthorizeUrl,
   exchangeCode,
@@ -54,8 +55,11 @@ import { createOpenApiApp } from '../http/openapi';
  *
  * None of the three carries auth middleware and every answer sets `Cache-Control: no-store`. NO code, state,
  * ticket, bind, token, e-mail, name or `sub` is ever logged; a failure logs an event and a reason code only.
- * There is deliberately NO rate limiter: it mirrors the public sign-up (accepted assumption A5 of the phase
- * research, T-14-12); every request is cheap, stateless and refused before any database write.
+ * `/start` and `/redeem` have no rate limiter: they mirror the public sign-up (accepted assumption A5 of the phase
+ * research, T-14-12) and are cheap, stateless and refused before any database write. `/callback` is the exception
+ * (review WR-02): it posts the client secret to Google, so its exchange is bounded per state and per process by an
+ * in-process limiter (`google-limits`, per instance, no shared state); over a ceiling it answers the ordinary
+ * one-line failure, never a 429.
  *
  * Failure is one line (D-1061, GOOG-09): whatever goes wrong on the way back from Google, the callback answers
  * `/<origem>?erro=google` on the state's own verified host, or `null` when the state itself cannot be opened.
@@ -176,6 +180,9 @@ export const googleRoutes = group
 
       if (body.error) return fail(state, 'provider_error');
       if (!body.code) return fail(state, 'code_missing');
+
+      // WR-02: nothing past this line may reach Google unbounded. The ordinary failure line, reason code only.
+      if (!googleCallbackGuard.allow(state.nonce)) return fail(state, 'rate_limited');
 
       const cfg = resolveGoogleOidcConfig();
       let identity: Awaited<ReturnType<typeof verifyGoogleIdToken>>;

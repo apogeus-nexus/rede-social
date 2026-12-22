@@ -514,6 +514,36 @@ describe('every failure is the same line (GOOG-09, D-1061)', () => {
       expect(flow.redirectTo).not.toContain(HOSTS.demo);
     }
   });
+
+  it('6. WR-02: one state is exchanged at most 10 times; the next call, even with a valid code, is the failure line and the code stays unspent', async () => {
+    const email = throwaway('wr02');
+    await allowEmail(email);
+    const started = await startFlow(HOSTS.demo, 'entrar', newBind());
+    const { url } = (await started.json()) as { url: string };
+    const state = new URL(url).searchParams.get('state') ?? '';
+
+    // Ten exchanges with a code Google refuses: each one reaches the token endpoint and ends on the line.
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const res = await callback({ code: `wrong-code-${attempt}`, state });
+      expectFailureLine(
+        ((await res.json()) as { redirectTo: string }).redirectTo,
+        HOSTS.demo,
+        'entrar',
+      );
+    }
+
+    // The eleventh carries a REAL code of the stand-in, which would make a ticket if it were exchanged.
+    stub.next({ scenario: 'new', email });
+    const back = await authorize(url);
+    const over = await callback({ code: back.code, state });
+    const overBody = (await over.json()) as { redirectTo: string };
+    expectFailureLine(overBody.redirectTo, HOSTS.demo, 'entrar');
+    expect(await authUserIds(email)).toHaveLength(0);
+
+    // The ceiling is per state: a fresh start from the same person is untouched.
+    const fresh = await runFlow({ host: HOSTS.demo, scenario: { scenario: 'new', email } });
+    expect(fresh.redirectTo).toContain('/auth/google/concluir?ticket=');
+  });
 });
 
 /** A confirmed password account with a membership in rede-demo, and the stand-in answering as that person. */
