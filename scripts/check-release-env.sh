@@ -12,6 +12,7 @@
 #   PLATFORM_MASTER_KEYS     Secret Manager  platform-master-keys-<sfx>   (an enabled version)
 #   MIGRATION_DATABASE_URL   Secret Manager  migration-database-url-<sfx> (an enabled version)
 #   PROJECT_AUTH_SMTP_PASS   Secret Manager  resend-smtp-pass-<sfx>       (an enabled version)
+#   GOOGLE_CLIENT_SECRET     Secret Manager  google-client-secret-<sfx>   (an enabled version), ONLY with --with-google
 # <sfx> is `prod` for --env prod (default) and `hml` for --env hml.
 #
 # It never reads or prints a secret VALUE: Secret Manager is asked only for the names of enabled versions.
@@ -19,7 +20,9 @@
 # warning and not a failure: the workflow must not report a secret missing that merely cannot be seen
 # (grant `roles/secretmanager.viewer` to the deploy service account, docs/DEPLOY.md, plan 25 gate G2).
 #
-# Usage:  bash scripts/check-release-env.sh [--env prod|hml]        real run (workflow step)
+# Usage:  bash scripts/check-release-env.sh [--env prod|hml] [--with-google]   real run (workflow step)
+#         --with-google (opt-in, off by default, plan 14-09, D-1062): the release also mounts the Google client
+#         secret, so a missing `google-client-secret-<sfx>` fails here, before any migration.
 #         RELEASE_ENV_FIXTURE=<file> bash scripts/check-release-env.sh   no network, no gcloud
 #         bash scripts/check-release-env.sh --self-test               empty / partial / complete fixtures
 # Env (real run): SUPABASE_ORG_SLUG, GCP_PROJECT_ID; gcloud authenticated (google-github-actions/auth).
@@ -31,9 +34,11 @@ set -euo pipefail
 self="$0"
 mode_selftest=0
 env_name="prod"
+with_google=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --self-test) mode_selftest=1 ;;
+    --with-google) with_google=1 ;;
     --env)
       shift
       env_name="${1:-}"
@@ -90,8 +95,27 @@ if [ "$mode_selftest" = "1" ]; then
     fail=1
   fi
 
+  # --with-google (plan 14-09): the complete fixture above has no GOOGLE_CLIENT_SECRET, so with the flag it
+  # must fail and name it, and only it; a fixture that holds it must pass; and without the flag the same
+  # fixture still passes (the default behaviour is unchanged).
+  if RELEASE_ENV_FIXTURE="$work/complete" bash "$self" --env "$env_name" --with-google > "$work/google-missing.out" 2>&1; then
+    echo "self-test FAILED: with --with-google a fixture without GOOGLE_CLIENT_SECRET passed the preflight" >&2
+    fail=1
+  elif ! grep -q "GOOGLE_CLIENT_SECRET" "$work/google-missing.out" ||
+    grep -q "PLATFORM_MASTER_KEYS\|MIGRATION_DATABASE_URL\|SUPABASE_ORG_SLUG\|PROJECT_AUTH_SMTP_PASS" "$work/google-missing.out"; then
+    echo "self-test FAILED: with --with-google the message must name GOOGLE_CLIENT_SECRET and only it" >&2
+    fail=1
+  fi
+
+  printf '%s\n' '# a complete release with Google' 'SUPABASE_ORG_SLUG=acme' 'PLATFORM_MASTER_KEYS=x' 'MIGRATION_DATABASE_URL=x' 'PROJECT_AUTH_SMTP_PASS=x' 'GOOGLE_CLIENT_SECRET=x' > "$work/complete-google"
+  if ! RELEASE_ENV_FIXTURE="$work/complete-google" bash "$self" --env "$env_name" --with-google > "$work/google-ok.out" 2>&1; then
+    echo "self-test FAILED: the complete fixture with GOOGLE_CLIENT_SECRET did not pass with --with-google" >&2
+    cat "$work/google-ok.out" >&2
+    fail=1
+  fi
+
   if [ "$fail" -ne 0 ]; then exit 1; fi
-  echo "check-release-env self-test: ok (empty, partial and complete fixtures)"
+  echo "check-release-env self-test: ok (empty, partial and complete fixtures, with and without --with-google)"
   exit 0
 fi
 
@@ -157,6 +181,9 @@ check_var SUPABASE_ORG_SLUG "GitHub environment variable; the Supabase organisat
 check_secret PLATFORM_MASTER_KEYS "platform-master-keys-$sfx"
 check_secret MIGRATION_DATABASE_URL "migration-database-url-$sfx"
 check_secret PROJECT_AUTH_SMTP_PASS "resend-smtp-pass-$sfx"
+if [ "$with_google" = "1" ]; then
+  check_secret GOOGLE_CLIENT_SECRET "google-client-secret-$sfx"
+fi
 
 if [ "$missing_count" -gt 0 ]; then
   echo "::error::Release preflight failed: $missing_count item(s) missing. Create them, then re-run (docs/DEPLOY.md, plan 09.2-25). Nothing was migrated."
@@ -164,4 +191,8 @@ if [ "$missing_count" -gt 0 ]; then
   exit 1
 fi
 
-echo "Release preflight passed ($env_name): the organisation slug and the three release secrets are present."
+if [ "$with_google" = "1" ]; then
+  echo "Release preflight passed ($env_name): the organisation slug, the three release secrets and the Google client secret are present."
+else
+  echo "Release preflight passed ($env_name): the organisation slug and the three release secrets are present."
+fi

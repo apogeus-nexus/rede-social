@@ -126,12 +126,14 @@ jobs:
           service_account: ${{ vars.DEPLOY_SA }}
 
       # Fails once, before any migration, naming EVERY missing release item (P55, T-09.2-81). Reads names
-      # only, never a secret value.
+      # only, never a secret value. --with-google (plan 14-09): also requires the Secret Manager secret
+      # google-client-secret-prod, mounted by the Deploy the API step below, so a missing one fails here and
+      # not on the Cloud Run revision after the migrations.
       - name: Release preflight
         env:
           SUPABASE_ORG_SLUG: ${{ vars.SUPABASE_ORG_SLUG }}
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-        run: bash scripts/check-release-env.sh --env prod
+        run: bash scripts/check-release-env.sh --env prod --with-google
 
       - uses: supabase/setup-cli@v3
         with:
@@ -284,6 +286,12 @@ jobs:
       # Cloud Run fails a revision whose secret is missing (and that failure lands after the migrations and
       # the auth configuration are applied). deploy-cloudrun merges env_vars and secrets into the live service by default, so values set
       # by hand survive. See docs/DEPLOY.md "Custom domains".
+      #
+      # Login with Google (plan 14-09, D-1062): GOOGLE_CLIENT_ID (public), GOOGLE_REDIRECT_URI (the PLATFORM_HOST
+      # above plus /auth/google/callback) and the secret GOOGLE_CLIENT_SECRET are set TOGETHER, on this API
+      # service only, and only after the secret google-client-secret-prod exists in Secret Manager (the
+      # Release preflight checks it with --with-google, before any migration). The API refuses a partial set
+      # at boot; Google stays off in any environment until all three exist. The migrate job and the worker get none.
       - name: Deploy the API
         uses: google-github-actions/deploy-cloudrun@v3
         id: api
@@ -308,6 +316,8 @@ jobs:
             API_PUBLIC_URL=https://api-319437545339.southamerica-east1.run.app
             PROJECT_PROVIDER=supabase
             SUPABASE_ORG_SLUG=${{ vars.SUPABASE_ORG_SLUG }}
+            GOOGLE_CLIENT_ID=319437545339-uakbohtojn7luv0p032es09hqrrnf609.apps.googleusercontent.com
+            GOOGLE_REDIRECT_URI=https://rede-social-apogeu-93yz.vercel.app/auth/google/callback
           secrets: |-
             DATABASE_URL=api-database-url-prod:latest
             SUPABASE_SERVICE_KEY=supabase-service-key-prod:latest
@@ -327,6 +337,7 @@ jobs:
             PAYMENTS_SECRET_KEY=payments-secret-key-prod:latest
             PLATFORM_MASTER_KEYS=platform-master-keys-prod:latest
             PROJECT_AUTH_SMTP_PASS=resend-smtp-pass-prod:latest
+            GOOGLE_CLIENT_SECRET=google-client-secret-prod:latest
           # Public without an allUsers binding: the org policy iam.allowedPolicyMemberDomains
           # (Domain restricted sharing) refuses allUsers, so --allow-unauthenticated cannot be used.
           # --max-instances=20: the regional CPU quota of the production GCP project (vars.GCP_PROJECT_ID) in
