@@ -15,8 +15,10 @@ import {
  * Phase 14, plan 08 (GOOG-15, D-1066): the Playwright run starts the stand-in provider and tells the
  * API about it with the constants of `e2e/google-env.ts`. That file is a COPY of the constants of the
  * API package's fixture (the web package must not import API tests), so this test reads the fixture
- * source as text and fails the moment a copied value differs. It also pins that the four API variables
- * exist only in the e2e harness, never in a workflow.
+ * source as text and fails the moment a copied value differs. It also pins that the STAND-IN (its switch
+ * and its values) exists only in the e2e harness, never in a workflow. The three real names
+ * (`GOOGLE_CLIENT_ID`, `GOOGLE_REDIRECT_URI`, `GOOGLE_CLIENT_SECRET`) do sit on the production API step since
+ * plan 14-09 (D-1062), so only the switch and the stand-in's own values are forbidden there.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -61,14 +63,23 @@ describe('google e2e constants equal the stand-in fixture', () => {
 });
 
 describe('the stand-in exists only in the e2e harness', () => {
-  it('names none of the four variables in a workflow file', () => {
+  it('names neither the stand-in switch nor any of the stand-in values in a workflow file', () => {
     const dir = join(repoRoot, '.github', 'workflows');
     const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
     expect(files.length).toBeGreaterThan(0);
+    const standInValues = [
+      GOOGLE_STUB_CLIENT_ID,
+      GOOGLE_STUB_CLIENT_SECRET,
+      GOOGLE_STUB_REDIRECT_URI,
+      GOOGLE_STUB_URL,
+    ];
     for (const file of files) {
       const text = readFileSync(join(dir, file), 'utf8');
-      for (const key of Object.keys(googleApiEnv)) {
-        expect(text.includes(key), `${file} names ${key}`).toBe(false);
+      expect(text.includes('GOOGLE_OIDC_STUB_URL'), `${file} names the stand-in switch`).toBe(
+        false,
+      );
+      for (const value of standInValues) {
+        expect(text.includes(value), `${file} holds the stand-in value ${value}`).toBe(false);
       }
     }
   });

@@ -149,6 +149,16 @@ Not applicable: the plan is `tdd="false"` and `workflow.tdd_mode` is false; no r
 - **Confirmar o que você disse "acho":** o app como "Em produção", o endereço de retorno cadastrado e a conta de execução da API lendo o segredo. Só o primeiro toque real no Google prova.
 - **Linhas do livro P1..P14:** todas `pending`. A nova é a P14 (a API de produção servindo o Google depois do push): ordem do DEPLOY, depois a resposta por host, depois um toque real.
 
+## Post-wave gate fix
+
+The wave 6 whole-suite gate (turbo typecheck and test) failed on one test after the edit above: `apps/web/scripts/google-e2e-env.test.ts`, case "names none of the four variables in a workflow file" (written in plan 14-08, before this plan existed). It failed any workflow that names `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` or `GOOGLE_OIDC_STUB_URL`, so it reported "deploy-api.yml names GOOGLE_CLIENT_ID". The test was over-broad, not the workflow wrong: its intent (GOOG-16) is that the stand-in never reaches a deploy file, and this plan deliberately adds the three real names to the API step.
+
+Changed, in that one test file only: the case is now "names neither the stand-in switch nor any of the stand-in values in a workflow file". It fails if any workflow names `GOOGLE_OIDC_STUB_URL` or contains the stand-in's client id, secret, return address or URL (the constants the test already imports). The `files.length > 0` assert and the Playwright-config case are unchanged, and the header comment says what it now proves. The real client id in `deploy-api.yml` is not the stub's, which the values check covers. `scripts/check-workflows.sh` and the workflows were not touched.
+
+I searched the repo for other tests or guards that scan workflows for `GOOGLE_` names: none (the other workflow readers, `e2e-affected.test.ts`, `e2e-loopback-flag.test.ts` and `production-auth-config.test.ts`, do not look for them, and `check-workflows.sh` scans only the switch).
+
+Results: `vitest run scripts/google-e2e-env.test.ts` 5 of 5 passed; `check-workflows.sh` ok; `check-workflows.sh --self-test` ok; `@rede-social/web typecheck` clean; biome formatted the file; `pnpm lint` exit 0.
+
 ## Self-Check: PASSED
 
 - Files changed exist: `.github/workflows/deploy-api.yml`, `scripts/check-release-env.sh`, `docs/DEPLOY.md`, `14-MANUAL-PROOFS.md` (all present).
