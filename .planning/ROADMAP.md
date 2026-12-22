@@ -65,6 +65,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 12.12: Vídeos do canal do YouTube do cliente (INSERTED)** - The tenant imports videos from its own YouTube channel and the app only embeds them (views keep counting on the channel, nothing is hosted); a Short is a feed post that plays in the feed and in Reels, a long video goes to the Vídeos section and, at the admin's choice, to a lesson, a live recording or an event; carries the filter row under the stories (A5)
 - [ ] **Phase 13: App nativo iOS e Android por tenant (white-label)** - Post-MVP, additive: each tenant gets its own native iOS and Android app (stage 1: a native shell around the web's own screens), fixed to the tenant's host, with every feature of the web app (member area and tenant admin), native push and links that open the app; the web, the PWA and the API stay as they are for a browser
 - [ ] **Phase 14: Login e cadastro com conta Google (Gmail)** - A person signs in and signs up with a Google account beside e-mail and password, on the tenant's own host, in the same membership model (front button, back OAuth through the BFF and the API, database migrations for the Google identity); the e-mail and password flow stays as it is
+- [ ] **Phase 15: Menu do app configurável pelo admin do tenant** - The tenant's admin chooses on a screen which items appear in the bottom menu (at most 6) and in the top menu (at most 3), and the members see the menus the admin chose
 
 **MVP scope** (user decision 2026-09-25): the MVP is the pilot going live, closed by the go-live gate (D-344, 2026-10-01: Phase 8 runs the full gate, and the MVP is declared closed at 08.1's exit gate). It covers Phases 1-8 and their decimal insertions (01.1, 05.1, 05.2, 05.3). The "Rede social" module (Phases 9-11) is V2 scope promoted into this milestone; it is post-MVP, runs after Phase 8, and no MVP phase may depend on it.
 
@@ -2957,6 +2958,17 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 16/16 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 | 14. Login e cadastro com conta Google (Gmail) | 9/9 | In Progress|  |
+
+### Phase 15: Menu do app configurável pelo admin do tenant
+
+**Goal:** The tenant's admin has a screen to choose which items appear in the app's bottom menu (at most 6) and in the top menu (at most 3), and the tenant's members then see the menus the admin chose. Which items can be offered, what each tenant starts with, whether the order is the admin's to set, and how a module that is off or an item a member's role cannot reach behaves in the chosen menus are open and belong to the discuss step.
+**Requirements**: TBD
+**Depends on:** Phase 12.11 (the top and menu changes of the December screen request), Phase 1 (tenants and per-tenant modules). Does not depend on Phase 13 or Phase 14.
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 15 to break down)
 
 ---
 *Roadmap created: 2026-09-11*
