@@ -204,8 +204,11 @@ export const PHONE_MENU_KEY_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 /** The bar holds two to six items (six fit the 320px phone). */
 export const PHONE_BAR_MIN = 2;
 export const PHONE_BAR_MAX = 6;
-/** The administrator's own items at the top, beside the counter slots. */
-export const PHONE_TOP_MAX = 2;
+/**
+ * The administrator's own items at the top, up to three, counted APART from the two counter slots
+ * (Notificações and Mensagens), which stay at the top, cannot be removed and do not count.
+ */
+export const PHONE_TOP_MAX = 3;
 /** Início always stays in the bar (and is required there). */
 export const PHONE_MENU_BAR_ONLY = ['home'] as const;
 /** Início never goes to the top, and Perfil never either (its avatar is already there). */
