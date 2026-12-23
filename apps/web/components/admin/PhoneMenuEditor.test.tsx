@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
-import { validatePhoneMenu } from '@rede-social/contracts/branding';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PHONE_TOP_MAX, validatePhoneMenu } from '@rede-social/contracts/branding';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,7 +60,9 @@ vi.mock('@rede-social/ui', async (orig) => ({
 
 const { PhoneMenuEditor } = await import('./PhoneMenuEditor');
 
-const ITEMS = [
+/** An item as the page hands it over: `search` is set only on the lupa (Phase 15, D-1087). */
+type Item = { key: string; label: string; icon: string; search?: boolean };
+const ITEMS: Item[] = [
   { key: 'home', label: 'Início', icon: 'home' },
   { key: 'communities', label: 'Comunidades', icon: 'users' },
   { key: 'events', label: 'Eventos', icon: 'calendar' },
@@ -66,9 +70,11 @@ const ITEMS = [
   { key: 'store', label: 'Loja', icon: 'shopping-bag' },
 ];
 /** 12.8-12: the lupa is an ordinary item of the editor (key `feed`, label 'Buscar', glyph `search`). */
-const LUPA = { key: 'feed', label: 'Buscar', icon: 'search' };
+const LUPA: Item = { key: 'feed', label: 'Buscar', icon: 'search' };
 const ITEMS_LUPA = [...ITEMS, LUPA];
 const FIXED = [{ key: 'notifications', label: 'Notificações', icon: 'bell' }];
+/** The two counters of a real shell (Notificações and Mensagens). */
+const FIXED2 = [...FIXED, { key: 'chat', label: 'Mensagens', icon: 'send' }];
 const BRAND = { displayName: 'Rede Demo', logoUrl: null };
 const DEFAULTS = { bar: ['home', 'communities', 'events', 'profile'], top: [] as string[] };
 /** The shell's own menu with the lupa: no saved menu puts it at the top (UI-D-936 rule 2). */
@@ -87,7 +93,8 @@ function setup(
     initial?: { bar: string[]; top: string[] };
     onSave?: (menu: unknown) => Promise<Result>;
     onClear?: () => Promise<Result>;
-    items?: typeof ITEMS;
+    items?: Item[];
+    fixed?: typeof FIXED;
     defaults?: { bar: string[]; top: string[] };
     unnamed?: string[];
   } = {},
@@ -97,7 +104,7 @@ function setup(
   render(
     <PhoneMenuEditor
       items={options.items ?? ITEMS}
-      fixed={FIXED}
+      fixed={options.fixed ?? FIXED}
       initial={options.initial ?? DEFAULTS}
       defaults={options.defaults ?? DEFAULTS}
       unnamed={options.unnamed}
@@ -247,7 +254,7 @@ describe('PhoneMenuEditor saving through the API (UI-D-694)', () => {
 
 /**
  * 12.8-12 (D-945, UI-D-936 rule 4) — a menu saved before the lupa names two top items and not `feed`:
- * the editor opens at "2 de 2" with the lupa unnamed and saves without `top_too_large`.
+ * the editor opens at "2 de 3" (Phase 15, D-1083) with the lupa unnamed and saves without `top_too_large`.
  */
 const legacy = (extra: Parameters<typeof setup>[0] = {}) =>
   setup({
@@ -264,14 +271,14 @@ const topCounter = () =>
   screen.getByText((text) => text.startsWith('Topo do app')).textContent as string;
 
 describe('PhoneMenuEditor with a menu saved before the lupa (UIC-39, UIC-45)', () => {
-  it('opens at 2 de 2 with the lupa unnamed, and a changed draft saves two top keys and no feed', async () => {
+  it('opens at 2 de 3 with the lupa unnamed and Topo enabled, and a changed draft saves two top keys and no feed', async () => {
     const { onSave } = legacy();
-    expect(topCounter()).toBe('Topo do app · 2 de 2 itens extras');
+    expect(topCounter()).toBe('Topo do app · 2 de 3 itens extras');
     for (const where of ['bar', 'top', 'hidden'] as const) {
       expect(placeButton('feed', where).getAttribute('aria-pressed')).toBe('false');
     }
-    expect(placeButton('feed', 'top').disabled).toBe(true);
-    expect(placeButton('feed', 'top').title).toBe('O topo já tem 2 itens extras.');
+    expect(placeButton('feed', 'top').disabled).toBe(false);
+    expect(placeButton('feed', 'top').title).toBe('');
     expect(saveButton().disabled).toBe(true);
 
     place('store', 'hidden');
@@ -284,6 +291,22 @@ describe('PhoneMenuEditor with a menu saved before the lupa (UIC-39, UIC-45)', (
     });
     expect(screen.queryByRole('alert')).toBeNull();
     expect(toast.show).toHaveBeenCalledWith({ tone: 'success', message: 'Menu salvo.' });
+  });
+
+  it('pressing Topo on the unnamed lupa names it: 3 de 3, the note and chip go, and Save sends three top keys in order', async () => {
+    const { onSave } = legacy();
+    place('feed', 'top');
+    expect(topCounter()).toBe('Topo do app · 3 de 3 itens extras');
+    expect(within(rowOf('feed')).queryByText(NOTE)).toBeNull();
+    expect(document.querySelector('[data-menu-unnamed]')).toBeNull();
+    expect(saveButton().disabled).toBe(false);
+    await act(async () => fireEvent.click(saveButton()));
+    expect(onSave).toHaveBeenCalledWith({
+      bar: ['home', 'profile', 'store'],
+      top: ['communities', 'events', 'feed'],
+      hidden: [],
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('a reorder of the two named top items enables Save and the saved top has no feed', async () => {
@@ -307,7 +330,7 @@ describe('PhoneMenuEditor with a menu saved before the lupa (UIC-39, UIC-45)', (
   });
 });
 
-const NOTE = 'Aparece no topo até você escolher um lugar.';
+const NOTE = 'Fica no topo ou no menu do Perfil até você escolher um lugar.';
 const topList = () => screen.getByTestId('menu-top');
 
 describe('PhoneMenuEditor, the lupa row and its preview chip (UIC-38 to UIC-46)', () => {
@@ -335,7 +358,7 @@ describe('PhoneMenuEditor, the lupa row and its preview chip (UIC-38 to UIC-46)'
     expect(placeButton('feed', 'bar').getAttribute('aria-pressed')).toBe('true');
     expect(within(rowOf('feed')).queryByText(NOTE)).toBeNull();
     expect(document.querySelector('[data-menu-unnamed]')).toBeNull();
-    expect(topCounter()).toBe('Topo do app · 2 de 2 itens extras');
+    expect(topCounter()).toBe('Topo do app · 2 de 3 itens extras');
     expect(saveButton().disabled).toBe(false);
     await act(async () => fireEvent.click(saveButton()));
     expect(onSave).toHaveBeenCalledWith({
@@ -357,13 +380,13 @@ describe('PhoneMenuEditor, the lupa row and its preview chip (UIC-38 to UIC-46)'
     expect(saveButton().disabled).toBe(true);
   });
 
-  it('Topo is refused for the lupa while two named items sit at the top, and taken once one leaves', () => {
-    legacy();
+  it('Topo is refused for the lupa while three named items sit at the top, and taken once one leaves', () => {
+    legacy({ initial: { bar: ['home', 'profile'], top: ['communities', 'events', 'store'] } });
     expect(placeButton('feed', 'top').disabled).toBe(true);
     place('events', 'hidden');
     expect(placeButton('feed', 'top').disabled).toBe(false);
     place('feed', 'top');
-    expect(topCounter()).toBe('Topo do app · 2 de 2 itens extras');
+    expect(topCounter()).toBe('Topo do app · 3 de 3 itens extras');
     expect(within(rowOf('feed')).queryByText(NOTE)).toBeNull();
     expect(document.querySelector('[data-menu-unnamed]')).toBeNull();
     expect(topList().querySelector('[data-menu-item="feed"]')).not.toBeNull();
@@ -372,7 +395,7 @@ describe('PhoneMenuEditor, the lupa row and its preview chip (UIC-38 to UIC-46)'
   it('"Restaurar o padrão" fills the draft with the defaults, empties the unnamed set and then clears the saved menu', async () => {
     const { onSave, onClear } = legacy();
     fireEvent.click(screen.getByTestId('menu-restore'));
-    expect(topCounter()).toBe('Topo do app · 1 de 2 itens extras');
+    expect(topCounter()).toBe('Topo do app · 1 de 3 itens extras');
     expect(placeButton('feed', 'top').getAttribute('aria-pressed')).toBe('true');
     expect(document.querySelector('[data-menu-unnamed]')).toBeNull();
     await act(async () => fireEvent.click(saveButton()));
@@ -393,7 +416,7 @@ describe('PhoneMenuEditor, the lupa row and its preview chip (UIC-38 to UIC-46)'
       initial: DEFAULTS_LUPA,
     });
     expect(placeButton('feed', 'top').getAttribute('aria-pressed')).toBe('true');
-    expect(topCounter()).toBe('Topo do app · 1 de 2 itens extras');
+    expect(topCounter()).toBe('Topo do app · 1 de 3 itens extras');
     const first = topList().querySelector('[data-menu-item]') as HTMLElement;
     expect(first.getAttribute('data-menu-item')).toBe('feed');
     expect(document.body.textContent).not.toContain(NOTE);
@@ -418,7 +441,7 @@ describe('PhoneMenuEditor, the lupa row and its preview chip (UIC-38 to UIC-46)'
     expect(document.body.textContent).not.toContain(NOTE);
   });
 
-  it('no sequence of presses from the legacy state shows more than two named top items or lets an enabled Save fail the contract', async () => {
+  it('no sequence of presses from the legacy state shows more than PHONE_TOP_MAX named top items or lets an enabled Save fail the contract', async () => {
     const { onSave } = legacy();
     const keys = ITEMS_LUPA.map((item) => item.key);
     let saves = 0;
@@ -428,7 +451,9 @@ describe('PhoneMenuEditor, the lupa row and its preview chip (UIC-38 to UIC-46)'
           const button = placeButton(key, where);
           if (button.disabled) continue;
           fireEvent.click(button);
-          expect(topList().querySelectorAll('[data-menu-item]').length).toBeLessThanOrEqual(2);
+          expect(topList().querySelectorAll('[data-menu-item]').length).toBeLessThanOrEqual(
+            PHONE_TOP_MAX,
+          );
           if (!saveButton().disabled) {
             await act(async () => fireEvent.click(saveButton()));
             expect(screen.queryByRole('alert')).toBeNull();
@@ -444,7 +469,147 @@ describe('PhoneMenuEditor, the lupa row and its preview chip (UIC-38 to UIC-46)'
   });
 
   it('the catalog sentence is exact', () => {
+    expect(lookup('admin.menu', 'unnamedNote')).toBe(
+      'Fica no topo ou no menu do Perfil até você escolher um lugar.',
+    );
     expect(lookup('admin.menu', 'unnamedNote')).toBe(NOTE);
+  });
+});
+
+/**
+ * Phase 15 (D-1082, D-1083, UI-D-1090; MENU-03) — the editor counts to three: the count line, the
+ * boundary, the unnamed key beside a full top, the order, idempotency and the double press.
+ */
+const KEYS3 = ['communities', 'events', 'store'];
+const FULL = { bar: ['home', 'profile'], top: KEYS3 };
+const topHandles = () => Array.from(topList().querySelectorAll('[data-menu-item]'));
+const counter = () => screen.getByText((text) => text.startsWith('Topo do app')).textContent;
+
+describe('PhoneMenuEditor counts to three (Phase 15, MENU-03)', () => {
+  it('with three named extras every other Topo is disabled with the reason, and the three stay pressed', () => {
+    setup({ items: ITEMS_LUPA, defaults: DEFAULTS_LUPA, initial: FULL, unnamed: [] });
+    const reason = lookup('admin.menu', 'topFull', { max: PHONE_TOP_MAX });
+    expect(reason).toBe('O topo já tem 3 itens extras.');
+    for (const key of ['home', 'profile', 'feed']) {
+      const button = placeButton(key, 'top');
+      expect(button.disabled).toBe(true);
+      if (key !== 'home' && key !== 'profile') expect(button.title).toBe(reason);
+    }
+    for (const key of KEYS3) {
+      expect(placeButton(key, 'top').getAttribute('aria-pressed')).toBe('true');
+      expect(placeButton(key, 'top').disabled).toBe(false);
+    }
+  });
+
+  it.each([
+    [[], 'Topo do app · 0 de 3 itens extras'],
+    [['events'], 'Topo do app · 1 de 3 itens extras'],
+    [['events', 'store'], 'Topo do app · 2 de 3 itens extras'],
+    [KEYS3, 'Topo do app · 3 de 3 itens extras'],
+  ])('the boundary: %j reads %s and Topo is enabled for the others until three', (top, line) => {
+    setup({ initial: { bar: ['home', 'profile'], top } });
+    expect(counter()).toBe(line);
+    const open = top.length < PHONE_TOP_MAX;
+    expect(placeButton('communities', 'top').disabled).toBe(
+      top.includes('communities') ? false : !open,
+    );
+    if (top.length === 0) expect(screen.getByText('Nenhum item extra no topo.')).toBeTruthy();
+    else expect(screen.queryByText('Nenhum item extra no topo.')).toBeNull();
+  });
+
+  it('a stored top of four opens "4 de 3", allows no fifth and its first Save is stopped by the rules', async () => {
+    const { onSave, onClear } = setup({
+      items: ITEMS_LUPA,
+      defaults: DEFAULTS,
+      initial: { bar: ['home', 'profile'], top: ['communities', 'events', 'store', 'feed'] },
+      unnamed: [],
+    });
+    expect(counter()).toBe('Topo do app · 4 de 3 itens extras');
+    for (const key of ['home', 'profile']) expect(placeButton(key, 'top').disabled).toBe(true);
+    const first = document.querySelector('[data-menu-item="communities"] button') as HTMLElement;
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(saveButton().disabled).toBe(false);
+    await act(async () => fireEvent.click(saveButton()));
+    expect(screen.getByRole('alert').textContent).toBe(RULES);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClear).not.toHaveBeenCalled();
+  });
+
+  it('an unnamed key beside three named extras counts in no list, is refused, and is allowed once one leaves', () => {
+    legacy({ initial: { bar: ['home', 'profile'], top: KEYS3 } });
+    expect(counter()).toBe('Topo do app · 3 de 3 itens extras');
+    expect(placeButton('feed', 'top').disabled).toBe(true);
+    place('events', 'hidden');
+    expect(placeButton('feed', 'top').disabled).toBe(false);
+    place('feed', 'top');
+    expect(counter()).toBe('Topo do app · 3 de 3 itens extras');
+    expect(placeButton('feed', 'top').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('three extras reordered with the arrow keys are saved in the draft order, hidden in the items own order', async () => {
+    const { onSave } = setup({ items: ITEMS_LUPA, initial: FULL, defaults: DEFAULTS, unnamed: [] });
+    const last = document.querySelector('[data-menu-item="store"] button') as HTMLElement;
+    last.focus();
+    fireEvent.keyDown(last, { key: 'ArrowLeft' });
+    fireEvent.keyDown(last, { key: 'ArrowLeft' });
+    expect(topHandles().map((node) => node.getAttribute('data-menu-item'))).toEqual([
+      'store',
+      'communities',
+      'events',
+    ]);
+    await act(async () => fireEvent.click(saveButton()));
+    expect(onSave).toHaveBeenCalledWith({
+      bar: ['home', 'profile'],
+      top: ['store', 'communities', 'events'],
+      hidden: ['feed'],
+    });
+  });
+
+  it('pressing the place an item already holds changes nothing; Topo twice leaves it once', async () => {
+    const { onSave } = setup({ initial: { bar: ['home', 'communities', 'profile'], top: [] } });
+    place('communities', 'bar');
+    expect(saveButton().disabled).toBe(true);
+    place('events', 'top');
+    place('events', 'top');
+    expect(
+      topHandles().filter((node) => node.getAttribute('data-menu-item') === 'events'),
+    ).toHaveLength(1);
+    await act(async () => fireEvent.click(saveButton()));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(saveButton().disabled).toBe(true);
+    place('events', 'top');
+    expect(saveButton().disabled).toBe(true);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save pressed twice before the answer calls onSave once; a rejection keeps the draft and says so', async () => {
+    let resolve: (value: Result) => void = () => {};
+    const { onSave } = setup({ onSave: () => new Promise<Result>((r) => (resolve = r)) });
+    place('events', 'top');
+    fireEvent.click(saveButton());
+    fireEvent.click(saveButton());
+    expect(onSave).toHaveBeenCalledTimes(1);
+    await act(async () => resolve({ ok: true }));
+    cleanup();
+
+    setup({
+      onSave: async () => {
+        throw new Error('network');
+      },
+    });
+    place('events', 'top');
+    await act(async () => fireEvent.click(saveButton()));
+    expect(screen.getByRole('alert').textContent).toBe(GENERIC);
+    expect(topHandles().map((node) => node.getAttribute('data-menu-item'))).toEqual(['events']);
+  });
+
+  it('the component holds no numeric literal for the limit and reads PHONE_TOP_MAX', () => {
+    const source = readFileSync(
+      join(process.cwd(), 'components', 'admin', 'PhoneMenuEditor.tsx'),
+      'utf8',
+    );
+    expect(source).not.toMatch(/length *(>=|>|<=|<|===) *[1-9]/);
+    expect(source.match(/PHONE_TOP_MAX/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 });
 
