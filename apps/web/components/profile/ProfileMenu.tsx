@@ -26,6 +26,7 @@ import { useRef, useState } from 'react';
 import { logout } from '@/app/(app)/actions';
 import { PROFILE_HERO_ACTION } from '@/components/profile/ProfileHero';
 import { LogoutForm } from '@/components/shell/LogoutForm';
+import type { PhoneShortcut } from '@/lib/phone-shortcuts';
 import type { ProfileMenuGroup, ProfileMenuRowKey } from '@/lib/profile-menu';
 
 const ICONS: Record<ProfileMenuRowKey, LucideIcon> = {
@@ -58,7 +59,13 @@ const ROW =
  * confirm submits it with `requestSubmit()`: that fires the form's submit handler, which forgets this
  * device's push subscription before the sign-out action runs (T-12.11-13). `submit()` would skip it.
  */
-export function ProfileMenu({ groups }: { groups: ProfileMenuGroup[] }) {
+export function ProfileMenu({
+  groups,
+  shortcuts: _shortcuts = [],
+}: {
+  groups: ProfileMenuGroup[];
+  shortcuts?: PhoneShortcut[];
+}) {
   const t = useTranslations('profile.menu');
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);

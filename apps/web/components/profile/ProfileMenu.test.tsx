@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { join } from 'node:path';
+import { PHONE_NARROW_PX } from '@rede-social/core/ui';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MotionGlobalConfig } from 'motion/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadMessages } from '@/i18n/messages';
+import type { PhoneShortcut } from '@/lib/phone-shortcuts';
 import { profileMenuGroups } from '@/lib/profile-menu';
 
 /** 12.11-05 (AJU-14, UI-D-999, UI-D-1000): the button, the sheet and its rows. */
@@ -39,10 +41,13 @@ const messages = loadMessages(join(process.cwd(), 'messages', 'pt-BR'));
 
 afterEach(cleanup);
 
-function renderMenu(role = 'member') {
+function renderMenu(role = 'member', shortcuts?: PhoneShortcut[]) {
   return render(
     <NextIntlClientProvider locale="pt-BR" messages={messages}>
-      <ProfileMenu groups={profileMenuGroups({ role, permissions: [], modules: [] })} />
+      <ProfileMenu
+        groups={profileMenuGroups({ role, permissions: [], modules: [] })}
+        shortcuts={shortcuts}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -162,5 +167,121 @@ describe('ProfileMenu: Vídeos (12.12-12, VID-19)', () => {
     });
     expect(link.getAttribute('href')).toBe('/videos/gerenciar');
     expect(link.textContent).toContain('Importar e organizar vídeos do YouTube');
+  });
+});
+
+describe('ProfileMenu: Atalhos do topo (15-03, MENU-11, UI-D-1095)', () => {
+  const narrow: PhoneShortcut = {
+    key: 'lojinha',
+    href: '/loja',
+    icon: 'store',
+    label: 'Loja',
+    narrowOnly: true,
+  };
+  const overflow: PhoneShortcut = {
+    key: 'ajuda',
+    href: '/ajuda',
+    icon: 'bell',
+    label: 'Ajuda',
+    narrowOnly: false,
+  };
+  const NARROW_HIDE = `min-[${PHONE_NARROW_PX}px]:hidden`;
+  const group = () => document.querySelector<HTMLElement>('[data-profile-menu-group="shortcuts"]');
+  const open = () => fireEvent.click(trigger());
+  const groupKeys = () =>
+    Array.from(document.querySelectorAll('[data-profile-menu-group]')).map((el) =>
+      el.getAttribute('data-profile-menu-group'),
+    );
+
+  it('draws no group at all with no shortcut, and the first group is Minha conta', () => {
+    for (const shortcuts of [undefined, []] as const) {
+      renderMenu('member', shortcuts as PhoneShortcut[] | undefined);
+      open();
+      expect(group()).toBeNull();
+      expect(groupKeys()[0]).toBe('account');
+      cleanup();
+    }
+  });
+
+  it('draws one narrow-only row FIRST, phone-only and hidden from 360px, with its hint', () => {
+    renderMenu('member', [narrow]);
+    open();
+    expect(groupKeys()[0]).toBe('shortcuts');
+    const el = group();
+    if (!el) throw new Error('no shortcuts group');
+    expect(within(el).getByRole('heading', { name: 'Atalhos do topo' })).toBeTruthy();
+    const link = within(el).getByRole('link', { name: /Loja/ });
+    expect(link.getAttribute('href')).toBe('/loja');
+    expect(link.getAttribute('data-profile-menu-row')).toBe('shortcut-lojinha');
+    expect(link.textContent).toContain('Atalho do topo do app');
+    const classes = (el.getAttribute('class') ?? '').split(/\s+/);
+    expect(classes).toContain('md:hidden');
+    expect(classes).toContain(NARROW_HIDE);
+    expect((link.closest('li')?.getAttribute('class') ?? '').split(/\s+/)).toContain(NARROW_HIDE);
+  });
+
+  it('an overflow row is phone-only but never hidden from 360px', () => {
+    renderMenu('member', [overflow]);
+    open();
+    const el = group();
+    if (!el) throw new Error('no shortcuts group');
+    const classes = (el.getAttribute('class') ?? '').split(/\s+/);
+    expect(classes).toContain('md:hidden');
+    expect(classes).not.toContain(NARROW_HIDE);
+    const li = within(el).getByRole('link', { name: /Ajuda/ }).closest('li');
+    expect((li?.getAttribute('class') ?? '').split(/\s+/)).not.toContain(NARROW_HIDE);
+  });
+
+  it('a narrow row then an overflow row share one list, in order, only the narrow li hidden', () => {
+    renderMenu('member', [narrow, overflow]);
+    open();
+    const el = group();
+    if (!el) throw new Error('no shortcuts group');
+    expect((el.getAttribute('class') ?? '').split(/\s+/)).not.toContain(NARROW_HIDE);
+    const lis = Array.from(el.querySelectorAll('li'));
+    expect(lis.map((li) => li.textContent?.slice(0, 4))).toEqual(['Loja', 'Ajud']);
+    expect((lis[0]?.getAttribute('class') ?? '').split(/\s+/)).toContain(NARROW_HIDE);
+    expect((lis[1]?.getAttribute('class') ?? '').split(/\s+/)).not.toContain(NARROW_HIDE);
+  });
+
+  it('keeps same-label rows apart, does not collide with the catalog store row, renders text literally and truncates', () => {
+    const odd = 'Ofertas &amp; Novidades <b>';
+    renderMenu('admin_tenant', [
+      { ...overflow, key: 'one', label: 'Igual' },
+      { ...overflow, key: 'two', label: 'Igual' },
+      { ...overflow, key: 'store', label: odd, href: '/ofertas' },
+    ]);
+    open();
+    const el = group();
+    if (!el) throw new Error('no shortcuts group');
+    expect(within(el).getAllByRole('link', { name: /Igual/ })).toHaveLength(2);
+    const rows = Array.from(document.querySelectorAll('[data-profile-menu-row]')).map((node) =>
+      node.getAttribute('data-profile-menu-row'),
+    );
+    expect(rows).toContain('shortcut-store');
+    expect(rows).toContain('store');
+    const link = within(el).getByRole('link', { name: /Ofertas/ });
+    expect(link.textContent).toContain(odd);
+    expect(link.querySelector('b')).toBeNull();
+    const spans = Array.from(link.querySelectorAll('span span'));
+    expect(spans).toHaveLength(2);
+    for (const span of spans) expect(span.getAttribute('class')).toContain('truncate');
+  });
+
+  it('choosing a shortcut closes the sheet', async () => {
+    renderMenu('member', [overflow]);
+    open();
+    fireEvent.click(screen.getByRole('link', { name: /Ajuda/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('has the two catalog strings, worded exactly', () => {
+    const t = createTranslator({
+      locale: 'pt-BR',
+      messages,
+      namespace: 'profile.menu' as never,
+    }) as unknown as (key: string) => string;
+    expect(t('groups.shortcuts')).toBe('Atalhos do topo');
+    expect(t('rows.shortcut.hint')).toBe('Atalho do topo do app');
   });
 });
