@@ -7,6 +7,7 @@ import {
   test,
 } from '@playwright/test';
 import { type PhoneMenu, validatePhoneMenu } from '@rede-social/contracts/branding';
+import adminMessages from '../messages/pt-BR/admin.json' with { type: 'json' };
 import appMessages from '../messages/pt-BR/app.json' with { type: 'json' };
 import chatMessages from '../messages/pt-BR/chat.json' with { type: 'json' };
 import coursesMessages from '../messages/pt-BR/courses.json' with { type: 'json' };
@@ -14,6 +15,7 @@ import coursesMemberMessages from '../messages/pt-BR/courses.member.json' with {
 import eventsMessages from '../messages/pt-BR/events.json' with { type: 'json' };
 import feedMessages from '../messages/pt-BR/feed.json' with { type: 'json' };
 import notificationMessages from '../messages/pt-BR/notifications.json' with { type: 'json' };
+import profileMessages from '../messages/pt-BR/profile.json' with { type: 'json' };
 import reelsMessages from '../messages/pt-BR/reels.json' with { type: 'json' };
 import socialMessages from '../messages/pt-BR/social.json' with { type: 'json' };
 import storeMessages from '../messages/pt-BR/store.json' with { type: 'json' };
@@ -830,6 +832,253 @@ test.describe('UI-03 / MOD-04 — the registry-driven branded shell', () => {
           `the page never scrolls sideways at ${viewport}px`,
         ).toBeLessThanOrEqual(viewport);
       }
+    } finally {
+      await restorePhoneMenu();
+    }
+  });
+
+  // 15-05 (D-1086, UI-D-1092, UI-D-1094, UI-D-1095, MENU-15): three extras on the demo tenant, the lupa hidden so the
+  // logo (not the search pill) is in the bar. Written and LISTED for the owner's machine, never run by an agent.
+  const THREE_EXTRAS: PhoneMenu = {
+    bar: ['home', 'courses', 'profile'],
+    top: ['reels', 'events', 'communities'],
+    hidden: ['feed'],
+  };
+
+  test('five icons in the top bar by width: the third extra leaves below 360px, the home link and the gap follow the ladder (Phase 15)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chromium', 'the five-icon bar is a phone check');
+    test.skip(isRemote, 'local stack only (writes the demo tenant on the local database)');
+    expect(validatePhoneMenu(THREE_EXTRAS)).toBeNull();
+
+    phoneMenuRestore = {
+      slug: 'rede-demo',
+      previous: await setTenantPhoneMenu('rede-demo', THREE_EXTRAS),
+    };
+    try {
+      await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
+
+      // [viewport, minimum width of the home link, gap between the slots].
+      const ladder: [number, number, string][] = [
+        [320, 92, '0px'],
+        [359, 131, '0px'],
+        [360, 52, '4px'],
+        [375, 67, '4px'],
+        [390, 82, '4px'],
+        [396, 68, '8px'],
+        [412, 84, '8px'],
+      ];
+      for (const [viewport, homeMin, gap] of ladder) {
+        await page.setViewportSize({ width: viewport, height: 800 });
+        await page.goto(`${hosts.demo}/inicio`);
+
+        const bar = page.locator('header[data-shell-topbar]');
+        await expect(bar).toBeVisible();
+        const group = bar.locator('[data-shell-slots]');
+        const slots = group.locator('a[data-slot]');
+        const keys = await slots.evaluateAll((links) =>
+          links.map((a) => a.getAttribute('data-slot')),
+        );
+        expect(
+          keys,
+          `the slots at ${viewport}px (a bar of two means a cache holds the old brand)`,
+        ).toEqual([...THREE_EXTRAS.top, 'notifications', 'chat']);
+        expect(
+          await group.evaluate((el) => getComputedStyle(el).columnGap),
+          `gap at ${viewport}px`,
+        ).toBe(gap);
+
+        const narrow = viewport < 360;
+        const hidden = bar.locator('a[data-shell-narrow-hidden]');
+        if (narrow) {
+          await expect(hidden).toHaveCount(1);
+          await expect(hidden).toHaveAttribute('data-slot', 'communities');
+          expect(await hidden.evaluate((el) => getComputedStyle(el).display)).toBe('none');
+          const shown = await slots.evaluateAll(
+            (links) => links.filter((a) => getComputedStyle(a).display !== 'none').length,
+          );
+          expect(shown, `slots drawn at ${viewport}px`).toBe(4);
+        } else {
+          const shown = await slots.evaluateAll(
+            (links) => links.filter((a) => getComputedStyle(a).display !== 'none').length,
+          );
+          expect(shown, `slots drawn at ${viewport}px`).toBe(5);
+          const boxes = await slots.evaluateAll((links) =>
+            links.map((a) => {
+              const r = a.getBoundingClientRect();
+              return { width: r.width, height: r.height };
+            }),
+          );
+          for (const box of boxes) {
+            expect(box.width, `a slot at ${viewport}px`).toBeGreaterThanOrEqual(44);
+            expect(box.height, `a slot at ${viewport}px`).toBeGreaterThanOrEqual(44);
+          }
+        }
+
+        const drawn = await slots.evaluateAll((links) =>
+          links
+            .filter((a) => getComputedStyle(a).display !== 'none')
+            .map((a) => {
+              const r = a.getBoundingClientRect();
+              return { left: r.left, right: r.right };
+            }),
+        );
+        for (const box of drawn) {
+          expect(box.left).toBeGreaterThanOrEqual(0);
+          expect(box.right, `a slot leaves the screen at ${viewport}px`).toBeLessThanOrEqual(
+            viewport + 0.5,
+          );
+        }
+        const home = await bar.locator('[data-shell-brand]').boundingBox();
+        if (!home) throw new Error('the home link has no box');
+        expect(home.width, `the home link at ${viewport}px`).toBeGreaterThanOrEqual(homeMin - 1);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          `the page never scrolls sideways at ${viewport}px`,
+        ).toBeLessThanOrEqual(viewport);
+
+        if (viewport === 320 || viewport === 360) {
+          await testInfo.attach(`topbar-three-extras-${viewport}`, {
+            body: await bar.screenshot(),
+            contentType: 'image/png',
+          });
+        }
+      }
+    } finally {
+      await restorePhoneMenu();
+    }
+  });
+
+  test('the profile menu is the door for the extra that leaves below 360px: "Atalhos do topo" shows at 359px and not at 360px (Phase 15)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'mobile-chromium',
+      'the profile menu door is a phone check',
+    );
+    test.skip(isRemote, 'local stack only (writes the demo tenant on the local database)');
+    expect(validatePhoneMenu(THREE_EXTRAS)).toBeNull();
+
+    phoneMenuRestore = {
+      slug: 'rede-demo',
+      previous: await setTenantPhoneMenu('rede-demo', THREE_EXTRAS),
+    };
+    try {
+      await login(page, users.demoMember, SEED_PASSWORD, hosts.demo);
+
+      // The address of the extra the bar hides below 360px, read off the bar itself.
+      await page.setViewportSize({ width: 359, height: 800 });
+      await page.goto(`${hosts.demo}/inicio`);
+      const hiddenLink = page.locator('header[data-shell-topbar] a[data-shell-narrow-hidden]');
+      await expect(hiddenLink).toHaveCount(1);
+      const href = await hiddenLink.getAttribute('href');
+      expect(href).toBeTruthy();
+
+      await page.goto(`${hosts.demo}/perfil`);
+      const open = page.getByRole('button', { name: profileMessages.profile.menu.open });
+      await untilHydrated(open);
+      await open.click();
+      const group = page.locator('[data-profile-menu-group="shortcuts"]');
+      await expect(group).toBeVisible();
+      // The first group of the sheet, and its row points where the hidden icon pointed.
+      expect(
+        await page
+          .locator('[data-profile-menu-group]')
+          .first()
+          .getAttribute('data-profile-menu-group'),
+      ).toBe('shortcuts');
+      await expect(group.locator('[data-profile-menu-row="shortcut-communities"]')).toHaveAttribute(
+        'href',
+        href as string,
+      );
+
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto(`${hosts.demo}/perfil`);
+      const reopen = page.getByRole('button', { name: profileMessages.profile.menu.open });
+      await untilHydrated(reopen);
+      await reopen.click();
+      // Present in the page, not drawn from 360px up.
+      await expect(page.locator('[data-profile-menu-group="shortcuts"]')).toBeHidden();
+    } finally {
+      await restorePhoneMenu();
+    }
+  });
+
+  test('a computer opens Menu do app from Configurações, the same single column as on the phone (Phase 15)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-chromium', 'the computer row is a desktop check');
+    await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
+
+    await page.goto(`${hosts.demo}/configuracoes`);
+    const row = page.locator('[data-settings-row="menu"]');
+    await expect(row).toBeVisible();
+    await row.getByRole('link', { name: appMessages.app.settings.rows.menu }).click();
+    await expect(page).toHaveURL(/\/configuracoes\/menu$/);
+
+    const screen = page.locator('[data-testid="menu-screen"]');
+    await expect(screen).toBeVisible();
+    await expect(page.locator('[data-testid="menu-preview"]')).toBeVisible();
+    await expect(page.getByText(adminMessages.admin.menu.title).first()).toBeVisible();
+    const box = await screen.boundingBox();
+    if (!box) throw new Error('the menu screen has no box');
+    expect(box.width).toBeLessThanOrEqual(680 + 0.5);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  });
+
+  test('the editor holds three extras inside the phone frame at 320px and marks the one that leaves (Phase 15)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chromium', 'the editor at 320px is a phone check');
+    test.skip(isRemote, 'local stack only (writes the demo tenant on the local database)');
+    expect(validatePhoneMenu(THREE_EXTRAS)).toBeNull();
+
+    phoneMenuRestore = {
+      slug: 'rede-demo',
+      previous: await setTenantPhoneMenu('rede-demo', THREE_EXTRAS),
+    };
+    try {
+      await login(page, users.demoAdmin, SEED_PASSWORD, hosts.demo);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto(`${hosts.demo}/configuracoes/menu`);
+
+      const top = page.locator('[data-testid="menu-top"]');
+      await expect(top).toBeVisible();
+      await expect(top.locator('[data-menu-item]')).toHaveCount(3);
+
+      // Every extra's button sits inside the phone frame: the nearest ancestor that clips.
+      const inside = await top.evaluate((list) => {
+        let frame: HTMLElement | null = list.parentElement;
+        while (frame && getComputedStyle(frame).overflow !== 'hidden') frame = frame.parentElement;
+        if (!frame) return { found: false, ok: false };
+        const f = frame.getBoundingClientRect();
+        const ok = Array.from(list.querySelectorAll('[data-menu-item] button')).every((b) => {
+          const r = b.getBoundingClientRect();
+          return r.left >= f.left - 0.5 && r.right <= f.right + 0.5;
+        });
+        return { found: true, ok };
+      });
+      expect(inside.found, 'the preview has a clipping frame').toBe(true);
+      expect(inside.ok, 'the three extras fit the frame at 320px').toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        320,
+      );
+
+      const note = page.locator('[data-testid="menu-top-narrow"]');
+      await expect(note).toBeVisible();
+      await expect(note).toContainText(
+        adminMessages.admin.menu.topNarrow.split('{item}')[0]?.trim() ?? '',
+      );
+      const ring = page.locator('[data-menu-narrow] button');
+      await expect(ring).toHaveCount(1);
+      expect(await ring.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('dashed');
+      // Nothing is saved or moved here: the row only reads.
     } finally {
       await restorePhoneMenu();
     }
