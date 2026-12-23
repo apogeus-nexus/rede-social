@@ -1,3 +1,4 @@
+import { resolveBranding } from '@rede-social/contracts';
 import { EmptyState } from '@rede-social/ui';
 import { CircleAlert } from 'lucide-react';
 import { redirect } from 'next/navigation';
@@ -16,6 +17,8 @@ import { readAdminIconChoice } from '@/lib/admin-icon-cookie';
 import { requireBootstrap } from '@/lib/bootstrap';
 import { instagramLinkView } from '@/lib/feed-view';
 import { isOwnerPanelQuery, OWNER_PANEL_PATH } from '@/lib/owner-panel';
+import { savedPhoneLayout } from '@/lib/phone-nav-layout';
+import { phoneShellNav, phoneShortcuts } from '@/lib/phone-shortcuts';
 import { loadOwnProfile } from '@/lib/profile';
 import { profileCompleteness } from '@/lib/profile-activity-view';
 import { profileFormSurfaces } from '@/lib/profile-form/profile-surfaces';
@@ -32,7 +35,9 @@ import { getHostTenant } from '@/lib/tenant-host';
  *   the gear), the photo over the band, then the name, the Instagram link, the e-mail (the
  *   administrator's alone since 2026-11-17) and the bio, centred on the band (2026-10-13). The menu's
  *   rows are computed here, on the server, from the role, permissions and modules
- *   (`profileMenuGroups`);
+ *   (`profileMenuGroups`). Its first group, "Atalhos do topo" (Phase 15, D-1086), is the phone top
+ *   bar's overflow: computed here from the saved menu with the same helper the bar reads
+ *   (`phoneShortcuts`), and phone-only (D-1085);
  * - the follower and following counts (`SocialProfileBlock mode="own"`, 09-10, D-468), only for a viewer
  *   holding `social.participate`: the same cells as another member's profile, but here the follower
  *   cells are links to the PRIVATE lists `/perfil/seguidores` and `/perfil/seguindo`, which take no id.
@@ -107,9 +112,11 @@ export default async function ProfilePage({
     modules: bootstrap.modules,
   });
 
-  const [t, tf, profile, iconChoice] = await Promise.all([
+  const [t, tf, tApp, tRoot, profile, iconChoice] = await Promise.all([
     getTranslations('profile'),
     getTranslations('feed'),
+    getTranslations('app'),
+    getTranslations(),
     loadOwnProfile(),
     readAdminIconChoice(),
   ]);
@@ -151,6 +158,11 @@ export default async function ProfilePage({
   // 12-14: the profile form's two surfaces, for the member role with the module on only.
   const formSurfaces = profileFormSurfaces(role, bootstrap.profileForm);
   const showCompleteness = completeness.done < completeness.total;
+  // 15-03 (D-1086): the top bar's withheld icons, from the saved menu, for the menu's first group.
+  const shortcuts = phoneShortcuts(
+    phoneShellNav(bootstrap, { tApp, tRoot }),
+    savedPhoneLayout(resolveBranding(bootstrap.tenant.branding)),
+  );
 
   return (
     <div className="flex flex-col gap-8 pb-6">
@@ -171,6 +183,7 @@ export default async function ProfilePage({
               permissions: bootstrap.permissions,
               modules: bootstrap.modules,
             })}
+            shortcuts={shortcuts}
           />
         }
       />
