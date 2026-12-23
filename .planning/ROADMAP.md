@@ -2958,14 +2958,14 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 05.1 -> 05.2 -> 05.3 -
 | 12.12. Vídeos do canal do YouTube do cliente (INSERTED) | 16/16 | In Progress|  |
 | 13. App nativo iOS e Android por tenant (white-label) | 13/32 | In Progress|  |
 | 14. Login e cadastro com conta Google (Gmail) | 9/9 | In Progress|  |
-| 15. Menu do app configurável pelo admin do tenant | 4/5 | In Progress|  |
+| 15. Menu do app configurável pelo admin do tenant | 5/5 | In Progress|  |
 
 ### Phase 15: Menu do app configurável pelo admin do tenant
 
 **Goal:** The tenant's admin has a screen to choose which items appear in the app's bottom menu (at most 6) and in the top menu (at most 3), and the tenant's members then see the menus the admin chose. Which items can be offered, what each tenant starts with, whether the order is the admin's to set, and how a module that is off or an item a member's role cannot reach behaves in the chosen menus are open and belong to the discuss step.
 **Requirements**: MENU-01, MENU-02, MENU-03, MENU-04, MENU-05, MENU-06, MENU-07, MENU-08, MENU-09, MENU-10, MENU-11, MENU-12, MENU-13, MENU-14, MENU-15, MENU-16, MENU-17
 **Depends on:** Phase 12.11 (the top and menu changes of the December screen request), Phase 1 (tenants and per-tenant modules). Does not depend on Phase 13 or Phase 14.
-**Plans:** 4/5 plans executed
+**Plans:** 5/5 plans executed
 
 Plans:
 **Wave 1**
@@ -2983,7 +2983,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 15-05-PLAN.md — the "Menu do app" row on a computer, the browser rows, the release order in the deploy guide and the owner's ledger
+- [x] 15-05-PLAN.md — the "Menu do app" row on a computer, the browser rows, the release order in the deploy guide and the owner's ledger
 
 ---
 *Roadmap created: 2026-09-11*
