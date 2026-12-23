@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { join } from 'node:path';
 import { PHONE_NARROW_PX } from '@rede-social/core/ui';
+import { STORE_PERMISSIONS } from '@rede-social/module-store/contracts';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MotionGlobalConfig } from 'motion/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
@@ -41,11 +42,15 @@ const messages = loadMessages(join(process.cwd(), 'messages', 'pt-BR'));
 
 afterEach(cleanup);
 
-function renderMenu(role = 'member', shortcuts?: PhoneShortcut[]) {
+function renderMenu(
+  role = 'member',
+  shortcuts?: PhoneShortcut[],
+  access: { permissions: string[]; modules: { key: string }[] } = { permissions: [], modules: [] },
+) {
   return render(
     <NextIntlClientProvider locale="pt-BR" messages={messages}>
       <ProfileMenu
-        groups={profileMenuGroups({ role, permissions: [], modules: [] })}
+        groups={profileMenuGroups({ role, ...access } as Parameters<typeof profileMenuGroups>[0])}
         shortcuts={shortcuts}
       />
     </NextIntlClientProvider>,
@@ -246,11 +251,15 @@ describe('ProfileMenu: Atalhos do topo (15-03, MENU-11, UI-D-1095)', () => {
 
   it('keeps same-label rows apart, does not collide with the catalog store row, renders text literally and truncates', () => {
     const odd = 'Ofertas &amp; Novidades <b>';
-    renderMenu('admin_tenant', [
-      { ...overflow, key: 'one', label: 'Igual' },
-      { ...overflow, key: 'two', label: 'Igual' },
-      { ...overflow, key: 'store', label: odd, href: '/ofertas' },
-    ]);
+    renderMenu(
+      'admin_tenant',
+      [
+        { ...overflow, key: 'one', label: 'Igual' },
+        { ...overflow, key: 'two', label: 'Igual' },
+        { ...overflow, key: 'store', label: odd, href: '/ofertas' },
+      ],
+      { permissions: [STORE_PERMISSIONS.manage], modules: [{ key: 'store' }] },
+    );
     open();
     const el = group();
     if (!el) throw new Error('no shortcuts group');

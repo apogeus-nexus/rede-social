@@ -1,5 +1,6 @@
 'use client';
 
+import { iconFor } from '@rede-social/core/ui';
 import { BottomSheet, ConfirmDialog } from '@rede-social/ui';
 import {
   Bell,
@@ -48,6 +49,13 @@ const ICONS: Record<ProfileMenuRowKey, LucideIcon> = {
 const ROW =
   'flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-bg-hover active:bg-bg-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset';
 
+// Literal strings, never built ones, so Tailwind sees them. The shortcuts group is phone-only (A3, the
+// one `md:hidden` is its flip-point); a row the bar withholds only below 360 px (`PHONE_NARROW_PX`,
+// proven by a test) is hidden from that width on, and so is the group when every row is of that kind.
+const SHORTCUTS_GROUP = 'md:hidden';
+const SHORTCUTS_GROUP_NARROW_ONLY = 'md:hidden min-[360px]:hidden';
+const SHORTCUT_NARROW_ROW = 'min-[360px]:hidden';
+
 /**
  * The profile's one three-line button and its menu (12.11-05, AJU-14, UI-D-999, UI-D-1000; D-984,
  * D-985): a `BottomSheet` (a card from `md`) with the groups the server computed
@@ -61,7 +69,7 @@ const ROW =
  */
 export function ProfileMenu({
   groups,
-  shortcuts: _shortcuts = [],
+  shortcuts = [],
 }: {
   groups: ProfileMenuGroup[];
   shortcuts?: PhoneShortcut[];
@@ -92,6 +100,48 @@ export function ProfileMenu({
         initialFocus="title"
       >
         <div data-profile-menu className="flex flex-col gap-4 pb-2 text-left text-text">
+          {shortcuts.length > 0 && (
+            <section
+              data-profile-menu-group="shortcuts"
+              className={
+                shortcuts.every((row) => row.narrowOnly)
+                  ? SHORTCUTS_GROUP_NARROW_ONLY
+                  : SHORTCUTS_GROUP
+              }
+            >
+              <h3 className="mb-2 text-xs font-bold uppercase text-text-tertiary">
+                {t('groups.shortcuts')}
+              </h3>
+              <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
+                {shortcuts.map((row) => {
+                  const Icon = iconFor(row.icon);
+                  return (
+                    <li key={row.key} className={row.narrowOnly ? SHORTCUT_NARROW_ROW : undefined}>
+                      <Link
+                        href={row.href}
+                        data-profile-menu-row={`shortcut-${row.key}`}
+                        className={ROW}
+                        onClick={() => setOpen(false)}
+                      >
+                        <Icon aria-hidden size={20} className="shrink-0" />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-sm font-bold">{row.label}</span>
+                          <span className="truncate text-xs text-text-tertiary">
+                            {t('rows.shortcut.hint')}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          aria-hidden
+                          size={18}
+                          className="shrink-0 text-text-tertiary"
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
           {groups.map((group) => (
             <section key={group.key} data-profile-menu-group={group.key}>
               <h3 className="mb-2 text-xs font-bold uppercase text-text-tertiary">

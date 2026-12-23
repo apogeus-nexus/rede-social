@@ -188,9 +188,13 @@
         "wallet": "Carteira",
         "participation": "Participação",
         "management": "Gestão",
-        "app": "Aplicativo"
+        "app": "Aplicativo",
+        "shortcuts": "Atalhos do topo"
       },
       "rows": {
+        "shortcut": {
+          "hint": "Atalho do topo do app"
+        },
         "editProfile": {
           "label": "Editar perfil",
           "hint": "Foto, nome, bio e Instagram"
