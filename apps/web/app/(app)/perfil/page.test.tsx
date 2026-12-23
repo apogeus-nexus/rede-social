@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   getAuthorCount: vi.fn(),
   getSocialProfile: vi.fn(),
   apiFetch: vi.fn(),
+  phoneShortcuts: vi.fn(),
 }));
 const messages = loadMessages(join(process.cwd(), 'messages', 'pt-BR'));
 
@@ -47,12 +48,29 @@ vi.mock('@/lib/tenant-host', () => ({
   getHostTenant: async () => ({ mode: 'tenant', host: 'comunidade.exemplo.com.br' }),
 }));
 vi.mock('@/lib/admin-icon-cookie', () => ({ readAdminIconChoice: async () => null }));
+// 15-03: the shortcuts helper is SPIED and calls through by default, so a case reads the layout the page
+// handed it; the real `phoneShellNav` stays in use.
+vi.mock('@/lib/phone-shortcuts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/phone-shortcuts')>();
+  return {
+    ...original,
+    phoneShortcuts: (...args: Parameters<typeof original.phoneShortcuts>) =>
+      mocks.phoneShortcuts(...args),
+  };
+});
 // 12.11-05: the menu is its own component and test; here only what the page hands it.
 vi.mock('@/components/profile/ProfileMenu', () => ({
-  ProfileMenu: ({ groups }: { groups: { rows: { href: string }[] }[] }) => (
+  ProfileMenu: ({
+    groups,
+    shortcuts = [],
+  }: {
+    groups: { rows: { href: string }[] }[];
+    shortcuts?: { key: string; narrowOnly: boolean }[];
+  }) => (
     <i
       data-menu-marker=""
       data-rows={groups.flatMap((group) => group.rows.map((row) => row.href)).join(' ')}
+      data-shortcuts={shortcuts.map((row) => `${row.key}:${row.narrowOnly}`).join(' ')}
     />
   ),
 }));
@@ -91,6 +109,8 @@ vi.mock('next/link', () => ({
 }));
 
 const { default: ProfilePage } = await import('./page');
+const { phoneShortcuts: realPhoneShortcuts } =
+  await vi.importActual<typeof import('@/lib/phone-shortcuts')>('@/lib/phone-shortcuts');
 
 const EMAIL = 'ana@example.com';
 
@@ -118,6 +138,7 @@ async function html(query: Record<string, string | string[]> = {}): Promise<stri
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.apiFetch.mockImplementation(async () => new Response(null, { status: 404 }));
+  mocks.phoneShortcuts.mockImplementation(realPhoneShortcuts);
   mocks.loadProfileGrid.mockResolvedValue({
     status: 'open',
     page: { items: [], nextCursor: null },
@@ -386,5 +407,51 @@ describe('/perfil: a saved panel link follows the panel to /perfil/insights', ()
   it('a query without area stays on the profile', async () => {
     mocks.requireBootstrap.mockResolvedValue(bootstrapFor('admin_tenant'));
     expect(await html({ post: 'x' })).toContain('Ana Souza');
+  });
+});
+
+/* ── 15-03 (MENU-11; D-1085, D-1086, UI-D-1095): the profile menu's shortcuts ─────────────────────── */
+
+describe("the profile menu's shortcuts (MENU-11)", () => {
+  const shortcutsOf = (out: string) => /data-shortcuts="([^"]*)"/.exec(out)?.[1];
+
+  it('a member with the default brand gets no shortcut, and the helper read no saved layout', async () => {
+    mocks.requireBootstrap.mockResolvedValue(bootstrapFor('member'));
+    const out = await html();
+    expect(shortcutsOf(out)).toBe('');
+    expect(mocks.phoneShortcuts).toHaveBeenCalledTimes(1);
+    expect(mocks.phoneShortcuts.mock.calls[0]?.[1]).toBeNull();
+  });
+
+  it('hands the helper the SAVED menu as the layout, never a re-derived one', async () => {
+    const phoneMenu = { bar: ['home', 'store', 'profile'], top: ['feed', 'chat'], hidden: [] };
+    mocks.requireBootstrap.mockResolvedValue({
+      ...bootstrapFor('member'),
+      tenant: {
+        displayName: 'Ana Mentoria',
+        timezone: 'America/Sao_Paulo',
+        branding: { phoneMenu },
+      },
+    });
+    await html();
+    expect(mocks.phoneShortcuts.mock.calls[0]?.[1]).toEqual(phoneMenu);
+  });
+
+  it("hands the helper's answer to the menu", async () => {
+    mocks.requireBootstrap.mockResolvedValue(bootstrapFor('member'));
+    mocks.phoneShortcuts.mockReturnValue([
+      { key: 'store', href: '/loja', icon: 'store', label: 'Loja', narrowOnly: true },
+    ]);
+    expect(shortcutsOf(await html())).toBe('store:true');
+  });
+
+  it('keeps the menu rows of the three roles as they were', async () => {
+    const rowsOf = async (role: string, permissions: string[] = []) => {
+      mocks.requireBootstrap.mockResolvedValue(bootstrapFor(role, { permissions }));
+      return /data-rows="([^"]*)"/.exec(await html())?.[1] ?? '';
+    };
+    expect(await rowsOf('member')).toContain('/perfil/insights');
+    expect(await rowsOf('support_tenant')).not.toContain('/configuracoes/membros');
+    expect(await rowsOf('admin_tenant')).toContain('/perfil/insights');
   });
 });
