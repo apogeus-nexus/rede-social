@@ -576,7 +576,7 @@ describe('phone menu rules and the delete (12.3-15, D-697, D-698, OQ-5)', () => 
   const REFUSED: [string, ReturnType<typeof body>][] = [
     ['bar_too_small', body(['home'])],
     ['bar_too_large', body(['home', 'a', 'b', 'c', 'd', 'e', 'f'])],
-    ['top_too_large', body(['home', 'a'], ['b', 'c', 'd'])],
+    ['top_too_large', body(['home', 'a'], ['b', 'c', 'd', 'e'])],
     ['key_repeated', body(['home', 'a'], ['a'])],
     ['home_not_in_bar', body(['a', 'b'], [], ['home'])],
     ['profile_at_top', body(['home', 'a'], ['profile'])],
@@ -668,7 +668,7 @@ describe('phone menu edges (12.3-15, NOVF-10)', () => {
   const body = (bar: string[], top: string[] = [], hidden: string[] = []) => ({ bar, top, hidden });
   const keys = (n: number, prefix = 'k') => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 
-  it('phone menu adjacency: the bar of 2 and of 6 is accepted, 1 and 7 are 400; the top of 2 is accepted, 3 is 400', async () => {
+  it('phone menu adjacency: the bar of 2 and of 6 is accepted, 1 and 7 are 400; the top of 2 and of 3 is accepted, 4 is 400', async () => {
     for (const bar of [
       ['home', 'a'],
       ['home', ...keys(5)],
@@ -687,11 +687,16 @@ describe('phone menu edges (12.3-15, NOVF-10)', () => {
     const last = body(['home', ...keys(5)]);
     expect(await storedMenu(ids.demo)).toEqual(last);
 
-    expect((await putMenu(tokens.admin, body(['home', 'a'], ['b', 'c']))).status).toBe(200);
-    const three = await putMenu(tokens.admin, body(['home', 'a'], ['b', 'c', 'd']));
-    expect(three.status).toBe(400);
-    expect((await envelope(three)).error.details).toEqual({ phoneMenu: 'top_too_large' });
-    expect(await storedMenu(ids.demo)).toEqual(body(['home', 'a'], ['b', 'c']));
+    const two = body(['home', 'a'], ['b', 'c']);
+    const three = body(['home', 'a'], ['b', 'c', 'd']);
+    expect((await putMenu(tokens.admin, two)).status).toBe(200);
+    expect(await storedMenu(ids.demo)).toEqual(two);
+    expect((await putMenu(tokens.admin, three)).status).toBe(200);
+    expect(await storedMenu(ids.demo)).toEqual(three);
+    const four = await putMenu(tokens.admin, body(['home', 'a'], ['b', 'c', 'd', 'e']));
+    expect(four.status).toBe(400);
+    expect((await envelope(four)).error.details).toEqual({ phoneMenu: 'top_too_large' });
+    expect(await storedMenu(ids.demo)).toEqual(three);
   });
 
   it('phone menu adjacency: a key in two lists is 400; 16 keys in a list pass the schema and 17 are refused', async () => {
@@ -746,6 +751,27 @@ describe('phone menu edges (12.3-15, NOVF-10)', () => {
     reversed.bar.unshift('home');
     expect((await putMenu(tokens.admin, reversed)).status).toBe(200);
     expect(await storedMenu(ids.demo)).toEqual(reversed);
+  });
+
+  it('phone menu ordering: three top keys are stored and read back in the order sent, never sorted', async () => {
+    const sent = body(['home', 'a'], ['d', 'b', 'c']);
+    expect((await putMenu(tokens.admin, sent)).status).toBe(200);
+    expect(await storedMenu(ids.demo)).toEqual(sent);
+    const read = await adminBrand(await request('/v1/admin/branding', tokens.admin));
+    expect(read.tenant.branding.phoneMenu?.top).toEqual(['d', 'b', 'c']);
+  });
+
+  it('phone menu concurrency: two saves fired together both answer 200 and the stored menu is one body, never a merge', async () => {
+    const three = body(['home', 'a'], ['b', 'c', 'd'], ['e']);
+    const two = body(['home', 'f'], ['g', 'h'], ['i']);
+    const [first, second] = await Promise.all([
+      putMenu(tokens.admin, three),
+      putMenu(tokens.admin, two),
+    ]);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    const stored = await storedMenu(ids.demo);
+    expect([three, two]).toContainEqual(stored);
   });
 });
 

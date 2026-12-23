@@ -23,8 +23,11 @@ import {
   NAVY,
   NEUTRAL_BRAND,
   normalizeBrandLook,
+  PHONE_BAR_MAX,
+  PHONE_BAR_MIN,
   PHONE_MENU_ISSUES,
   PHONE_MENU_MAX_KEYS,
+  PHONE_TOP_MAX,
   phoneMenuSchema,
   relativeLuminance,
   resolveBranding,
@@ -637,10 +640,59 @@ describe('validatePhoneMenu — the rules the web applies, on the server (12.3-1
     expect(validatePhoneMenu(menu(['home', 'a', 'b', 'c', 'd', 'e', 'f']))).toBe('bar_too_large');
   });
 
-  it('the top holds at most 2: 3 is refused, 0 and 2 are accepted', () => {
+  it('the top holds at most 3: 4 is refused, 0 to 3 are accepted', () => {
     expect(validatePhoneMenu(menu(['home', 'a'], []))).toBeNull();
+    expect(validatePhoneMenu(menu(['home', 'a'], ['b']))).toBeNull();
     expect(validatePhoneMenu(menu(['home', 'a'], ['b', 'c']))).toBeNull();
-    expect(validatePhoneMenu(menu(['home', 'a'], ['b', 'c', 'd']))).toBe('top_too_large');
+    expect(validatePhoneMenu(menu(['home', 'a'], ['b', 'c', 'd']))).toBeNull();
+    expect(validatePhoneMenu(menu(['home', 'a'], ['b', 'c', 'd', 'e']))).toBe('top_too_large');
+  });
+
+  it('the rules keep their order when two touch: repeat, bar small, bar large, top, home', () => {
+    // Four top keys, one of them also in the bar: the repeat is answered first.
+    expect(validatePhoneMenu(menu(['home', 'a'], ['a', 'b', 'c', 'd']))).toBe('key_repeated');
+    // Four top keys beside a bar of one key: the bar is answered first.
+    expect(validatePhoneMenu(menu(['home'], ['a', 'b', 'c', 'd']))).toBe('bar_too_small');
+    // Four top keys beside a bar of seven: the bar is answered first.
+    expect(
+      validatePhoneMenu(menu(['home', 'p', 'q', 'r', 's', 't', 'u'], ['a', 'b', 'c', 'd'])),
+    ).toBe('bar_too_large');
+    // Four top keys beside a bar without home: the top is answered before home.
+    expect(validatePhoneMenu(menu(['x', 'y'], ['a', 'b', 'c', 'd']))).toBe('top_too_large');
+  });
+
+  it('an empty top is an explicit value: top [] is valid, a missing list is refused', () => {
+    expect(validatePhoneMenu(menu(['home', 'a'], []))).toBeNull();
+    expect(phoneMenuSchema.safeParse({ bar: ['home', 'a'], top: [], hidden: [] }).success).toBe(
+      true,
+    );
+    expect(phoneMenuSchema.safeParse({ bar: ['home', 'a'], hidden: [] }).success).toBe(false);
+    expect(phoneMenuSchema.safeParse({ top: [], hidden: [] }).success).toBe(false);
+    expect(phoneMenuSchema.safeParse({ bar: ['home', 'a'], top: [] }).success).toBe(false);
+    expect(
+      phoneMenuSchema.safeParse({ bar: ['home', 'a'], top: [], hidden: [], extra: [] }).success,
+    ).toBe(false);
+  });
+
+  it('the same three top keys in any of the six orders are valid', () => {
+    const orders = [
+      ['b', 'c', 'd'],
+      ['b', 'd', 'c'],
+      ['c', 'b', 'd'],
+      ['c', 'd', 'b'],
+      ['d', 'b', 'c'],
+      ['d', 'c', 'b'],
+    ];
+    for (const top of orders) {
+      expect(validatePhoneMenu(menu(['home', 'a'], top))).toBeNull();
+    }
+  });
+
+  it('the limits are integer constants: top 3, bar 2 to 6', () => {
+    expect(Number.isInteger(PHONE_TOP_MAX)).toBe(true);
+    expect(PHONE_TOP_MAX).toBe(3);
+    expect(PHONE_BAR_MIN).toBe(2);
+    expect(PHONE_BAR_MAX).toBe(6);
   });
 
   it('a key sits in one list only, even when it repeats inside a list', () => {
