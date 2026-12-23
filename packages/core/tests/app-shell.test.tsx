@@ -877,18 +877,17 @@ describe('HomeSlots (D-42)', () => {
 });
 
 /**
- * Phase 12.8 (UI-D-922, UI-D-923): the lupa is the feed's TopBar slot (`search`, order 8). The default
- * phone top row is Lupa, Notificações and Suporte (three slots), the editor's maximum is four, and
- * five arises only from a menu saved before the phase that names two top items and not the lupa; the
- * dense ladder (padding and gap by width) exists for that one case, and a bar of four or fewer keeps
- * today's classes byte for byte.
+ * Phase 12.8 (UI-D-922, UI-D-923), updated by 15-02 (UI-D-1094): the lupa is the feed's TopBar slot
+ * (`search`, order 8). The default phone top row is Lupa, Notificações and Suporte (three slots), the
+ * editor's maximum is now three items of the administrator's own plus the two counters (five icons,
+ * the full bar); the dense ladder (padding and gap by width: gap 0, 4 from 360px, 8 from 396px) serves
+ * five icons, and a bar of four or fewer keeps today's classes byte for byte.
  */
 describe('the TopBar by the number of slots it draws (12.8-07, UI-D-923)', () => {
   const FOUR_WRAPPER = 'flex h-12 items-center justify-between px-4';
   const DENSE_WRAPPER = 'flex h-12 items-center justify-between px-2 min-[360px]:px-4';
   const FOUR_CLUSTER = 'flex shrink-0 items-center gap-1 min-[360px]:gap-3';
-  const DENSE_CLUSTER =
-    'flex shrink-0 items-center gap-0 min-[360px]:gap-1 min-[376px]:gap-2 min-[396px]:gap-3';
+  const DENSE_CLUSTER = 'flex shrink-0 items-center gap-0 min-[360px]:gap-1 min-[396px]:gap-2';
 
   const modules: NavModule[] = [
     {
@@ -1031,24 +1030,38 @@ describe('the TopBar by the number of slots it draws (12.8-07, UI-D-923)', () =>
       return width - 2 * padding - (n * 44 + 36 + n * gap);
     };
 
-    it('n = 5: at least 48px at every width, the numbers of the table', () => {
+    it('n = 5: 48px at 320 and 52px or more from 360, the numbers of the table (15-02, UI-D-1094)', () => {
       const table: Record<number, number> = {
         320: 48,
         359: 87,
         360: 52,
         375: 67,
-        376: 48,
-        390: 62,
-        395: 67,
-        396: 48,
-        412: 64,
-        430: 82,
+        376: 68,
+        390: 82,
+        395: 87,
+        396: 68,
+        412: 84,
+        430: 102,
       };
       for (const [width, expected] of Object.entries(table)) {
         const got = homeWidth(fiveSlots(), 5, Number(width));
         expect(got, `${width}px`).toBe(expected);
-        expect(got, `${width}px`).toBeGreaterThanOrEqual(48);
+        expect(got, `${width}px`).toBeGreaterThanOrEqual(Number(width) >= 360 ? 52 : 48);
       }
+    });
+
+    it('four icons below 360px (the third leaves): the home link is 92px at 320 and 131px at 359', () => {
+      // The hidden icon is in the DOM, so the arithmetic is the same row with one icon fewer.
+      const fourVisible = (width: number) => {
+        const { container } = render(shell({ nav: fiveSlots() }));
+        const { cluster, wrapper } = parts(container);
+        const padding = at(wrapper.getAttribute('class') ?? '', 'px', width);
+        const gap = at(cluster.getAttribute('class') ?? '', 'gap', width);
+        cleanup();
+        return width - 2 * padding - (4 * 44 + 36 + 4 * gap);
+      };
+      expect(fourVisible(320)).toBe(92);
+      expect(fourVisible(359)).toBe(131);
     });
 
     it('n = 4: 60, 68 and 98px at 320, 360 and 390 (unchanged)', () => {

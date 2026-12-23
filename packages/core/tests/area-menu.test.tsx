@@ -8,8 +8,10 @@ import {
   type NavArea,
   type NavLabels,
   type NavModule,
+  phoneChrome,
   type ShellNav,
   withAreas,
+  withPhoneLayout,
   withRailMainSlots,
   withTabOverrides,
 } from '../ui';
@@ -570,5 +572,115 @@ describe('the lupa inside an area (12.8-07)', () => {
     expect(row).toHaveAttribute('href', '/busca');
     // The lupa's glyph (lucide `Search`), not the neutral fallback of an unknown icon name.
     expect(row.querySelector('svg')).toHaveClass('lucide-search');
+  });
+});
+
+/**
+ * Phase 15-02 (MENU-12; D-1086, UI-D-1096): the sandwich is a list, not a bar. The top bar draws at
+ * most five icons and, below 360px, four, but inside an area the menu lists every top item at every
+ * width, the one the cap drops included, because the bar hands it the uncapped `phoneChrome` top.
+ */
+describe('the area menu lists every top item (UI-D-1096)', () => {
+  const slot = (key: string, label: string, href: string, order: number): NavModule => ({
+    key,
+    nav: { label, icon: 'search', href, order, placement: 'topbar' },
+  });
+  const chat: NavModule = {
+    key: 'chat',
+    nav: {
+      label: 'Mensagens',
+      icon: 'send',
+      href: '/chat',
+      order: 95,
+      placement: 'topbar',
+      badge: 'unreadConversations',
+    },
+  };
+  const named = [
+    slot('store', 'Loja', '/loja', 5),
+    slot('help', 'Ajuda', '/ajuda', 6),
+    slot('faq', 'Perguntas', '/perguntas', 7),
+  ];
+  const unnamed = slot('extra', 'Extra', '/extra', 8);
+  const areas = [...(nav.areas ?? []), storeArea];
+  const six = (extra: NavModule[] = []) =>
+    withPhoneLayout(
+      withAreas(buildNav([...modules, ...named, unnamed, chat, ...extra], labels), areas),
+      { bar: [], top: ['store', 'help', 'faq'], hidden: [] },
+    );
+
+  const hrefsOf = (panel: HTMLElement) =>
+    within(panel)
+      .getAllByRole('link')
+      .filter((link) => !screensOf(panel).contains(link))
+      .map((link) => link.getAttribute('href'));
+
+  it('six top slots (three named, one unnamed, two counters): every one is listed, in the order of phoneChrome, the capped one included', () => {
+    route.pathname = '/eventos';
+    const shellNav = six();
+    const top = phoneChrome(shellNav.tabs, shellNav.topbar, shellNav.phoneLayout).top;
+    expect(top.map((item) => item.key)).toEqual([
+      'store',
+      'help',
+      'faq',
+      'extra',
+      'notifications',
+      'chat',
+    ]);
+    render(shell(3, shellNav));
+    fireEvent.click(menuButton());
+    const panel = topbar().querySelector('[data-area-menu-panel]') as HTMLElement;
+    const hrefs = hrefsOf(panel);
+    // The shortcuts in the order of the uncapped top, then the profile.
+    expect(hrefs.slice(0, -1)).toEqual(top.map((item) => item.href));
+    expect(hrefs.slice(0, -1)).toContain('/extra');
+    expect(hrefs).toHaveLength(7);
+  });
+
+  it('with no top slot the menu lists its screens and the profile only (the shipped behaviour)', () => {
+    route.pathname = '/eventos';
+    const onlyEvents = withAreas(buildNav([modules[0] as NavModule], labels), nav.areas ?? []);
+    render(shell(0, onlyEvents));
+    fireEvent.click(menuButton());
+    const panel = topbar().querySelector('[data-area-menu-panel]') as HTMLElement;
+    expect(hrefsOf(panel)).toEqual(['/perfil']);
+    expect(within(screensOf(panel)).getAllByRole('link')).toHaveLength(4);
+  });
+
+  it('the area own slot is left out of the shortcuts and its neighbours stay listed, in order', () => {
+    route.pathname = '/loja';
+    const shellNav = six();
+    render(shell(3, shellNav));
+    expect(topbar().querySelector('[data-shell-area="store"]')).toHaveTextContent('· Loja');
+    fireEvent.click(within(topbar()).getByRole('button', { name: 'Menu da Loja' }));
+    const panel = topbar().querySelector('[data-area-menu-panel]') as HTMLElement;
+    expect(hrefsOf(panel).slice(0, -1)).toEqual([
+      '/ajuda',
+      '/perguntas',
+      '/extra',
+      '/notificacoes',
+      '/chat',
+    ]);
+    expect(panel.querySelectorAll('a[href="/loja"]')).toHaveLength(1);
+  });
+
+  it('the button dot and the count on the notifications row are the same with six top items as with three', () => {
+    route.pathname = '/eventos';
+    const three = withAreas(buildNav([...modules, chat], labels), nav.areas ?? []);
+    const seen = (shellNav: ShellNav) => {
+      render(shell(3, shellNav));
+      const dot = topbar().querySelector('[data-area-menu-dot]') !== null;
+      fireEvent.click(menuButton());
+      const panel = topbar().querySelector('[data-area-menu-panel]') as HTMLElement;
+      const row = within(panel).getByRole('link', { name: /Notificações/ });
+      const count = row.textContent;
+      cleanup();
+      return { dot, count };
+    };
+    const withThree = seen(three);
+    const withSix = seen(six());
+    expect(withThree.dot).toBe(true);
+    expect(withSix).toEqual(withThree);
+    expect(withSix.count).toContain('3');
   });
 });
