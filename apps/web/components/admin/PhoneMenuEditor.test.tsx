@@ -735,6 +735,141 @@ describe('PhoneMenuEditor preview: compact at three extras (Phase 15, MENU-06)',
 });
 
 /**
+ * Phase 15 (MENU-13; D-1086, UI-D-1097, A1) — with three extras, two counters and no search pill the
+ * cluster holds five icons and the THIRD non-counter icon leaves the top below 360 px: the editor says so
+ * in three places (the note under the count, a dashed ring with its own accessible name, a row note), and
+ * only for a NAMED extra. The rule is the helper's; the editor holds no copy of it.
+ */
+const NARROW_NAME = 'Loja, posição 3 de 3, passa para o menu do Perfil em celulares estreitos';
+const NARROW_NOTE =
+  'Em celulares com menos de 360 px, Loja sai do topo e passa para o menu do Perfil.';
+const ROW_NOTE = 'Em celulares estreitos, passa para o menu do Perfil.';
+const narrowNode = () => document.querySelector('[data-menu-narrow]');
+const noNarrow = () => {
+  expect(screen.queryByTestId('menu-top-narrow')).toBeNull();
+  expect(narrowNode()).toBeNull();
+  expect(document.body.textContent).not.toContain(ROW_NOTE);
+  expect(document.querySelector('[class*="outline-dashed"]')).toBeNull();
+  for (const button of handleButtons()) {
+    expect(button.getAttribute('aria-label') ?? '').not.toContain('estreitos');
+  }
+};
+
+describe('PhoneMenuEditor says which extra leaves a narrow phone (Phase 15, MENU-13)', () => {
+  it('names the third extra in the note, the ring, the accessible name and its row', () => {
+    three();
+    expect(screen.getByTestId('menu-top-narrow').textContent).toBe(NARROW_NOTE);
+    const node = narrowNode() as HTMLElement;
+    expect(node.getAttribute('data-menu-item')).toBe('store');
+    const button = node.querySelector('button') as HTMLElement;
+    expect(tokens(button)).toEqual(
+      expect.arrayContaining([
+        'outline',
+        'outline-1',
+        'outline-dashed',
+        'outline-offset-2',
+        'outline-brand',
+      ]),
+    );
+    expect(button.getAttribute('aria-label')).toBe(NARROW_NAME);
+    expect(within(rowOf('store')).getByText(ROW_NOTE).className).toContain('text-[11px]');
+    // The other two keep the plain name and no ring.
+    const first = topList().querySelector('[data-menu-item="communities"] button') as HTMLElement;
+    expect(first.getAttribute('aria-label')).toBe('Comunidades, posição 1 de 3');
+    expect(tokens(first)).not.toContain('outline-dashed');
+    expect(within(rowOf('events')).queryByText(ROW_NOTE)).toBeNull();
+  });
+
+  it.each([
+    ['no extras', []],
+    ['one extra', ['events']],
+    ['two extras', ['events', 'store']],
+  ])('%s: none of the three appears and the names are the plain ones', (_name, top) => {
+    three({ initial: { bar: ['home', 'profile'], top } });
+    noNarrow();
+    expect(handleButtons().map((node) => node.getAttribute('aria-label'))).toEqual(
+      top.map(
+        (key, index) =>
+          `${ITEMS.find((item) => item.key === key)?.label}, posição ${index + 1} de ${top.length}`,
+      ),
+    );
+  });
+
+  it('a cluster of four (one counter) shows none of the three', () => {
+    three({ fixed: FIXED });
+    noNarrow();
+  });
+
+  it('the search item among three extras and two counters leaves four icons: none of the three', () => {
+    three({
+      items: ITEMS.map((item) => (item.key === 'store' ? { ...item, search: true } : item)),
+    });
+    noNarrow();
+  });
+
+  it('a legacy menu: the unnamed item is the third icon, so none of the three; its row keeps the unnamed note (A1)', () => {
+    setup({
+      items: ITEMS_LUPA,
+      defaults: DEFAULTS_LUPA,
+      initial: LEGACY,
+      unnamed: ['feed'],
+      fixed: FIXED2,
+    });
+    noNarrow();
+    expect(within(rowOf('feed')).getByText(NOTE)).toBeTruthy();
+  });
+
+  it('reordering moves the ring, the note and the row note to the extra that is now third', () => {
+    three();
+    const last = document.querySelector('[data-menu-item="store"] button') as HTMLElement;
+    last.focus();
+    fireEvent.keyDown(last, { key: 'ArrowLeft' });
+    fireEvent.keyDown(last, { key: 'ArrowLeft' });
+    expect((narrowNode() as HTMLElement).getAttribute('data-menu-item')).toBe('events');
+    expect(screen.getByTestId('menu-top-narrow').textContent).toBe(
+      'Em celulares com menos de 360 px, Eventos sai do topo e passa para o menu do Perfil.',
+    );
+    expect(within(rowOf('events')).getByText(ROW_NOTE)).toBeTruthy();
+    expect(within(rowOf('store')).queryByText(ROW_NOTE)).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe(
+      lookup('admin.menu', 'moved', { item: 'Loja', position: 1, total: 3 }),
+    );
+  });
+
+  it('writes a label with an apostrophe, an ampersand and markup characters literally', () => {
+    const odd = "Dia d'água & Cia <b>";
+    three({ items: ITEMS.map((item) => (item.key === 'store' ? { ...item, label: odd } : item)) });
+    expect(screen.getByTestId('menu-top-narrow').textContent).toBe(
+      `Em celulares com menos de 360 px, ${odd} sai do topo e passa para o menu do Perfil.`,
+    );
+    expect((narrowNode() as HTMLElement).querySelector('button')?.getAttribute('aria-label')).toBe(
+      `${odd}, posição 3 de 3, passa para o menu do Perfil em celulares estreitos`,
+    );
+    expect(within(rowOf('store')).getByText(ROW_NOTE)).toBeTruthy();
+    expect(document.querySelector('b')).toBeNull();
+    expect(document.body.textContent).not.toContain('&amp;');
+  });
+
+  it('the note is a paragraph between the count line and the help line, wraps and never truncates', () => {
+    three();
+    const note = screen.getByTestId('menu-top-narrow');
+    expect(note.tagName).toBe('P');
+    expect(note.getAttribute('class')).toBe('text-xs font-normal text-text-tertiary');
+    expect(note.getAttribute('class')).not.toContain('truncate');
+    expect(note.previousElementSibling?.textContent).toBe('Topo do app · 3 de 3 itens extras');
+    expect(note.nextElementSibling?.textContent).toBe(lookup('admin.menu', 'topHelp'));
+  });
+
+  it('the catalog holds the three sentences exactly', () => {
+    expect(lookup('admin.menu', 'topNarrow', { item: 'Loja' })).toBe(NARROW_NOTE);
+    expect(lookup('admin.menu', 'itemNarrow')).toBe(ROW_NOTE);
+    expect(lookup('admin.menu', 'itemNarrowName', { item: 'Loja', position: 3, total: 3 })).toBe(
+      NARROW_NAME,
+    );
+  });
+});
+
+/**
  * The shell's own menu may draw more items than a saved menu may hold (a school with every module and
  * Ferramentas has seven): the editor says so, and how many to take out, before and at Save.
  */
