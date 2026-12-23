@@ -762,14 +762,9 @@ describe('PhoneMenuEditor says which extra leaves a narrow phone (Phase 15, MENU
     const node = narrowNode() as HTMLElement;
     expect(node.getAttribute('data-menu-item')).toBe('store');
     const button = node.querySelector('button') as HTMLElement;
+    // `cn` (tailwind-merge) folds the bare `outline` into `outline-dashed`: the same style group.
     expect(tokens(button)).toEqual(
-      expect.arrayContaining([
-        'outline',
-        'outline-1',
-        'outline-dashed',
-        'outline-offset-2',
-        'outline-brand',
-      ]),
+      expect.arrayContaining(['outline-1', 'outline-dashed', 'outline-offset-2', 'outline-brand']),
     );
     expect(button.getAttribute('aria-label')).toBe(NARROW_NAME);
     expect(within(rowOf('store')).getByText(ROW_NOTE).className).toContain('text-[11px]');

@@ -155,6 +155,13 @@ export function PhoneMenuEditor({
     ...fixed.map((entry) => ({ key: entry.key, badge: true as const })),
   ]);
   const overflowKeys = new Set(topRow.overflow.map((entry) => entry.key));
+  // The icon that leaves below 360 px is the helper's call (A1, its one selection line); the editor holds no
+  // copy of the rule. Only a NAMED extra gets the three affordances: an unnamed one already says that it
+  // "fica no topo ou no menu do Perfil".
+  const narrowKey =
+    topRow.narrowHidden !== null && top.includes(topRow.narrowHidden.key)
+      ? topRow.narrowHidden.key
+      : null;
   // UI-D-1091: at the contract's limit of extras the preview's row is compact (32 px items, a 4 px gap).
   const compact = top.length >= PHONE_TOP_MAX;
 
@@ -255,12 +262,14 @@ export function PhoneMenuEditor({
     const item = byKey.get(key);
     if (!item) return null;
     const Icon = iconFor(item.icon);
+    const narrow = list === 'top' && key === narrowKey;
     return (
       <Reorder.Item
         key={key}
         value={key}
         data-menu-item={key}
         data-menu-list={list}
+        data-menu-narrow={narrow ? key : undefined}
         transition={reduceMotion ? { duration: 0 } : undefined}
         whileDrag={reduceMotion ? undefined : { scale: 1.1 }}
         className={cn(
@@ -274,7 +283,11 @@ export function PhoneMenuEditor({
             else buttons.current.delete(key);
           }}
           type="button"
-          aria-label={t('item', { item: item.label, position: index + 1, total })}
+          aria-label={
+            narrow
+              ? t('itemNarrowName', { item: item.label, position: index + 1, total })
+              : t('item', { item: item.label, position: index + 1, total })
+          }
           aria-describedby="menu-keys"
           onKeyDown={(event) => onKeyDown(event, list, key)}
           className={cn(
@@ -284,6 +297,7 @@ export function PhoneMenuEditor({
               : compact
                 ? 'size-8 rounded-full bg-brand/10 text-brand'
                 : 'size-9 rounded-full bg-brand/10 text-brand',
+            narrow && 'outline outline-1 outline-dashed outline-offset-2 outline-brand',
           )}
         >
           <Icon aria-hidden size={list === 'bar' ? 21 : 18} strokeWidth={1.8} />
@@ -399,6 +413,11 @@ export function PhoneMenuEditor({
           <p className="mt-2 text-xs font-semibold text-text">
             {`${t('top')} · ${t('topCount', { n: top.length, max: PHONE_TOP_MAX })}`}
           </p>
+          {narrowKey !== null ? (
+            <p data-testid="menu-top-narrow" className="text-xs font-normal text-text-tertiary">
+              {t('topNarrow', { item: byKey.get(narrowKey)?.label ?? '' })}
+            </p>
+          ) : null}
           <p className="text-xs font-normal text-text-tertiary">
             {top.length > 0 ? t('topHelp') : t('topEmpty')}
           </p>
@@ -425,7 +444,9 @@ export function PhoneMenuEditor({
                   ? t('locked')
                   : item.key === 'profile'
                     ? t('profileNote')
-                    : null;
+                    : item.key === narrowKey
+                      ? t('itemNarrow')
+                      : null;
             const groupId = `menu-place-${item.key}`;
             return (
               <li
