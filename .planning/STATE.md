@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 14
-current_phase_name: Login e cadastro com conta Google (Gmail)
-current_plan: 9
-status: verifying
-stopped_at: Phase 15 UI-SPEC approved
-last_updated: "2026-12-22T18:04:54.207Z"
-last_activity: 2026-12-21
-last_activity_desc: Phase 14 execution started
-state_head: 33552608a7b221a77db19172fd3d0f703b01a336
+current_phase: 15
+current_phase_name: Menu do app configurável pelo admin do tenant
+current_plan: 2
+status: executing
+stopped_at: Completed 15-01-PLAN.md
+last_updated: "2026-12-23T00:34:20.411Z"
+last_activity: 2026-12-22
+last_activity_desc: Phase 15 execution started
+state_head: 504453b2d9f55413f96d4dada53a1b97845a01a9
 progress:
   total_phases: 45
   completed_phases: 0
-  total_plans: 627
-  completed_plans: 599
+  total_plans: 632
+  completed_plans: 600
   percent: 0
 ---
 
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-19)
 
 **Core value:** A tenant's members open one branded app and feel it is their organization's community: the tenant's identity everywhere, the tenant's content in the feed, and zero leakage between tenants.
-**Current focus:** Phase 14 — Login e cadastro com conta Google (Gmail)
+**Current focus:** Phase 15 — Menu do app configurável pelo admin do tenant
 
 ## Current Position
 
-Phase: 14 (Login e cadastro com conta Google (Gmail)) — EXECUTING
-Current Plan: 9
-Total Plans in Phase: 9
-Plan: 9 of 9
-Status: Phase complete — ready for verification
-Last activity: 2026-12-21 — Phase 14 execution started
+Phase: 15 (Menu do app configurável pelo admin do tenant) — EXECUTING
+Current Plan: 2
+Total Plans in Phase: 5
+Plan: 2 of 5
+Status: Ready to execute
+Last activity: 2026-12-22 — Phase 15 execution started
 
 Progress: [███████████████████░] 160/162 plans ([░░░░░░░░░░] 0%)
 
@@ -495,6 +495,7 @@ Progress: [███████████████████░] 160/162
 | Phase 14 P07 | 6 min | 3 tasks | 11 files |
 | Phase 14 P08 | 21 min | 3 tasks | 16 files |
 | Phase 14 P09 | 12min | 3 tasks | 4 files |
+| Phase 15 P01 | 2 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -1378,6 +1379,7 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-08: the stand-in provider address in the e2e constants is 127.0.0.1:8799 (the fixture binds nowhere else and the issuer is that origin) — A localhost name could resolve to ::1 first; the API trusts the issuer origin exactly
 - [Phase 14]: 14-08: googleStartHref lives in a plain module; a function exported from a client file cannot be called by a server page — The first browser run showed /entrar answering 500 with Google on; unit tests cannot see that boundary
 - [Phase 14]: 14-09: Google wired into the production API workflow after the owner's 'secret criada' (client id literal, return address from PLATFORM_HOST, secret google-client-secret-prod:latest); preflight --with-google; DEPLOY order now push once, wait for the web, then approve
+- [Phase 15]: 15-01: PHONE_TOP_MAX raised 2 to 3 is the whole server change; saved menus of two stay valid, nothing migrated (D-1083) — One constant read by validatePhoneMenu, the PUT route and the kernel writer; proven by contract and API tests
 
 ### Pending Todos
 
@@ -1540,6 +1542,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T18:04:53.108Z
-Stopped at: Phase 15 UI-SPEC approved
-Resume file: .planning/phases/15-menu-do-app-configuravel-pelo-admin-do-tenant/15-UI-SPEC.md
+Last session: 2026-12-23T00:34:13.844Z
+Stopped at: Completed 15-01-PLAN.md
+Resume file: None
