@@ -1,18 +1,26 @@
 import { resolveBranding } from '@rede-social/contracts';
 import { KERNEL_PERMISSIONS } from '@rede-social/contracts/moderation';
-import { isFixedTopSlot, type NavItem, phoneChrome, withPhoneTabSlots } from '@rede-social/core/ui';
+import { isFixedTopSlot, type NavItem, phoneChrome } from '@rede-social/core/ui';
 import { PageHeader } from '@rede-social/ui';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { PhoneMenuEditor } from '@/components/admin/PhoneMenuEditor';
 import { requireBootstrap } from '@/lib/bootstrap';
 import { savedPhoneLayout, unnamedTopKeys } from '@/lib/phone-nav-layout';
-import { PHONE_TAB_SLOTS, shellTabs } from '@/lib/shell-tabs';
+import { phoneShellNav } from '@/lib/phone-shortcuts';
 import { getHostTenant } from '@/lib/tenant-host';
 import { clearPhoneMenuAction, savePhoneMenuAction } from './actions';
 
-/** What the editor needs of a nav item. */
-const item = ({ key, label, icon }: NavItem) => ({ key, label, icon });
+/**
+ * What the editor needs of a nav item. `search: true` only on the search entry, so every other item keeps
+ * the exact `{ key, label, icon }` shape (Phase 15, D-1087).
+ */
+const item = ({ key, label, icon, search }: NavItem) => ({
+  key,
+  label,
+  icon,
+  ...(search ? { search: true as const } : {}),
+});
 
 /**
  * 2026-11-05 — Configurações › Menu do app (the product owner: "nesta parte onde somente o admin do
@@ -24,6 +32,9 @@ const item = ({ key, label, icon }: NavItem) => ({ key, label, icon });
  * bar as the layout does), so the editor shows the bar the app draws: what the school keeps now (the
  * bootstrap brand's saved menu, 12.3-16) and the shell's own menu for "Restaurar o padrão". The
  * counter slots (Notificações, Mensagens) stay at the top and are only drawn.
+ *
+ * Phase 15 (D-1086, D-1087): the nav is built by `phoneShellNav`, so it carries the search entry and the
+ * editor can tell the lupa (the pill) from an icon of the top's row.
  */
 export default async function AdminMenuPage() {
   const hostTenant = await getHostTenant();
@@ -39,18 +50,7 @@ export default async function AdminMenuPage() {
   ]);
   const branding = resolveBranding(bootstrap.tenant.branding);
 
-  const nav = withPhoneTabSlots(
-    shellTabs(
-      bootstrap,
-      {
-        home: tApp('nav.home'),
-        profile: tApp('nav.profile'),
-        memberNav: tRoot('courses.memberNav'),
-      },
-      tRoot,
-    ),
-    PHONE_TAB_SLOTS,
-  );
+  const nav = phoneShellNav(bootstrap, { tApp, tRoot });
   const slots = nav.topbar.filter((slot) => !isFixedTopSlot(slot));
   const items = [
     ...nav.tabs,

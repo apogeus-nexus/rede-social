@@ -7,7 +7,7 @@ import {
   type PhoneMenu,
   validatePhoneMenu,
 } from '@rede-social/contracts/branding';
-import { iconFor, TenantLogo } from '@rede-social/core/ui';
+import { iconFor, phoneTopRow, TenantLogo } from '@rede-social/core/ui';
 import { Button, Card, cn, SectionTitle, useToast } from '@rede-social/ui';
 import { Reorder, useReducedMotion } from 'motion/react';
 import { useRouter } from 'next/navigation';
@@ -21,6 +21,11 @@ export interface PhoneMenuItem {
   label: string;
   /** The nav entry's serialisable icon name (`iconFor`). */
   icon: string;
+  /**
+   * Phase 15 (D-1087): set by the page only on the search entry (the lupa), which the phone draws as a
+   * pill and not as an icon. Absent on every other item, so their shape is unchanged.
+   */
+  search?: boolean;
 }
 
 /** The bar's and the top's keys, in order. */
@@ -140,6 +145,18 @@ export function PhoneMenuEditor({
   const dirty = !same(bar, saved.bar) || !same(top, saved.top) || !same(unnamed, savedUnnamed);
   // The top as the phone draws it: the named items, then the unnamed ones.
   const isDefault = same(bar, defaults.bar) && same([...top, ...unnamed], defaults.top);
+
+  // Phase 15 (D-1086, D-1087, UI-D-1093): what the phone's top row draws is decided by the SAME helper the
+  // bar and the profile menu read, over the draft's top in the order the phone draws it (the named extras,
+  // then the unnamed ones, then the counters), so the preview cannot disagree with the bar.
+  const topRow = phoneTopRow([
+    ...top.map((key) => ({ key, search: byKey.get(key)?.search })),
+    ...unnamed.map((key) => ({ key, search: byKey.get(key)?.search })),
+    ...fixed.map((entry) => ({ key: entry.key, badge: true as const })),
+  ]);
+  const overflowKeys = new Set(topRow.overflow.map((entry) => entry.key));
+  // UI-D-1091: at the contract's limit of extras the preview's row is compact (32 px items, a 4 px gap).
+  const compact = top.length >= PHONE_TOP_MAX;
 
   /** Why a place is refused for an item, or `null` when it may take it. */
   const blocked = (key: string, place: PhonePlacement): string | null => {
@@ -264,7 +281,9 @@ export function PhoneMenuEditor({
             'flex select-none flex-col items-center justify-center text-text-secondary transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
             list === 'bar'
               ? 'w-full gap-1 rounded-full py-1.5'
-              : 'size-9 rounded-full bg-brand/10 text-brand',
+              : compact
+                ? 'size-8 rounded-full bg-brand/10 text-brand'
+                : 'size-9 rounded-full bg-brand/10 text-brand',
           )}
         >
           <Icon aria-hidden size={list === 'bar' ? 21 : 18} strokeWidth={1.8} />
@@ -292,7 +311,11 @@ export function PhoneMenuEditor({
             <span className="flex min-w-0 items-center text-brand">
               <TenantLogo logoUrl={brand.logoUrl} displayName={brand.displayName} size="topbar" />
             </span>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div
+              className={
+                compact ? 'flex shrink-0 items-center gap-1' : 'flex shrink-0 items-center gap-1.5'
+              }
+            >
               <Reorder.Group
                 as="ol"
                 axis="x"
@@ -300,13 +323,15 @@ export function PhoneMenuEditor({
                 onReorder={setTop}
                 aria-label={t('top')}
                 data-testid="menu-top"
-                className="flex items-center gap-1.5"
+                className={compact ? 'flex items-center gap-1' : 'flex items-center gap-1.5'}
               >
                 {top.map((key, index) => handle('top', key, index, top.length))}
               </Reorder.Group>
               {unnamed.map((key) => {
                 const item = byKey.get(key);
-                if (!item) return null;
+                // A2: the sixth icon is not drawn, as the bar does not draw it (the helper returns it in
+                // `overflow`); its row below keeps the unnamed note, which is true. The one flip-point.
+                if (!item || overflowKeys.has(key)) return null;
                 const Icon = iconFor(item.icon);
                 const named = `${item.label}, ${t('unnamedNote')}`;
                 return (
@@ -314,7 +339,11 @@ export function PhoneMenuEditor({
                     key={key}
                     data-menu-unnamed={key}
                     title={named}
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand"
+                    className={
+                      compact
+                        ? 'flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand'
+                        : 'flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand'
+                    }
                   >
                     <Icon aria-hidden size={18} strokeWidth={1.8} />
                     <span className="sr-only">{named}</span>
