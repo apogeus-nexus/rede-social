@@ -581,8 +581,9 @@ describe('the lupa inside an area (12.8-07)', () => {
  * width, the one the cap drops included, because the bar hands it the uncapped `phoneChrome` top.
  */
 describe('the area menu lists every top item (UI-D-1096)', () => {
+  // The keys are made up (help, faq, extra): the module key union is the registry's, not the shell's.
   const slot = (key: string, label: string, href: string, order: number): NavModule => ({
-    key,
+    key: key as NavModule['key'],
     nav: { label, icon: 'search', href, order, placement: 'topbar' },
   });
   const chat: NavModule = {
