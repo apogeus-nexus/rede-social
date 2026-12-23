@@ -475,6 +475,22 @@ describe('GET /v1/me/counters — the live refetch answers exactly the bootstrap
 
 describe('the phone menu on the bootstrap, never on the public host answer (12.3-15, D-697, D-698)', () => {
   const MENU = { bar: ['home', 'courses', 'store'], top: ['chat', 'events'], hidden: ['tracks'] };
+  // Phase 15: the top holds three of the administrator's own items (D-1083).
+  const MENU3 = {
+    bar: ['home', 'courses', 'store'],
+    top: ['chat', 'events', 'tracks'],
+    hidden: [],
+  };
+  const saveMenu = async (menu: unknown) =>
+    api.request('/v1/admin/branding/phone-menu', {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${await signInAs('admin@rede-demo.local', SEED_PASSWORD)}`,
+        'content-type': 'application/json',
+        'x-tenant-host': HOSTS.demo,
+      },
+      body: JSON.stringify(menu),
+    });
   const sweep = () =>
     adminSql`update public.tenants set branding = branding - 'phoneMenu' where slug = 'rede-demo'`;
 
@@ -522,6 +538,65 @@ describe('the phone menu on the bootstrap, never on the public host answer (12.3
       expect(publicBody.branding).not.toHaveProperty('phoneMenu');
       expect(JSON.stringify(publicBody)).not.toContain('phoneMenu');
       expect(hostTenantSchema.strict().safeParse(publicBody).success).toBe(true);
+    } finally {
+      await sweep();
+    }
+  });
+
+  it('19b. a menu with three top items reaches a member, a support member and an admin in the saved order, and stays off the public host answer', async () => {
+    await sweep();
+    const saved = await saveMenu(MENU3);
+    expect(saved.status).toBe(200);
+    try {
+      for (const email of [MEMBER, 'support@rede-demo.local', 'admin@rede-demo.local']) {
+        const res = await api.request('/v1/me/bootstrap', {
+          headers: {
+            authorization: `Bearer ${await signInAs(email, SEED_PASSWORD)}`,
+            'x-tenant-host': HOSTS.demo,
+          },
+        });
+        expect(res.status, email).toBe(200);
+        const body = bootstrapSchema.parse(await res.json());
+        expect(body.tenant.branding.phoneMenu, email).toEqual(MENU3);
+        expect(body.tenant.branding.phoneMenu?.top, email).toEqual(['chat', 'events', 'tracks']);
+      }
+
+      const publicRes = await api.request(
+        `/v1/public/tenants/by-host?host=${encodeURIComponent(HOSTS.demo)}`,
+      );
+      expect(publicRes.status).toBe(200);
+      const publicBody = (await publicRes.json()) as { branding: Record<string, unknown> };
+      expect(publicBody.branding).not.toHaveProperty('phoneMenu');
+      expect(JSON.stringify(publicBody)).not.toContain('phoneMenu');
+      expect(hostTenantSchema.strict().safeParse(publicBody).success).toBe(true);
+    } finally {
+      await sweep();
+    }
+  });
+
+  it('19c. a bootstrap read racing the save of a three-top menu answers no phoneMenu or the whole menu, never a partial one', async () => {
+    await sweep();
+    const memberToken = await signInAs(MEMBER, SEED_PASSWORD);
+    const adminToken = await signInAs('admin@rede-demo.local', SEED_PASSWORD);
+    try {
+      const [read, saved] = await Promise.all([
+        api.request('/v1/me/bootstrap', {
+          headers: { authorization: `Bearer ${memberToken}`, 'x-tenant-host': HOSTS.demo },
+        }),
+        api.request('/v1/admin/branding/phone-menu', {
+          method: 'PUT',
+          headers: {
+            authorization: `Bearer ${adminToken}`,
+            'content-type': 'application/json',
+            'x-tenant-host': HOSTS.demo,
+          },
+          body: JSON.stringify(MENU3),
+        }),
+      ]);
+      expect(saved.status).toBe(200);
+      expect(read.status).toBe(200);
+      const body = bootstrapSchema.parse(await read.json());
+      expect([undefined, MENU3]).toContainEqual(body.tenant.branding.phoneMenu);
     } finally {
       await sweep();
     }
