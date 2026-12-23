@@ -69,8 +69,9 @@ const same = (a: readonly string[], b: readonly string[]) =>
  * fixed Notificações and Suporte, then the avatar) and its bottom bar. The items of both bars are
  * pressed and dragged sideways to their place (`Reorder`, the stories highlights' library), and the
  * arrow keys move a focused item (WCAG 2.5.7). Under it, every item with its place: Barra, Topo or
- * Oculto. The rules: the bar holds two to six, the top two extras at the most, Início stays in the
- * bar and Perfil never goes to the top (its avatar is already there).
+ * Oculto. The rules: the bar holds two to six, the top three extras at the most (Phase 15, D-1083:
+ * counted apart from the two counters, and the contract's own `PHONE_TOP_MAX` is the only source of
+ * the limit), Início stays in the bar and Perfil never goes to the top (its avatar is already there).
  *
  * 12.3-16 (D-697, D-698, UI-D-686, UI-D-694): "Salvar" keeps the menu in the tenant's brand through the
  * API, one menu for the whole school and every role, and the route refreshes, so the real phone menu
