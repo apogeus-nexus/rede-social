@@ -614,6 +614,127 @@ describe('PhoneMenuEditor counts to three (Phase 15, MENU-03)', () => {
 });
 
 /**
+ * Phase 15 (MENU-06; D-1086, D-1087, UI-D-1091, UI-D-1093) — the preview goes compact at three extras
+ * (32 px items, `gap-1`), is today's markup at two or fewer, and draws what the shared `phoneTopRow`
+ * helper keeps in the bar (no chip for the sixth icon, which the bar does not draw either).
+ */
+const LUPA_SEARCH: Item = { ...LUPA, search: true };
+const PLAIN_ROW = 'flex shrink-0 items-center gap-1.5';
+const PLAIN_LIST = 'flex items-center gap-1.5';
+const COMPACT_ROW = 'flex shrink-0 items-center gap-1';
+const COMPACT_LIST = 'flex items-center gap-1';
+const topRow = () => topList().parentElement as HTMLElement;
+const tokens = (node: Element) => (node.getAttribute('class') ?? '').split(/\s+/);
+const handleButtons = () => Array.from(topList().querySelectorAll('[data-menu-item] button'));
+const chip = (key: string) => document.querySelector(`[data-menu-unnamed="${key}"]`);
+const counterSpan = (label: string) =>
+  screen.getByText(`${label}, ${lookup('admin.menu', 'fixed')}`).parentElement as HTMLElement;
+const three = (extra: Parameters<typeof setup>[0] = {}) =>
+  setup({
+    items: ITEMS_LUPA,
+    defaults: DEFAULTS_LUPA,
+    initial: FULL,
+    unnamed: [],
+    fixed: FIXED2,
+    ...extra,
+  });
+
+describe('PhoneMenuEditor preview: compact at three extras (Phase 15, MENU-06)', () => {
+  it('three extras: 32 px items, gap-1 on the row and the list, the counters stay 36 px', () => {
+    three({ unnamed: ['feed'], items: [...ITEMS, LUPA] });
+    expect(topRow().getAttribute('class')).toBe(COMPACT_ROW);
+    expect(topList().getAttribute('class')).toBe(COMPACT_LIST);
+    expect(tokens(topList())).not.toContain('gap-1.5');
+    expect(handleButtons()).toHaveLength(3);
+    for (const button of handleButtons()) {
+      expect(tokens(button)).toContain('size-8');
+      expect(tokens(button)).not.toContain('size-9');
+    }
+    expect(tokens(counterSpan('Notificações'))).toContain('size-9');
+    expect(tokens(counterSpan('Mensagens'))).toContain('size-9');
+  });
+
+  it('the unnamed chips follow the mode of the extras next to them', () => {
+    three({ unnamed: ['feed'], items: [...ITEMS, LUPA], fixed: FIXED });
+    expect(tokens(chip('feed') as Element)).toContain('size-8');
+    expect(tokens(chip('feed') as Element)).not.toContain('size-9');
+  });
+
+  it.each([
+    ['none', []],
+    ['one', ['events']],
+    ['two', ['events', 'store']],
+  ])("%s extras: today's exact class strings, 36 px handles and chips", (_name, top) => {
+    setup({
+      items: ITEMS_LUPA,
+      defaults: DEFAULTS_LUPA,
+      initial: { bar: ['home', 'profile'], top },
+      unnamed: ['feed'],
+      fixed: FIXED2,
+    });
+    expect(topRow().getAttribute('class')).toBe(PLAIN_ROW);
+    expect(topList().getAttribute('class')).toBe(PLAIN_LIST);
+    for (const button of handleButtons()) {
+      expect(tokens(button)).toContain('size-9');
+      expect(tokens(button)).not.toContain('size-8');
+    }
+    expect(tokens(chip('feed') as Element)).toContain('size-9');
+    expect(tokens(counterSpan('Notificações'))).toContain('size-9');
+  });
+
+  it('zero extras draws only the counters and the avatar placeholder, not compact', () => {
+    setup({ fixed: FIXED2, initial: { bar: ['home', 'profile'], top: [] } });
+    expect(topRow().getAttribute('class')).toBe(PLAIN_ROW);
+    expect(handleButtons()).toHaveLength(0);
+    const spans = Array.from(topRow().children);
+    expect(spans.map((node) => node.tagName)).toEqual(['OL', 'SPAN', 'SPAN', 'SPAN']);
+    expect(tokens(spans[3] as Element)).toEqual(['size-8', 'rounded-full', 'bg-bg-tertiary']);
+  });
+
+  it('keeps the draft order in compact mode: extras, then the chips, then the counters, then the avatar last', () => {
+    three({ unnamed: ['feed'], items: [...ITEMS, LUPA], fixed: FIXED });
+    const row = topRow();
+    const children = Array.from(row.children);
+    const list = children[0] as Element;
+    expect(list).toBe(topList());
+    const chipNode = chip('feed') as Element;
+    expect(children.indexOf(chipNode)).toBe(1);
+    expect(children.indexOf(counterSpan('Notificações'))).toBe(2);
+    expect(tokens(children[children.length - 1] as Element)).toContain('bg-bg-tertiary');
+    expect(topHandles().map((node) => node.getAttribute('data-menu-item'))).toEqual(KEYS3);
+  });
+
+  it('the sixth icon is not drawn: three extras, two counters and an unnamed non-search key draw no chip (A2)', () => {
+    three({ unnamed: ['feed'], items: [...ITEMS, LUPA] });
+    expect(chip('feed')).toBeNull();
+    // Its row in Itens do menu keeps the note, which is true (the profile menu holds it), and Topo is refused.
+    expect(within(rowOf('feed')).getByText(NOTE)).toBeTruthy();
+    expect(placeButton('feed', 'top').disabled).toBe(true);
+  });
+
+  it('with two extras and one unnamed key the chip IS drawn', () => {
+    setup({
+      items: ITEMS_LUPA,
+      defaults: DEFAULTS_LUPA,
+      initial: LEGACY,
+      unnamed: ['feed'],
+      fixed: FIXED2,
+    });
+    expect(chip('feed')).not.toBeNull();
+  });
+
+  it('the search item is not an icon: the chip is drawn beside three extras and two counters', () => {
+    three({ unnamed: ['feed'], items: [...ITEMS, LUPA_SEARCH] });
+    expect(chip('feed')).not.toBeNull();
+  });
+
+  it('with one counter and three extras no chip is dropped', () => {
+    three({ unnamed: ['feed'], items: [...ITEMS, LUPA], fixed: FIXED });
+    expect(chip('feed')).not.toBeNull();
+  });
+});
+
+/**
  * The shell's own menu may draw more items than a saved menu may hold (a school with every module and
  * Ferramentas has seven): the editor says so, and how many to take out, before and at Save.
  */

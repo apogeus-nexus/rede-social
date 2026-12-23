@@ -81,8 +81,8 @@ const { default: AdminMenuPage } = await import('./page');
 const { PhoneMenuEditor } = await import('@/components/admin/PhoneMenuEditor');
 
 type EditorProps = {
-  items: { key: string; label: string; icon: string }[];
-  fixed: { key: string }[];
+  items: { key: string; label: string; icon: string; search?: boolean }[];
+  fixed: { key: string; label: string; icon: string; search?: boolean }[];
   initial: { bar: string[]; top: string[] };
   defaults: { bar: string[]; top: string[] };
   unnamed?: string[];
@@ -146,8 +146,40 @@ describe('/configuracoes/menu, the editor props (UIC-38, UIC-39)', () => {
   it('lists the lupa row once, by the nav label, and keeps only the two counters as fixed', async () => {
     const props = editorProps(await AdminMenuPage());
     expect(props.items.filter((item) => item.key === 'feed')).toEqual([
-      { key: 'feed', label: 'Buscar', icon: 'search' },
+      { key: 'feed', label: 'Buscar', icon: 'search', search: true },
     ]);
+    expect(props.fixed.map((item) => item.key)).toEqual(['notifications', 'chat']);
+  });
+
+  it('marks only the search entry: every other item keeps the exact { key, label, icon } shape (15-04, D-1087)', async () => {
+    mocks.explore = true;
+    const props = editorProps(await AdminMenuPage());
+    for (const entry of [...props.items, ...props.fixed]) {
+      expect('search' in entry).toBe(entry.key === 'feed');
+    }
+    expect(props.items.find((entry) => entry.key === 'home')).toEqual({
+      key: 'home',
+      label: 'Início',
+      icon: 'home',
+    });
+    expect(props.fixed.find((entry) => entry.key === 'chat')).toEqual({
+      key: 'chat',
+      label: 'Mensagens',
+      icon: 'send',
+    });
+  });
+
+  it('a saved menu of three top items leaves the search unnamed and the counters fixed (15-04)', async () => {
+    mocks.explore = true;
+    mocks.phoneMenu = {
+      bar: ['home', 'profile'],
+      top: ['communities', 'events', 'explore'],
+      hidden: [],
+    };
+    const props = editorProps(await AdminMenuPage());
+    expect(props.initial.top).toEqual(['communities', 'events', 'explore']);
+    expect(props.initial.bar).toEqual(['home', 'profile']);
+    expect(props.unnamed).toEqual(['feed']);
     expect(props.fixed.map((item) => item.key)).toEqual(['notifications', 'chat']);
   });
 });
