@@ -16,7 +16,7 @@ import type { PhoneLayout } from '@rede-social/core/ui';
  * delivered by the bootstrap to every role). The per-device cookies that stood in for it
  * (the layout cookie and 2026-10-28's bar-order predecessor) are gone: nothing reads, writes or
  * imports them, and a value still set on an admin's device is simply ignored. The place rules (the bar
- * holds two to six, the top two extras at the most, Início stays in the bar, Perfil never goes to the
+ * holds two to six, the top three extras at the most (`PHONE_TOP_MAX`, 3 since Phase 15, 2 before), Início stays in the bar, Perfil never goes to the
  * top) are the contract's own constants, `validatePhoneMenu` the server's check; the web redefines none.
  */
 

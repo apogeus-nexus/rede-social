@@ -259,10 +259,12 @@ export default async function SettingsPage({
               />
             ) : null}
             {/* 2026-11-05 (the product owner: "personalizar hotbar do usuário", "somente no
-                mobile"): the phone's menu, Marca's gate; the row shows on the phone only, where
-                that menu exists. */}
+                mobile"): the phone's menu, Marca's gate. Since Phase 15 (D-1084) the row shows on a
+                computer too, where the screen is the same single column; the menu it opens still
+                configures the PHONE's bar and top and is read by no desktop file (D-1085), which is
+                why the screen's own lines say "No computador, o menu continua o mesmo.". */}
             {canManageBrand ? (
-              <div data-settings-row="menu" className="md:hidden">
+              <div data-settings-row="menu">
                 <Row
                   icon="smartphone"
                   label={t('settings.rows.menu')}
