@@ -13,8 +13,10 @@ import {
   isNavSlotCurrent,
   type NavArea,
   type NavItem,
+  PHONE_TOP_CLUSTER_MAX,
   type PhoneLayout,
   phoneChrome,
+  phoneTopRow,
 } from './nav';
 import { useLiveCounters } from './realtime/LiveCountersProvider';
 import { slotAccessibleName, slotBadgeStyle, useSlotBadgeLabel } from './realtime/SlotBadgeLabels';
@@ -69,6 +71,12 @@ const CLUSTER_CLASSES_DENSE =
   'flex shrink-0 items-center gap-0 min-[360px]:gap-1 min-[376px]:gap-2 min-[396px]:gap-3';
 /** 12.11-02 (UI-D-979): beside the search pill the icons abut, so the pill takes what is left. */
 const CLUSTER_CLASSES_SEARCH = 'flex shrink-0 items-center gap-0';
+/**
+ * 15-02 (UI-D-1092): the one icon that leaves below 360px (`phoneTopRow().narrowHidden`). It goes
+ * through `cn` AFTER the base classes, so tailwind-merge drops the base `inline-flex` that would
+ * otherwise out-rank `hidden`. The breakpoint is `PHONE_NARROW_PX`; a test ties the two.
+ */
+const NARROW_HIDDEN_CLASSES = 'hidden min-[360px]:inline-flex';
 
 /** The separator between the brand and the area's name: a glyph, not copy (never translated). */
 const AREA_SEPARATOR = '· ';
@@ -177,14 +185,18 @@ export function TopBar({
   const barSlots = phoneChrome(tabs ?? [], slots, layout).top;
   // 12.11-02 (UI-D-978): the slot the host marked as the search, while it is at the top of the phone.
   // It leaves the icon cluster; the pill stands for it, except on the search page and in an area.
-  const searchSlot = barSlots.find((slot) => slot.search);
-  const cluster = searchSlot ? barSlots.filter((slot) => slot !== searchSlot) : barSlots;
+  // 15-02 (D-1086, D-1087): `phoneTopRow` is the one rule for the cluster (at most five icons), the
+  // icon that leaves below 360px and the one the cap drops; the area's menu keeps the uncapped list.
+  const row = phoneTopRow(barSlots);
+  const searchSlot = row.search;
+  const cluster = row.cluster;
+  const narrowHidden = row.narrowHidden;
   const pill =
     searchSlot?.search && !area && !isNavItemActive(pathname, searchSlot.href)
       ? { href: searchSlot.href, words: searchSlot.search }
       : null;
   // Phase 12.8 (UI-D-923): five or more icons take the dense ladder; four or fewer keep today's classes.
-  const dense = cluster.length >= 5;
+  const dense = cluster.length >= PHONE_TOP_CLUSTER_MAX;
   const clusterClasses = dense ? CLUSTER_CLASSES_DENSE : CLUSTER_CLASSES;
 
   // UI-D-423: the lookup reads the slots too, so a media entry that yielded its tab (Reels while
@@ -265,7 +277,12 @@ export function TopBar({
                   data-slot={slot.key}
                   aria-label={slotAccessibleName(slot.label, slot.badge, count, labelFor, style)}
                   aria-current={active ? 'page' : undefined}
-                  className={cn(slotLinkClasses, active && 'text-brand')}
+                  data-shell-narrow-hidden={slot === narrowHidden ? '' : undefined}
+                  className={cn(
+                    slotLinkClasses,
+                    slot === narrowHidden && NARROW_HIDDEN_CLASSES,
+                    active && 'text-brand',
+                  )}
                 >
                   <Icon aria-hidden size={24} strokeWidth={active ? 2 : 1.5} />
                   {count > 0 ? (

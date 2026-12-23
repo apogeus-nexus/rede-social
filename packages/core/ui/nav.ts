@@ -431,6 +431,66 @@ export function phoneChrome(
   return { bar, top };
 }
 
+/** The most icons the phone's top bar draws beside the avatar, at any width (Phase 15, UI-D-1093). */
+export const PHONE_TOP_CLUSTER_MAX = 5;
+
+/**
+ * The width, in px, under which the bar draws one icon fewer. The top bar spells it in a class
+ * (`min-[360px]:inline-flex`), which Tailwind needs literal, so a test ties the two together.
+ */
+export const PHONE_NARROW_PX = 360;
+
+/** The part of an item `phoneTopRow` reads: a shell `NavItem` and the editor's plain items satisfy it. */
+export interface PhoneTopRowItem {
+  key: string;
+  search?: unknown;
+  badge?: unknown;
+}
+
+/** What `phoneTopRow` answers; every list holds the input's own objects, in the input's order. */
+export interface PhoneTopRow<T> {
+  /** The icons the bar draws, at most `PHONE_TOP_CLUSTER_MAX`. */
+  cluster: T[];
+  /** The item the host marked as the search while it is at the top: the pill, not an icon. */
+  search: T | undefined;
+  /** The icon that is out of sight below `PHONE_NARROW_PX`, or null; it is still in `cluster`. */
+  narrowHidden: T | null;
+  /** The icons the cap takes out of the bar, which the profile menu and the editor list instead. */
+  overflow: T[];
+}
+
+/**
+ * What the phone's top bar draws from the top list `phoneChrome` returns (Phase 15, D-1086, D-1087):
+ * the ONE rule the bar, the profile menu and the editor all read, so the three cannot disagree.
+ *
+ * - `search` is the first item carrying `search`; it is the pill and not an icon. A second one stays
+ *   an icon.
+ * - `cluster` is every other item, in order, capped at `PHONE_TOP_CLUSTER_MAX`: while there are more,
+ *   the LAST icon without a counter leaves the cluster and goes to `overflow` (`phoneChrome` appends
+ *   every unnamed slot after the named ones, so the unnamed ones leave first). A counter (an item with
+ *   a `badge`, the rule `isFixedTopSlot` applies) never leaves.
+ * - `narrowHidden`, while the cluster holds exactly five icons, is the third icon without a counter by
+ *   position, else the last such icon, else null: below `PHONE_NARROW_PX` the bar draws one fewer.
+ *   One rule on position, whatever the icon's origin (A1); this is its flip-point.
+ *
+ * The function never mutates its input and never copies an item, so a reference comparison finds the
+ * same object. It adds nothing: every item still comes from the role-aware shell.
+ */
+export function phoneTopRow<T extends PhoneTopRowItem>(top: ReadonlyArray<T>): PhoneTopRow<T> {
+  const search = top.find((item) => item.search);
+  const cluster = search ? top.filter((item) => item !== search) : [...top];
+  const overflow: T[] = [];
+  while (cluster.length > PHONE_TOP_CLUSTER_MAX) {
+    const at = cluster.findLastIndex((item) => item.badge === undefined);
+    if (at < 0) break;
+    overflow.unshift(...cluster.splice(at, 1));
+  }
+  const plain = cluster.filter((item) => item.badge === undefined);
+  const narrowHidden =
+    cluster.length === PHONE_TOP_CLUSTER_MAX ? (plain[2] ?? plain[plain.length - 1] ?? null) : null;
+  return { cluster, search, narrowHidden, overflow };
+}
+
 /** What the host may rewrite on one tab (`withTabOverrides`); every field is optional. */
 export interface TabOverride {
   href?: string;
