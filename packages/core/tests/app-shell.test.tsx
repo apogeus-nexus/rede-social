@@ -10,6 +10,7 @@ import {
   type NavArea,
   type NavLabels,
   type NavModule,
+  PHONE_NARROW_PX,
   withAreas,
   withPhoneLayout,
   withPhoneTabSlots,
@@ -1060,6 +1061,66 @@ describe('the TopBar by the number of slots it draws (12.8-07, UI-D-923)', () =>
       expect(homeWidth(threeSlots(), 3, 320)).toBe(108);
       expect(homeWidth(threeSlots(), 3, 360)).toBe(124);
       expect(homeWidth(threeSlots(), 3, 390)).toBe(154);
+    });
+  });
+
+  /**
+   * Phase 15-02 (MENU-07, MENU-08, MENU-09; UI-D-1092, UI-D-1093): the cluster is drawn from
+   * `phoneTopRow`. Vitest loads no Tailwind CSS, so a hidden icon is proven by its class tokens and
+   * its `data-shell-narrow-hidden` hook; viewport truth is the e2e row (written, not run).
+   */
+  describe('the third icon leaves below 360px and the cluster stops at five (15-02)', () => {
+    const narrowLink = (cluster: HTMLElement) =>
+      cluster.querySelector('a[data-shell-narrow-hidden]') as HTMLElement | null;
+    const sixSlots = () =>
+      withPhoneLayout(base(), { bar: [], top: ['reels', 'store', 'communities'], hidden: [] });
+
+    it('five icons: the third non-counter stays in the DOM with the hide classes through cn, and no bare inline-flex', () => {
+      const { container } = render(shell({ nav: fiveSlots() }));
+      const { cluster } = parts(container);
+      const link = narrowLink(cluster);
+      expect(link).not.toBeNull();
+      expect(link?.getAttribute('data-slot')).toBe('feed');
+      const tokens = (link?.getAttribute('class') ?? '').split(' ');
+      expect(tokens).toContain('hidden');
+      expect(tokens).toContain('min-[360px]:inline-flex');
+      expect(tokens).not.toContain('inline-flex');
+      expect(link).toHaveClass('h-11', 'w-11');
+      expect(cluster.querySelectorAll('a[data-shell-narrow-hidden]')).toHaveLength(1);
+      expect(slotKeys(cluster)).toContain('feed');
+    });
+
+    it('the hide breakpoint is the exported constant: the class spells min-[PHONE_NARROW_PXpx]:inline-flex', () => {
+      const { container } = render(shell({ nav: fiveSlots() }));
+      const { cluster } = parts(container);
+      const tokens = (narrowLink(cluster)?.getAttribute('class') ?? '').split(' ');
+      expect(tokens).toContain(`min-[${PHONE_NARROW_PX}px]:inline-flex`);
+    });
+
+    it('six top slots: the cluster stops at five, the unnamed lupa is not drawn and the third icon is the one that leaves', () => {
+      const { container } = render(shell({ nav: sixSlots() }));
+      const { cluster } = parts(container);
+      expect(slotKeys(cluster)).toEqual(['reels', 'store', 'communities', 'notifications', 'chat']);
+      expect(slotKeys(cluster)).not.toContain('feed');
+      expect(narrowLink(cluster)?.getAttribute('data-slot')).toBe('communities');
+    });
+
+    it('four and three icons have no narrow-hidden link', () => {
+      for (const nav of [fourSlots(), threeSlots()]) {
+        const { container } = render(shell({ nav }));
+        expect(container.querySelector('[data-shell-narrow-hidden]')).toBeNull();
+        cleanup();
+      }
+    });
+
+    it('the counters are never the icon that leaves', () => {
+      const { container } = render(shell({ nav: fiveSlots() }));
+      const { cluster } = parts(container);
+      for (const key of ['notifications', 'chat']) {
+        const link = cluster.querySelector(`a[data-slot="${key}"]`);
+        expect(link?.hasAttribute('data-shell-narrow-hidden')).toBe(false);
+        expect((link?.getAttribute('class') ?? '').split(' ')).toContain('inline-flex');
+      }
     });
   });
 });
