@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 15
 current_phase_name: Menu do app configurável pelo admin do tenant
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 15-02-PLAN.md
-last_updated: "2026-12-23T00:42:11.495Z"
+stopped_at: Completed 15-03-PLAN.md
+last_updated: "2026-12-23T00:50:22.112Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 15 execution started
-state_head: f5e90da790d0a8b8ec3bf1437f78767bab250a6b
+state_head: 407b07bccafdf7b0f50361c6b2ab13c7393e766b
 progress:
   total_phases: 45
   completed_phases: 0
   total_plans: 632
-  completed_plans: 601
+  completed_plans: 602
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 15 (Menu do app configurável pelo admin do tenant) — EXECUTING
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 5
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 15 execution started
 
@@ -497,6 +497,7 @@ Progress: [███████████████████░] 160/162
 | Phase 14 P09 | 12min | 3 tasks | 4 files |
 | Phase 15 P01 | 2 min | 2 tasks | 4 files |
 | Phase 15 P02 | 6 min | 2 tasks | 6 files |
+| Phase 15 P03 | 6 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -1382,6 +1383,7 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-09: Google wired into the production API workflow after the owner's 'secret criada' (client id literal, return address from PLATFORM_HOST, secret google-client-secret-prod:latest); preflight --with-google; DEPLOY order now push once, wait for the web, then approve
 - [Phase 15]: 15-01: PHONE_TOP_MAX raised 2 to 3 is the whole server change; saved menus of two stay valid, nothing migrated (D-1083) — One constant read by validatePhoneMenu, the PUT route and the kernel writer; proven by contract and API tests
 - [Phase 15]: 15-02: the phone top bar reads phoneTopRow (cap of five, third non-counter hidden below 360 px through cn, ladder gap 0/4/8); A1 and the ladder easing at 376/396 px are for the owner to confirm at UAT — One pure helper keeps the bar, profile menu and editor in agreement; each owner-confirm point is one line to flip
+- [Phase 15]: 15-03: the profile menu's Atalhos do topo group is phone-only (one md:hidden token, A3) and the profile menu is the door for the icon the top bar withholds (UI-SPEC decision 2); both for the owner to confirm at UAT
 
 ### Pending Todos
 
@@ -1544,6 +1546,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T00:42:11.065Z
-Stopped at: Completed 15-02-PLAN.md
+Last session: 2026-12-23T00:50:21.677Z
+Stopped at: Completed 15-03-PLAN.md
 Resume file: None
