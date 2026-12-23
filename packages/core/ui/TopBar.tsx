@@ -68,7 +68,7 @@ const BAR_CLASSES = 'flex h-12 items-center justify-between px-4';
 const BAR_CLASSES_DENSE = 'flex h-12 items-center justify-between px-2 min-[360px]:px-4';
 const CLUSTER_CLASSES = 'flex shrink-0 items-center gap-1 min-[360px]:gap-3';
 const CLUSTER_CLASSES_DENSE =
-  'flex shrink-0 items-center gap-0 min-[360px]:gap-1 min-[376px]:gap-2 min-[396px]:gap-3';
+  'flex shrink-0 items-center gap-0 min-[360px]:gap-1 min-[396px]:gap-2';
 /** 12.11-02 (UI-D-979): beside the search pill the icons abut, so the pill takes what is left. */
 const CLUSTER_CLASSES_SEARCH = 'flex shrink-0 items-center gap-0';
 /**
@@ -110,19 +110,23 @@ const searchLinkClasses =
  * area's menu keeps the search among its shortcuts. Without a marked slot at the top (no `feed`
  * module, or the administrator moved or hid it) the bar is the one with the logo.
  *
- * How many icons the bar draws (Phase 12.8, UI-D-923; 12.11-02). The default top row of a tenant is
- * the search (the pill), Notificações and Mensagens plus the avatar: the Reels is a TAB and the Loja
- * a bottom-bar tab (`withPhoneTabSlots`), so neither sits at the top. The "Menu do app" editor lets
- * the administrator put at most two items of their own at the top, and `phoneChrome` appends after
- * them every slot the saved menu does not name. So FIVE icons arise from a saved menu that names two
- * top items and leaves one other top slot unnamed, and a sixth slot can exist only as the search
- * itself, which is never drawn as an icon here: the bar never draws six icons.
+ * How many icons the bar draws (Phase 12.8, UI-D-923; 12.11-02; Phase 15, D-1086, D-1087). The
+ * default top row of a tenant is the search (the pill), Notificações and Mensagens plus the avatar:
+ * the Reels is a TAB and the Loja a bottom-bar tab (`withPhoneTabSlots`), so neither sits at the top.
+ * The "Menu do app" editor lets the administrator put at most three items of their own at the top
+ * (`PHONE_TOP_MAX` in the contract, counted apart from the two counters), so FIVE icons is the full
+ * bar. `phoneChrome` appends after them every slot the saved menu does not name, so a sixth could
+ * arise; `phoneTopRow` never lets the cluster draw more than five (the one that would be sixth is
+ * listed in the profile menu's "Atalhos do topo" group and in the area's menu). Below 360px the
+ * cluster draws at most four: the third icon that is not a counter is `hidden
+ * min-[360px]:inline-flex` (in the DOM, out of sight, out of the tab order and out of the
+ * accessibility tree), so a very narrow phone keeps its logo. No script, so no flash and no
+ * hydration mismatch. Inside an area the menu is a list and keeps every top item, whatever the width.
  *
- * The geometry is chosen by the CLUSTER's length, as plain string constants (no `cn`, so no class is
- * merged or reordered). With FOUR OR FEWER icons the padding is `px-4`; with FIVE OR MORE it is
- * `px-2` below 360px (the dense ladder). Each target stays 44px (`h-11 w-11`). Beside the home link
- * the gap is `gap-1` below 360px and `gap-3` from 360px (dense: 0, 4, 8 and 12px by width); beside
- * the pill it is always 0.
+ * The geometry is chosen by the CLUSTER's length, as plain string constants. With FOUR OR FEWER icons
+ * the padding is `px-4`; with FIVE the padding is `px-2` below 360px (the dense ladder). Each target
+ * stays 44px (`h-11 w-11`). Beside the home link the gap is `gap-1` below 360px and `gap-3` from
+ * 360px (dense: 0 below 360px, 4px from 360px and 8px from 396px); beside the pill it is always 0.
  *
  * With the pill, its width is `W - 2 * padding - (n * 44 + 36)` (36 is the avatar ring), n being the
  * cluster's icons:
@@ -141,15 +145,17 @@ const searchLinkClasses =
  * | 359        | 16 / 8  | 4 / 0 | 147 | 99    | 87    |
  * | 360        | 16      | 12 / 4 | 124 | 68   | 52    |
  * | 375        | 16      | 12 / 4 | 139 | 83   | 67    |
- * | 376        | 16      | 12 / 8 | 140 | 84   | 48    |
- * | 390        | 16      | 12 / 8 | 154 | 98   | 62    |
- * | 396        | 16      | 12 / 12 | 160 | 104 | 48    |
- * | 412        | 16      | 12 / 12 | 176 | 120 | 64    |
+ * | 376        | 16      | 12 / 4 | 140 | 84   | 68    |
+ * | 390        | 16      | 12 / 4 | 154 | 98   | 82    |
+ * | 396        | 16      | 12 / 8 | 160 | 104  | 68    |
+ * | 412        | 16      | 12 / 8 | 176 | 120  | 84    |
  *
- * (padding and gap read "four or fewer / five or more" where two values are shown). At 320px the
- * dense bar's `gap-0` leaves the 44px targets abutting and the 24px glyphs 20px apart. The contract
+ * (padding and gap read "four or fewer / five" where two values are shown). With four icons below
+ * 360px (the third one hidden) the home link is 92px at 320 and 131px at 359. At 320px the dense
+ * bar's `gap-0` leaves the 44px targets abutting and the 24px glyphs 20px apart. The contract
  * guarantees the home link's 44px tap target, never a wide wordmark's legibility: a 176 x 40
- * wordmark drawn `object-contain` shrinks to about 48 x 11px at 320px, and a square logo stays whole.
+ * wordmark drawn `object-contain` shrinks to about 48 x 11px at 320px with five icons, and a square
+ * logo stays whole.
  *
  * `data-shell-topbar` is what tokens.css hides while a full-screen surface declares
  * `data-shell-hide="chrome"` (the story viewer); `data-shell-brand` marks the home link and
