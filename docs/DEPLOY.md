@@ -4386,7 +4386,7 @@ day before); as the admin, saving the featured list or the categories is seen by
 (`{ bar, top, hidden }`, three lists of keys) in `tenants.branding`, absent meaning "the shell's own menu", added
 with no backfill. `PUT /v1/admin/branding/phone-menu` (saves) and `DELETE /v1/admin/branding/phone-menu` (clears:
 "Restaurar o padrão") for a caller holding `tenant.manage`. The server validates the rules the web applied: the
-bar holds 2 to 6 items, the top at most 2 own items, Início only in the bar and required there, Perfil never at
+bar holds 2 to 6 items, the top at most 3 own items (2 until Phase 15; see "Phase 15 release (phone menu)"), Início only in the bar and required there, Perfil never at
 the top, no key in two lists, each key `^[a-z0-9][a-z0-9-]{0,31}$`, at most 16 keys per list. A rule refusal is
 `400` with `details.phoneMenu` one of `bar_too_small`, `bar_too_large`, `top_too_large`, `key_repeated`,
 `home_not_in_bar`, `profile_at_top`; 17 keys in one list is a plain `400` from the body schema; the server does not
@@ -6411,10 +6411,10 @@ shipped screens, and the ledger holds your record of it (see "Manual proofs").
   route (`git diff --name-only 75120288..HEAD -- packages/contracts/src/branding.ts apps/api/src/routes/admin/branding.ts`
   prints nothing). The lupa row appears in the editor only once the API's bootstrap carries the `feed` slot, so a web
   ahead of the API shows the editor exactly as it was. **A tenant whose phone menu was saved before this release** (it
-  names at most two top items and not the lupa) opens the editor at "Topo do app · 2 de 2 itens extras" with the lupa
+  names at most two top items and not the lupa) opens the editor at "Topo do app · 2 de 2 itens extras" (the limit was two until Phase 15 and is three since, so it now opens "2 de 3"; see "Phase 15 release (phone menu)") with the lupa
   UNNAMED: no place pressed, a note under its row ("Aparece no topo até você escolher um lugar."), Save disabled until
   the administrator changes something. Nothing is written for the lupa until they press one of its three places
-  ("Topo", "Barra", "Oculto"); the saved menu never sends a third top item, so the server's rule of two is never
+  ("Topo", "Barra", "Oculto"); the saved menu never sends a third top item, so the server's rule of two (until Phase 15; three since) is never
   refused. Meanwhile the lupa keeps its own place at the top after the named items, so the phone draws FIVE top slots
   through the dense ladder.
 - **The API and the worker (one image, deployed together).** All of it on the project's own API with no new third-party
@@ -6513,13 +6513,15 @@ deployment of that same commit is live. Approving early opens window 2 below for
   member may open are found; no member's followers-only post is ever found.
 - **The platform shell** (the `super_admin` panel) has no lupa and no `/busca`.
 - **A tenant whose phone menu was saved before this release** gets the lupa in its own default place at the top, after
-  the named top items, outside the count of two. When two top items are named, the phone draws five top slots through
+  the named top items, outside the count of two (the limit was two until Phase 15 and is three since). When two top items are named, the phone draws five top slots through
   the dense ladder (the home link keeps 48 px or more and every slot 44 px at 320 to 430 px, by the classes; the pixels
   are a ledger row). The administrator chooses a place for it, at their own pace, in the editor (see "What ships").
-- **A top row of six or more slots is unreachable.** The editor and the server allow at most two named top items, so
-  the largest bar is two named items plus the unnamed lupa plus the two counters (the bell and Suporte), which is five.
-  The owner's acceptance of 2026-12-01 of such a bar is therefore moot (D-945): these notes record no acceptance and the
-  editor shows no warning.
+- **A top row of six or more slots was unreachable until Phase 15.** The editor and the server allowed at most two named
+  top items (until Phase 15; three since), so the largest bar was two named items plus the unnamed lupa plus the two
+  counters (the bell and Suporte), which is five. Since Phase 15 it CAN happen: three named extras plus an unnamed slot
+  plus the two counters make six, and the cap of five slots in the top bar and the profile menu's "Atalhos do topo"
+  group now answer it (D-1087; see "Phase 15 release (phone menu)"). The owner's acceptance of 2026-12-01 of such a bar
+  was moot then (D-945): these notes record no acceptance and the editor shows no warning.
 - **A tenant with no saved menu** has the lupa at the top by default: three slots (the lupa, Notificações and Suporte),
   with today's classes.
 - **The first day:** on release day a member sees nothing until BOTH steps are live; then the magnifier appears beside
@@ -7644,3 +7646,77 @@ One observation each, on a hosted tenant, once the web, the API and the three se
 
 See the ledger `14-MANUAL-PROOFS.md` named at the top. A row becomes `passed` only with the evidence you paste and your
 own date.
+
+## Phase 15 release (phone menu)
+
+**Every step below is run by the developer, by hand, in this order.** No plan pushed, deployed or applied anything of
+Phase 15 to a hosted project, and no agent touches homolog or production. No command here prints a secret. The proofs
+only the owner can run (the decisions he has not approved, a real phone, the specs on his own machine, the release steps
+and the first-day checks) are in the ledger
+`.planning/phases/15-menu-do-app-configuravel-pelo-admin-do-tenant/15-MANUAL-PROOFS.md`; it ships with every row
+`pending`, and a row becomes `passed` only with the evidence he pastes and his own date. The specs added to
+`apps/web/e2e/shell.spec.ts` by this phase (four rows titled "(Phase 15)") were listed and typechecked, not run.
+
+### What ships
+
+- **No migration, no queue, no table, no route and no data step.** `pnpm db:generate` prints "No schema changes" and
+  nothing under `supabase/` changed. No new permission, package, credential or environment variable.
+- **One constant.** `PHONE_TOP_MAX` goes from 2 to 3 in `packages/contracts/src/branding.ts`. The API carries it (it
+  validates `PUT /v1/admin/branding/phone-menu`: a fourth top item is refused with `top_too_large`), the worker image is
+  built from the same source, and the web reads it (the editor's count and its refusal).
+- **The web.** The editor counts to three ("{n} de 3 itens extras") and goes compact at three; the top bar holds at most
+  five slots, with the 360 px rule (below 360 px the third extra is not drawn); the new gap ladder (the home link keeps its
+  floor at 376 and 396 px); the profile menu's "Atalhos do topo" group (phone only), which is where the extra that leaves
+  the bar can still be reached; and the "Menu do app" row of Configurações, drawn on a computer too, opening the same
+  single column as on the phone. The desktop rail and header do not read the menu and are not changed.
+- **Stale sentences.** The sentences above in this file and in `docs/pendencias-backend.md` that gave the top's limit as
+  two now say it was two until Phase 15 and is three since.
+
+### Order
+
+1. **API and worker** first, together, from the same image build (they carry the constant).
+2. **Web second** (web last of the three), once the new API answers.
+
+**The pipeline does NOT guarantee that order.** One push to `master` starts the Vercel production build of the web and the
+API workflow (`.github/workflows/deploy-api.yml`) side by side; the workflow, once it passes `checks` and the single
+`production` approval, deploys the API and then the worker. Vercel builds on the push without waiting for the approval, so
+the web is normally live first. That is the first window below, which is harmless; give the `production` approval without
+delay.
+
+### What each window does
+
+| Window | What happens | Failing part |
+|--------|--------------|--------------|
+| New web, old API (between the push and the approval) | Members see today's bar and top. An administrator can place a third extra in the editor and Save is refused by the old API with the editor's rules sentence ("O menu não segue as regras. Atualize a página e tente de novo."); nothing is stored. | The administrator's third extra, until the API step ends. |
+| New API, old web | Nothing visible: the old editor still stops at two, and the old bar reads the saved menu as it always did. | None. |
+| Both live | The feature works: three extras, the bar of five, the profile menu door, the row on a computer. | None. |
+| The API rolled back, the web staying | Reading a saved three-extras menu keeps working (the bootstrap never re-validates the limit). The next Save of that menu fails with the rules sentence until one extra is taken out. | The administrator's Save of a three-extras menu. |
+| The web rolled back ALONE after a three-extras menu exists | The old bar draws five icons with the old gap ladder (the home link falls to 48 px at 376 and 396 px), and the old editor opens "3 de 2" and refuses a Save until one extra leaves. | Looks only. Roll the API and the web back together, or ask the administrator to take one extra out first. |
+
+### Idempotency and concurrency
+
+No step writes any data. A redeploy of the API, the worker or the web a second time changes nothing and writes nothing
+(no migration, no data step), so repeating a step, or the whole release, is safe, and overlapping or interleaved runs
+cannot corrupt anything. The only race is the mixed-version window above, and the single `production` approval of the API
+workflow is what orders the API before the worker.
+
+### Smoke checks (after both are live)
+
+1. The administrator's Configurações shows "Menu do app" on a computer, and it opens the editor.
+2. The editor reads "Topo do app · 0 de 3 itens extras" on a tenant with no saved menu (or the saved count otherwise).
+3. Saving three extras answers "Menu salvo."
+4. A member's phone shows the three extras beside the bell and Mensagens on the next load.
+5. At 359 px the third extra is gone from the bar and is in the first group of the profile menu, "Atalhos do topo".
+
+### Owner checks, none answered yet
+
+- **A1:** the third non-counter icon is the one that leaves below 360 px, whatever its origin (a menu saved before the lupa
+  included).
+- **A2:** the editor's preview draws no chip for the key the bar overflows.
+- **A3:** the profile menu's "Atalhos do topo" group is phone-only.
+- **UI-SPEC decision 1:** the 360 px rule (the logo reads at 320 px with four icons).
+- **UI-SPEC decision 2:** the profile menu as the door for the extra that leaves.
+- **UI-SPEC decision 3:** the gap ladder eased at 376 and 396 px.
+- **UI-SPEC decision 4:** the same single column on a computer.
+
+Each is a row of `15-MANUAL-PROOFS.md`, and each is one isolated line of code, cheap to flip.
